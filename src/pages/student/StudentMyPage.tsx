@@ -1,13 +1,12 @@
 import chevronRightIcon from '../../assets/icons/student/my/chevron-right.svg';
-import headerSettingsIcon from '../../assets/icons/student/my/header-settings.svg';
 import customerCenterMenuIcon from '../../assets/images/student/my/customer-center-menu-figma.png';
 import documentMenuIcon from '../../assets/images/student/my/document-menu-figma.png';
-import inquiryMenuIcon from '../../assets/images/student/my/inquiry-menu-figma.png';
 import matchingConditionMenuIcon from '../../assets/images/student/my/matching-condition-menu-figma.png';
 import profileImage from '../../assets/images/student/my/profile.png';
 import profileMenuIcon from '../../assets/images/student/my/profile-menu-figma.png';
 import termsMenuIcon from '../../assets/images/student/my/terms-menu-figma.png';
-import workConditionIllustration from '../../assets/images/student/my/work-condition-illustration.png';
+import verifiedWorkConditionIllustration from '../../assets/images/student/my/verified-work-condition.png';
+import withdrawalIcon from '../../assets/images/student/terms-privacy/withdrawal.png';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
 import {
   STUDENT_MY_PRIMARY_MENUS,
@@ -45,7 +44,7 @@ const SECONDARY_MENU_ICONS: Record<StudentMyMenuId, string | undefined> = {
   'personal-info': undefined,
   documents: undefined,
   'matching-conditions': undefined,
-  inquiry: inquiryMenuIcon,
+  inquiry: undefined,
   'customer-center': customerCenterMenuIcon,
   terms: termsMenuIcon,
 };
@@ -56,19 +55,13 @@ export default function StudentMyPage({
   onMatchingClick,
   onMenuClick,
   onProfileEditClick,
-  onSettingsClick,
   onTabChange,
   onWorkConditionClick,
   studentProfile,
 }: StudentMyPageProps) {
   const { t } = useTranslation();
   const profileName = studentProfile?.name || t('my.member');
-  const visaStatus = studentProfile?.visaCode ?? t('my.notRegistered');
-  const topikLevel =
-    studentProfile?.topikLevel === null ||
-    studentProfile?.topikLevel === undefined
-      ? t('my.topikNotRegistered')
-      : t('my.topikLevel', { level: studentProfile.topikLevel });
+  const isBadgeIssued = Boolean(studentProfile?.hirelinkBadgeIssuedAt);
 
   const handleMenuClick = (menu: StudentMyMenu) => {
     if (menu.id === 'documents') {
@@ -78,12 +71,17 @@ export default function StudentMyPage({
     onMenuClick?.(menu.id);
   };
 
+  const handleDocumentClick = () => {
+    onDocumentManagementClick?.();
+    onMenuClick?.('documents');
+  };
+
   return (
     <main
       className={`relative mx-auto w-full max-w-[390px] overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28] ${
         isBottomNavigationFixed
           ? 'h-[844px]'
-          : 'h-[940px] px-6 pt-[62px] pb-[85px]'
+          : 'h-[1080px] px-6 pt-[62px] pb-[85px]'
       } text-[#1D1F20]`}
     >
       <div
@@ -94,87 +92,97 @@ export default function StudentMyPage({
         }
       >
         <header>
-          <div className="flex items-start justify-between">
-            <h1 className="m-0 text-[26px] leading-[1.5] font-semibold">
-              {t('my.title')}
-            </h1>
-            <div className="-mr-2 -mt-1 flex">
-              <button
-                aria-label={t('my.settings')}
-                className="grid size-10 place-items-center rounded-lg border-0 bg-transparent p-0"
-                type="button"
-                onClick={onSettingsClick}
-              >
-                <img alt="" className="size-6" src={headerSettingsIcon} />
-              </button>
-            </div>
-          </div>
+          <h1 className="m-0 text-[26px] leading-[1.5] font-semibold">
+            {t('my.title')}
+          </h1>
           <p className="m-0 text-[15px] leading-[1.5] text-[#909597]">
             {t('home.subtitle')}
           </p>
         </header>
 
-        <section className="mt-[13px] flex items-center">
-          <img
-            alt=""
-            className="h-[74px] w-[74px] rounded-full object-cover"
-            src={studentProfile?.profileImageUrl || profileImage}
-          />
-          <div className="ml-[15px] min-w-0">
-            <p className="m-0 text-[20px] leading-[1.5] font-semibold">
-              {profileName}
-            </p>
-            <p className="m-0 mt-[1px] flex items-center gap-[6px] text-[13px] leading-[1.5] text-[#909597]">
-              <span>{visaStatus}</span>
-              <span aria-hidden="true">|</span>
-              <span>{topikLevel}</span>
-            </p>
-          </div>
+        <section className="mt-[13px] flex items-center gap-[14px]">
           <button
-            className="ml-auto flex items-center gap-2 border-0 bg-transparent p-0 text-[13px] leading-[1.5] text-[#909597]"
+            className="flex min-w-0 items-center gap-[14px] border-0 bg-transparent p-0 text-left"
             type="button"
             onClick={onProfileEditClick}
           >
-            {t('my.editProfile')}
             <img
               alt=""
-              className="h-[12px] w-[6px] -scale-x-100"
-              src={chevronRightIcon}
+              className={`size-[30px] rounded-full object-cover ${isBadgeIssued ? 'ring-1 ring-[#00B894]' : ''}`}
+              src={studentProfile?.profileImageUrl || profileImage}
             />
+            <span className="truncate text-[20px] leading-[1.5] font-semibold text-[#1D1F20]">
+              {profileName}
+            </span>
           </button>
+          {isBadgeIssued ? (
+            <img
+              alt=""
+              className="size-4 object-contain"
+              src={matchingConditionMenuIcon}
+            />
+          ) : null}
         </section>
 
-        <section className="relative mt-[13px] h-[263px] overflow-hidden rounded-[20px] bg-white shadow-[1px_1px_20px_rgba(0,0,0,0.04)]">
-          <img
-            alt=""
-            className="student-3d-illustration absolute top-[50px] left-6 h-[82px] w-[83px] object-contain"
-            src={workConditionIllustration}
-          />
-          <div className="absolute top-[29px] left-[125px]">
-            <h2 className="m-0 text-[17px] leading-[1.5] font-semibold">
-              {t('my.workConditionTitle')}
-            </h2>
-            <div className="mt-[3px] text-[13px] leading-[1.5] text-[#909597]">
-              {t('my.workConditionDescription').split('\n').map((line) => (
-                <p className="m-0" key={line}>{line}</p>
-              ))}
-            </div>
-          </div>
-          <p className="absolute top-[119px] right-[24px] m-0 text-[20px] leading-[1.5] font-semibold text-[#009376]">
-            {STUDENT_MY_PROGRESS_MOCK.percent}%
-          </p>
-          <div className="absolute top-[159px] right-6 left-6 h-[9px] overflow-hidden rounded-[40px] bg-[#B8EBDD]">
-            <div
-              className="h-full rounded-[40px] bg-[#00B894]"
-              style={{ width: `${STUDENT_MY_PROGRESS_MOCK.percent}%` }}
-            />
-          </div>
+        <section
+          className={`relative mt-[13px] overflow-hidden rounded-[20px] bg-white shadow-[1px_1px_20px_rgba(0,0,0,0.04)] ${isBadgeIssued ? 'h-[223px]' : 'h-[283px]'}`}
+        >
+          {isBadgeIssued ? (
+            <>
+              <img
+                alt=""
+                className="student-3d-illustration absolute top-[42px] left-[35px] h-[84px] w-[74px] object-contain"
+                src={verifiedWorkConditionIllustration}
+              />
+              <div className="absolute top-8 right-[22px] left-[125px]">
+                <h2 className="m-0 text-[20px] leading-[1.5] font-semibold">
+                  내 근무가능 조건이<br />확인되었어요!
+                </h2>
+                <p className="m-0 mt-[7px] text-[13px] leading-[1.5] text-[#909597]">
+                  나의 근무 가능 조건을 확인하고<br />나에게 딱 맞는 일자리를 찾아보세요.
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <img
+                alt=""
+                className="absolute top-[35px] left-[33px] size-[42px] object-contain"
+                src={matchingConditionMenuIcon}
+              />
+              <h2 className="absolute top-[25px] right-[22px] left-[100px] m-0 text-[20px] leading-[1.5] font-bold">
+                근무 가능 시간 확인부터<br />인증 배지까지!
+              </h2>
+              <p className="absolute top-[100px] right-[22px] left-[22px] m-0 text-[13px] leading-[1.5] text-[#909597]">
+                법적 기준에 따른 <strong className="font-bold">근무 가능 시간</strong>을 안내해 드려요.
+                모든 서류 등록 시, <strong className="font-bold">인증 배지</strong>가 발급되어
+                사업주에게 신뢰를 높이고, 채용 과정에서 경쟁력을 높일 수 있어요.
+              </p>
+              <div className="absolute top-[145px] right-[22px] left-[22px]">
+                <p className="m-0 text-right text-[20px] leading-[1.5] font-semibold text-[#009376]">
+                  {STUDENT_MY_PROGRESS_MOCK.percent}%
+                </p>
+                <div className="mt-[5px] h-[9px] overflow-hidden rounded-[40px] bg-[#B8EBDD]">
+                  <div
+                    className="h-full rounded-[40px] bg-[#00B894]"
+                    style={{ width: `${STUDENT_MY_PROGRESS_MOCK.percent}%` }}
+                  />
+                </div>
+              </div>
+            </>
+          )}
           <button
             className="absolute right-6 bottom-[19px] left-6 h-[54px] rounded-[10px] border-0 bg-[#00B894] p-0 text-[17px] leading-[1.5] font-medium text-[#F5F5F5]"
             type="button"
-            onClick={onWorkConditionClick ?? onMatchingClick}
+            onClick={
+              isBadgeIssued
+                ? (onWorkConditionClick ?? onMatchingClick)
+                : handleDocumentClick
+            }
           >
-            {t('home.matchingCta')}
+            {isBadgeIssued
+              ? t('my.workConditionCta')
+              : t('my.registerDocumentsCta')}
           </button>
         </section>
 
@@ -208,8 +216,8 @@ export default function StudentMyPage({
           ))}
         </section>
 
-        <section className="-mx-6 border-b border-[#E5E8EB] py-2">
-          {STUDENT_MY_SECONDARY_MENUS.map((menu) => (
+        <section className="-mx-6 py-2">
+          {STUDENT_MY_SECONDARY_MENUS.filter((menu) => menu.id !== 'inquiry').map((menu) => (
             <button
               className="flex h-[35px] w-full items-center border-0 bg-transparent px-6 text-left"
               key={menu.id}
@@ -232,6 +240,24 @@ export default function StudentMyPage({
             </button>
           ))}
         </section>
+
+        <div
+          aria-disabled="true"
+          className="-mx-6 flex h-[43px] items-center border-y border-[#E5E8EB] px-6 text-[#909597]"
+        >
+          <img alt="" className="h-[28px] w-[28px] object-contain" src={withdrawalIcon} />
+          <span className="ml-[12px] flex-1 text-[15px] leading-[1.5]">
+            {t('my.withdrawal')}
+          </span>
+          <img alt="" className="size-[26px] -scale-x-100" src={chevronRightIcon} />
+        </div>
+
+        <div
+          aria-disabled="true"
+          className="mt-[60px] flex h-[57px] items-center justify-center rounded-[15px] border border-[#E05260] text-[20px] font-medium text-[#E05260]"
+        >
+          {t('my.logout')}
+        </div>
       </div>
 
       {isBottomNavigationFixed ? (

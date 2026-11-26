@@ -44,6 +44,7 @@ import {
 import { mapStudentRecommendationToRecommendedJob } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { IS_DEMO_MODE } from './config/demoMode';
+import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { studentDataSource } from './services/studentDataSource';
 import AuthProvider from './components/auth/AuthProvider';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -163,10 +164,32 @@ type StudentDocumentRouteContext = {
 };
 
 const INITIAL_DOCUMENT_COMPLETION: Record<StudentDocumentFlowId, boolean> = {
-  'alien-registration-card': false,
-  'enrollment-certificate': false,
-  'topik-transcript': false,
-  transcript: false,
+  'alien-registration-card':
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'alien-registration-card' &&
+        document.status === 'registered',
+    ),
+  'enrollment-certificate':
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'enrollment-certificate' &&
+        document.status === 'registered',
+    ),
+  'topik-transcript':
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'topik-transcript' && document.status === 'registered',
+    ),
+  transcript:
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'transcript' && document.status === 'registered',
+    ),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -191,10 +214,16 @@ function getStoredDocumentCompletion(): Record<StudentDocumentFlowId, boolean> {
 
     return {
       'alien-registration-card':
-        parsedValue['alien-registration-card'] === true,
-      'enrollment-certificate': parsedValue['enrollment-certificate'] === true,
-      'topik-transcript': parsedValue['topik-transcript'] === true,
-      transcript: parsedValue.transcript === true,
+        parsedValue['alien-registration-card'] === true ||
+        INITIAL_DOCUMENT_COMPLETION['alien-registration-card'],
+      'enrollment-certificate':
+        parsedValue['enrollment-certificate'] === true ||
+        INITIAL_DOCUMENT_COMPLETION['enrollment-certificate'],
+      'topik-transcript':
+        parsedValue['topik-transcript'] === true ||
+        INITIAL_DOCUMENT_COMPLETION['topik-transcript'],
+      transcript:
+        parsedValue.transcript === true || INITIAL_DOCUMENT_COMPLETION.transcript,
     };
   } catch {
     return INITIAL_DOCUMENT_COMPLETION;
@@ -1379,7 +1408,14 @@ function StudentMyRoute() {
       .getProfile()
       .then((profile) => {
         if (isActive && isStudentProfileResponse(profile)) {
-          setStudentProfile(profile);
+          const demoDocumentsComplete =
+            IS_DEMO_MODE &&
+            Object.values(getStoredDocumentCompletion()).every(Boolean);
+          setStudentProfile(
+            demoDocumentsComplete && !profile.hirelinkBadgeIssuedAt
+              ? { ...profile, hirelinkBadgeIssuedAt: new Date().toISOString() }
+              : profile,
+          );
         }
       })
       .catch(() => {
@@ -1393,7 +1429,7 @@ function StudentMyRoute() {
 
   const handleMenuClick = (menuId: StudentMyMenuId) => {
     const menuRoutes: Record<StudentMyMenuId, string> = {
-      'customer-center': '/student/my/customer-center',
+      'customer-center': '/student/my/customer-center/inquiry',
       documents: '/student/my/documents',
       inquiry: '/student/my/customer-center',
       'matching-conditions': '/student/my/matching-condition',
@@ -1401,7 +1437,9 @@ function StudentMyRoute() {
       terms: '/student/my/terms',
     };
 
-    navigate(menuRoutes[menuId]);
+    navigate(menuRoutes[menuId], {
+      state: menuId === 'customer-center' ? { fromMy: true } : undefined,
+    });
   };
 
   return (
@@ -1413,6 +1451,7 @@ function StudentMyRoute() {
       onProfileEditClick={() => navigate('/student/my/profile')}
       onSettingsClick={() => navigate('/student/my/notifications')}
       onTabChange={(tab) => navigate(STUDENT_TAB_ROUTES[tab])}
+      onWorkConditionClick={() => navigate('/student/my/work-condition')}
       studentProfile={studentProfile}
     />
   );
@@ -2189,6 +2228,7 @@ function StudentCustomerCenterRoute() {
 
 function StudentDeveloperInquiryRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
 
   useEffect(() => {
@@ -2204,7 +2244,13 @@ function StudentDeveloperInquiryRoute() {
   return (
     <StudentDeveloperInquiryPage
       initialEmail={email}
-      onBack={() => navigate('/student/my/customer-center')}
+      onBack={() =>
+        navigate(
+          location.state?.fromMy === true
+            ? '/student/my'
+            : '/student/my/customer-center',
+        )
+      }
     />
   );
 }

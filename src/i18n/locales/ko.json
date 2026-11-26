@@ -118,7 +118,7 @@
     "captureGuide": "촬영 가이드", "registrationGuide": "서류 등록 안내",
     "documentBenefits": [{"title": "HIRELINK 인증 뱃지", "description": "서류 확인된 프로필로 사장님에게 더 신뢰 받아요."}, {"title": "지원 가능한 공고만 추천", "description": "내 조건에 맞지 않는 공고를 미리 거를 수 있어요."}, {"title": "간편한 지원", "description": "한 번 등록한 정보로 다음 지원부터 더 빠르게!"}],
     "documentFlow": {"enrollmentTitle": "재학증명서 등록", "enrollmentHeading1": "본인의 재학증명서를", "registerPrompt": "등록해주세요.", "enrollmentDescription": "대학교와 학년 정보를 위해 필요해요", "schoolCheck": "대학교 확인", "yearCheck": "학년 확인", "transcriptTitle": "성적증명서 등록", "transcriptHeading1": "본인의 성적증명서를", "transcriptDescription": "직전학기 평균 학점을 위해 필요해요", "gradeCheck": "직전학기 평균 학점", "topikTitle": "TOPIK 성적증명서 등록", "topikHeading1": "TOPIK 성적증명서를", "topikDescription": "TOPIK 등급 확인 위해 필요해요", "topikCheck": "TOPIK 등급 확인", "school": "대학교", "year": "학년", "grade": "성적", "topikLevel": "TOPIK 등급", "reviewItems": "{{title}} 확인 항목"},
-    "title": "마이페이지", "settings": "설정", "member": "회원", "notRegistered": "미등록", "topikNotRegistered": "TOPIK 미등록", "topikLevel": "TOPIK {{level}}급", "editProfile": "프로필 수정", "workConditionTitle": "내 근무 조건을 확인하세요!", "workConditionDescription": "체류·학업 정보를 등록하면\n지원 가능한 일자리를 더 정확하게\n추천해드려요.",
+    "title": "마이페이지", "settings": "설정", "member": "회원", "notRegistered": "미등록", "topikNotRegistered": "TOPIK 미등록", "topikLevel": "TOPIK {{level}}급", "editProfile": "프로필 수정", "workConditionTitle": "내 근무 조건을 확인하세요!", "workConditionDescription": "체류·학업 정보를 등록하면\n지원 가능한 일자리를 더 정확하게\n추천해드려요.", "registerDocumentsCta": "서류 등록하러 가기", "workConditionCta": "근무 가능 조건 확인하기", "withdrawal": "회원탈퇴", "logout": "로그아웃",
     "menu": {
       "personal-info": {"title": "내 정보 관리", "description": "체류자격 · 학업 · 어학 정보 관리"},
       "documents": {"title": "서류 관리", "description": "등록 서류 · 인증 상태 확인"},

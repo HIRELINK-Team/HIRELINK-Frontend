@@ -17,7 +17,7 @@ export const STUDENT_MY_PROGRESS_MOCK: StudentMyProgress = {
     '지원 가능한 일자리를 더 정확하게',
     '추천해드려요.',
   ],
-  percent: 60,
+  percent: 75,
 };
 
 export const STUDENT_MY_PRIMARY_MENUS: readonly StudentMyMenu[] = [

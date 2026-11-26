@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IS_DEMO_MODE } from '../../config/demoMode';
+import { studentDataSource } from '../../services/studentDataSource';
 
 import backIcon from '../../assets/icons/student/documents/back.svg';
 import { AlienRegistrationCamera } from '../../components/student/documents/AlienRegistrationCamera';
@@ -121,10 +123,13 @@ export default function StudentDocumentManagementPage({
   const [enrollmentLookup, setEnrollmentLookup] = useState<
     | { status: 'loading' | 'error'; document: null }
     | { status: 'loaded'; document: EnrollmentDocumentResponse | null }
-  >({ status: 'loading', document: null });
+  >({ status: IS_DEMO_MODE ? 'loaded' : 'loading', document: null });
 
   useEffect(() => {
-    if (initialView !== 'guide' && initialView !== 'registration') return;
+    if (
+      IS_DEMO_MODE ||
+      (initialView !== 'guide' && initialView !== 'registration')
+    ) return;
     let active = true;
     getEnrollmentCertificate()
       .then((document) => {
@@ -164,6 +169,16 @@ export default function StudentDocumentManagementPage({
   const handleEnrollmentConfirm = async () => {
     if (!enrollmentPreview || enrollmentConfirming.current) return;
     if (confirmedEnrollment) {
+      setView('enrollment-complete');
+      return;
+    }
+    if (IS_DEMO_MODE) {
+      setConfirmedEnrollment({
+        universityName: enrollmentPreview.universityName,
+        campusName: enrollmentPreview.campusName,
+        gradeLevel: enrollmentPreview.gradeLevel,
+        registeredAt: new Date().toISOString(),
+      });
       setView('enrollment-complete');
       return;
     }
@@ -208,6 +223,29 @@ export default function StudentDocumentManagementPage({
     }
     if (file.size > 5 * 1024 * 1024) {
       setEnrollmentError('파일 크기는 5MB 이하여야 해요.');
+      return;
+    }
+    if (IS_DEMO_MODE) {
+      const profile = await studentDataSource.getProfile();
+      if (!profile.universityName || !profile.gradeLevel) {
+        setEnrollmentError('데모 프로필에 학교 또는 학년 정보가 없어요.');
+        return;
+      }
+      setEnrollmentPreview({
+        draftId: 'demo-enrollment',
+        universityName: profile.universityName,
+        campusName: null,
+        gradeLevel: profile.gradeLevel,
+        extracted: {
+          universityName: profile.universityName,
+          campusName: null,
+          gradeLevel: profile.gradeLevel,
+          semesterCount: null,
+        },
+      });
+      setConfirmedEnrollment(null);
+      setEnrollmentConfirmError(null);
+      setView('enrollment-review');
       return;
     }
     const requestId = ++enrollmentRequestId.current;
@@ -289,6 +327,7 @@ export default function StudentDocumentManagementPage({
     documentCompletionPending.current = true;
     let enrollmentRegistered = isEnrollmentCertificateRegistered;
     if (
+      !IS_DEMO_MODE &&
       documentId !== 'enrollment-certificate' &&
       enrollmentLookup.status !== 'loaded'
     ) {
@@ -391,9 +430,12 @@ export default function StudentDocumentManagementPage({
     documentCompletion?.['alien-registration-card'] ??
     isAlienRegistrationComplete;
   const isEnrollmentCertificateRegistered =
-    enrollmentLookup.status === 'loaded'
-      ? enrollmentLookup.document !== null
-      : isEnrollmentCertificateComplete;
+    IS_DEMO_MODE
+      ? (documentCompletion?.['enrollment-certificate'] ??
+        isEnrollmentCertificateComplete)
+      : enrollmentLookup.status === 'loaded'
+        ? enrollmentLookup.document !== null
+        : isEnrollmentCertificateComplete;
   const isTranscriptRegistered =
     documentCompletion?.transcript ?? isTranscriptComplete;
   const isTopikRegistered =
@@ -437,7 +479,9 @@ export default function StudentDocumentManagementPage({
           ? t('my.documents.registeredAt', {
               date: `${String(registrationDate.getFullYear()).slice(-2)}.${String(registrationDate.getMonth() + 1).padStart(2, '0')}.${String(registrationDate.getDate()).padStart(2, '0')}`,
             })
-          : undefined,
+          : isEnrollmentCertificateRegistered
+            ? registeredAt
+            : undefined,
       };
     }
 
