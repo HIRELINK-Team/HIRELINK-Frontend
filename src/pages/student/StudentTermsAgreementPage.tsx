@@ -12,7 +12,7 @@ export type StudentOnboardingTermAgreements = {
 };
 
 type AgreementId = keyof StudentOnboardingTermAgreements;
-type DetailId = AgreementId | 'privacyPolicy';
+export type DetailId = AgreementId | 'privacyPolicy';
 
 type TermSection = {
   body: readonly string[];
@@ -1000,6 +1000,76 @@ function TermSectionBody({ body }: { body: readonly string[] }) {
   return <div className="mt-2 flex flex-col gap-2">{content}</div>;
 }
 
+export function StudentTermDetail({
+  detailId,
+  onBack,
+  showConfirm = true,
+}: {
+  detailId: DetailId;
+  onBack: () => void;
+  showConfirm?: boolean;
+}) {
+  const detail = DETAIL_CONTENT[detailId];
+
+  return (
+    <main className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#1D1F20]">
+      <button
+        aria-label="이전 화면으로"
+        className="absolute top-[calc(61px+env(safe-area-inset-top))] left-[18px] z-10 grid size-8 place-items-center border-0 bg-transparent p-0"
+        type="button"
+        onClick={onBack}
+      >
+        <img alt="" className="h-4 w-2" src={backIcon} />
+      </button>
+
+      <div className="flex min-h-0 flex-1 flex-col px-6 pt-[calc(112px+env(safe-area-inset-top))]">
+        <h1 className="m-0 shrink-0 text-[26px] leading-[1.5] font-semibold">
+          {detail.title}
+        </h1>
+
+        <section
+          className={`min-h-0 flex-1 overflow-y-auto pr-1 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            detailId === 'marketing' ? 'mt-5' : 'mt-6'
+          }`}
+        >
+          <div className="flex flex-col gap-4">
+            {detail.sections.map((section, index) => (
+              <section className={index > 0 ? 'pt-4' : ''} key={section.title}>
+                <h2
+                  className={`m-0 leading-[1.5] ${
+                    index === 0
+                      ? 'text-[20px] font-semibold'
+                      : 'text-[17px] font-medium'
+                  }`}
+                >
+                  {section.title}
+                </h2>
+                {section.body.length > 0 ? (
+                  <div className="text-[15px] leading-[1.5] text-[#55595B]">
+                    <TermSectionBody body={section.body} />
+                  </div>
+                ) : null}
+              </section>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {showConfirm ? (
+        <footer className="shrink-0 px-6 pt-3 pb-[max(2.25rem,env(safe-area-inset-bottom))]">
+          <button
+            className="h-[57px] w-full rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-white"
+            type="button"
+            onClick={onBack}
+          >
+            확인
+          </button>
+        </footer>
+      ) : null}
+    </main>
+  );
+}
+
 /** Renders the student onboarding agreement and agreement-detail screens. */
 export default function StudentTermsAgreementPage({
   onBack,
@@ -1051,65 +1121,8 @@ export default function StudentTermsAgreementPage({
   };
 
   if (detailId) {
-    const detail = DETAIL_CONTENT[detailId];
-
     return (
-      <main className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#1D1F20]">
-        <button
-          aria-label="이전 화면으로"
-          className="absolute top-[calc(61px+env(safe-area-inset-top))] left-[18px] z-10 grid size-8 place-items-center border-0 bg-transparent p-0"
-          type="button"
-          onClick={handleDetailBack}
-        >
-          <img alt="" className="h-4 w-2" src={backIcon} />
-        </button>
-
-        <div className="flex min-h-0 flex-1 flex-col px-6 pt-[calc(112px+env(safe-area-inset-top))]">
-          <h1 className="m-0 shrink-0 text-[26px] leading-[1.5] font-semibold">
-            {detail.title}
-          </h1>
-
-          <section
-            className={`min-h-0 flex-1 overflow-y-auto pr-1 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-              detailId === 'marketing' ? 'mt-5' : 'mt-6'
-            }`}
-          >
-            <div className="flex flex-col gap-4">
-              {detail.sections.map((section, index) => (
-                <section
-                  className={index > 0 ? 'pt-4' : ''}
-                  key={section.title}
-                >
-                  <h2
-                    className={`m-0 leading-[1.5] ${
-                      index === 0
-                        ? 'text-[20px] font-semibold'
-                        : 'text-[17px] font-medium'
-                    }`}
-                  >
-                    {section.title}
-                  </h2>
-                  {section.body.length > 0 ? (
-                    <div className="text-[15px] leading-[1.5] text-[#55595B]">
-                      <TermSectionBody body={section.body} />
-                    </div>
-                  ) : null}
-                </section>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <footer className="shrink-0 px-6 pt-3 pb-[max(2.25rem,env(safe-area-inset-bottom))]">
-          <button
-            className="h-[57px] w-full rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-white"
-            type="button"
-            onClick={handleDetailBack}
-          >
-            확인
-          </button>
-        </footer>
-      </main>
+      <StudentTermDetail detailId={detailId} onBack={handleDetailBack} />
     );
   }
 

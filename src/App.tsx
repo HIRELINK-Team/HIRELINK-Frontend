@@ -75,6 +75,7 @@ import StudentEmailLoginPage from './pages/student/StudentEmailLoginPage';
 import StudentEmailSignupPage from './pages/student/StudentEmailSignupPage';
 import StudentEntryOnboardingPage from './pages/student/StudentEntryOnboardingPage';
 import StudentCustomerCenterPage from './pages/student/StudentCustomerCenterPage';
+import StudentDeveloperInquiryPage from './pages/student/StudentDeveloperInquiryPage';
 import StudentDocumentManagementPage from './pages/student/StudentDocumentManagementPage';
 import type { StudentDocumentManagementView } from './pages/student/StudentDocumentManagementPage';
 import StudentHomePage from './pages/student/StudentHomePage';
@@ -91,8 +92,9 @@ import StudentProfileManagementPage, {
   type StudentProfileValues,
 } from './pages/student/StudentProfileManagementPage';
 import StudentProfileEditPage from './pages/student/StudentProfileEditPage';
-import StudentTermsPrivacyPage from './pages/student/StudentTermsPrivacyPage';
-import StudentTermsAgreementPage from './pages/student/StudentTermsAgreementPage';
+import StudentTermsPrivacyPage, { type TermsItemId } from './pages/student/StudentTermsPrivacyPage';
+import StudentTermsAgreementPage, { StudentTermDetail, type DetailId } from './pages/student/StudentTermsAgreementPage';
+import { LocationServiceTermsPage } from './components/student/onboarding/LocationServiceTermsPage';
 import StudentWorkConditionPage from './pages/student/StudentWorkConditionPage';
 import { formatWorkAvailabilityRanges } from './utils/formatWorkAvailability';
 import StudentMatchingConditionIndustryPage from './pages/student/StudentMatchingConditionIndustryPage';
@@ -2169,7 +2171,11 @@ function StudentNotificationsRoute() {
 
 function StudentCustomerCenterRoute() {
   const navigate = useNavigate();
-  const handleSupportItemClick = () => {
+  const handleSupportItemClick = (itemId: string) => {
+    if (itemId === 'inquiry') {
+      navigate('/student/my/customer-center/inquiry');
+      return;
+    }
     window.alert('상담 기능은 현재 준비 중입니다.');
   };
 
@@ -2181,10 +2187,36 @@ function StudentCustomerCenterRoute() {
   );
 }
 
+function StudentDeveloperInquiryRoute() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    let isActive = true;
+    void studentDataSource.getProfile().then((profile) => {
+      if (isActive && isStudentProfileResponse(profile)) {
+        setEmail(profile.email ?? '');
+      }
+    }).catch(() => {});
+    return () => { isActive = false; };
+  }, []);
+
+  return (
+    <StudentDeveloperInquiryPage
+      initialEmail={email}
+      onBack={() => navigate('/student/my/customer-center')}
+    />
+  );
+}
+
 function StudentTermsRoute() {
   const navigate = useNavigate();
-  const handleTermsItemClick = () => {
-    window.alert('약관 상세 기능은 현재 준비 중입니다.');
+  const handleTermsItemClick = (itemId: TermsItemId) => {
+    if (['terms', 'privacy', 'location', 'unique-identification', 'marketing', 'third-party'].includes(itemId)) {
+      navigate(`/student/my/terms/${itemId}`);
+      return;
+    }
+    window.alert('해당 기능은 현재 준비 중입니다.');
   };
 
   return (
@@ -2192,6 +2224,31 @@ function StudentTermsRoute() {
       onBack={() => navigate('/student/my')}
       onTermsItemClick={handleTermsItemClick}
     />
+  );
+}
+
+const MY_TERM_DETAIL_IDS: Partial<Record<TermsItemId, DetailId>> = {
+  terms: 'serviceTerms',
+  privacy: 'privacyPolicy',
+  'unique-identification': 'uniqueIdentification',
+  marketing: 'marketing',
+  'third-party': 'thirdPartyProvision',
+};
+
+function StudentTermsDetailRoute() {
+  const navigate = useNavigate();
+  const { termId } = useParams<{ termId: TermsItemId }>();
+  const onBack = () => navigate('/student/my/terms');
+
+  if (termId === 'location') {
+    return <LocationServiceTermsPage onBack={onBack} showConfirm={false} />;
+  }
+
+  const detailId = termId ? MY_TERM_DETAIL_IDS[termId] : undefined;
+  return detailId ? (
+    <StudentTermDetail detailId={detailId} onBack={onBack} showConfirm={false} />
+  ) : (
+    <Navigate replace to="/student/my/terms" />
   );
 }
 
@@ -2476,7 +2533,15 @@ function App() {
               path="/student/my/customer-center"
               element={<StudentCustomerCenterRoute />}
             />
+            <Route
+              path="/student/my/customer-center/inquiry"
+              element={<StudentDeveloperInquiryRoute />}
+            />
             <Route path="/student/my/terms" element={<StudentTermsRoute />} />
+            <Route
+              path="/student/my/terms/:termId"
+              element={<StudentTermsDetailRoute />}
+            />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

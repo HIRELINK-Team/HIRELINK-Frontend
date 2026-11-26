@@ -3,21 +3,20 @@ import { useTranslation } from 'react-i18next';
 import chevronIcon from '../../assets/icons/student/terms-privacy-chevron.svg';
 import accountIcon from '../../assets/images/student/terms-privacy/account.png';
 import locationIcon from '../../assets/images/student/terms-privacy/location.png';
+import uniqueIdentificationIcon from '../../assets/images/student/terms-privacy/unique-identification.png';
 import marketingIcon from '../../assets/images/student/terms-privacy/marketing.png';
 import noticeImage from '../../assets/images/student/terms-privacy/notice.png';
 import privacyIcon from '../../assets/images/student/terms-privacy/privacy.png';
 import termsIcon from '../../assets/images/student/terms-privacy/terms.png';
 import thirdPartyIcon from '../../assets/images/student/terms-privacy/third-party.png';
-import withdrawalIcon from '../../assets/images/student/terms-privacy/withdrawal.png';
 
-type TermsItemId =
-  | 'account'
+export type TermsItemId =
   | 'location'
   | 'marketing'
   | 'privacy'
   | 'terms'
-  | 'third-party'
-  | 'withdrawal';
+  | 'unique-identification'
+  | 'third-party';
 
 type TermsItem = {
   iconHeight: number;
@@ -54,6 +53,14 @@ const TERMS_ITEMS: readonly TermsItem[] = [
     iconHeight: 40.842,
   },
   {
+    id: 'unique-identification',
+    title: '고유식별정보 수집·이용 동의',
+    iconImage: uniqueIdentificationIcon,
+    iconLeft: 23,
+    iconWidth: 34,
+    iconHeight: 34,
+  },
+  {
     id: 'marketing',
     title: '마케팅 정보 수신 동의',
     iconImage: marketingIcon,
@@ -68,25 +75,6 @@ const TERMS_ITEMS: readonly TermsItem[] = [
     iconLeft: 24,
     iconWidth: 31.12,
     iconHeight: 31,
-  },
-];
-
-const ACCOUNT_ITEMS: readonly TermsItem[] = [
-  {
-    id: 'account',
-    title: '계정 관리',
-    iconImage: accountIcon,
-    iconLeft: 23,
-    iconWidth: 34,
-    iconHeight: 33.869,
-  },
-  {
-    id: 'withdrawal',
-    title: '회원 탈퇴',
-    iconImage: withdrawalIcon,
-    iconLeft: 23,
-    iconWidth: 34,
-    iconHeight: 34,
   },
 ];
 
@@ -109,7 +97,7 @@ function TermsRows({
         >
           <img
             alt=""
-            className="absolute top-1/2 -translate-y-1/2 object-cover"
+            className={`absolute top-1/2 -translate-y-1/2 object-cover ${item.id === 'unique-identification' ? 'mix-blend-multiply' : ''}`}
             src={item.iconImage}
             style={{
               height: item.iconHeight,
@@ -118,7 +106,9 @@ function TermsRows({
             }}
           />
           <span className="absolute top-[19px] left-[74px] text-[15px] leading-[1.5] font-bold">
-            {t(`my.terms.items.${item.id}`)}
+            {item.id === 'unique-identification'
+              ? item.title
+              : t(`my.terms.items.${item.id}`)}
           </span>
           <img
             alt=""
@@ -142,7 +132,7 @@ export default function StudentTermsPrivacyPage({
 }: StudentTermsPrivacyPageProps) {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto h-[1053px] w-full max-w-[390px] bg-[#F5F5F5] pt-[61px] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28]">
+    <main className="mx-auto min-h-[1119px] w-full max-w-[390px] bg-[#F5F5F5] pt-[61px] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28]">
       <div className="px-6">
         <button
           aria-label={t('common.back')}
@@ -190,9 +180,6 @@ export default function StudentTermsPrivacyPage({
           </p>
         </section>
 
-        <div className="mt-[22px]">
-          <TermsRows items={ACCOUNT_ITEMS} onItemClick={onTermsItemClick} />
-        </div>
       </div>
     </main>
   );

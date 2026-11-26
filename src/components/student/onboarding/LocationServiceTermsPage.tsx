@@ -2,6 +2,7 @@ import backIcon from '../../../assets/icons/student/back.svg';
 
 type LocationServiceTermsPageProps = {
   onBack: () => void;
+  showConfirm?: boolean;
 };
 
 const TERM_SECTIONS = [
@@ -70,6 +71,7 @@ const TERM_SECTIONS = [
 /** Location-agreement detail shown from the student onboarding consent sheet. */
 export function LocationServiceTermsPage({
   onBack,
+  showConfirm = true,
 }: LocationServiceTermsPageProps) {
   return (
     <main className="relative mx-auto h-dvh w-full max-w-[430px] overflow-hidden bg-[#F5F5F5] px-6 pt-[65px] pb-[calc(37px+env(safe-area-inset-bottom))] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#1D1F20]">
@@ -84,7 +86,7 @@ export function LocationServiceTermsPage({
       <h1 className="mt-[47px] text-[26px] leading-[1.5] font-semibold">
         위치기반 서비스 이용약관
       </h1>
-      <section className="mt-6 h-[min(562px,calc(100dvh-282px))] overflow-y-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <section className={`mt-6 overflow-y-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${showConfirm ? 'h-[min(562px,calc(100dvh-282px))]' : 'h-[calc(100dvh-200px)]'}`}>
         {TERM_SECTIONS.map((section, index) => (
           <article className={index === 0 ? '' : 'pt-4'} key={section.title}>
             <h2
@@ -126,13 +128,13 @@ export function LocationServiceTermsPage({
           </article>
         ))}
       </section>
-      <button
+      {showConfirm ? <button
         className="absolute right-6 bottom-[calc(37px+env(safe-area-inset-bottom))] left-6 h-[57px] rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-[#F5F5F5]"
         type="button"
         onClick={onBack}
       >
         확인
-      </button>
+      </button> : null}
     </main>
   );
 }
