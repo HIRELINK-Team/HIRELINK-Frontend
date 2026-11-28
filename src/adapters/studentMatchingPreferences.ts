@@ -155,15 +155,19 @@ export function mapWorkAvailabilityToUpdateRequest(
     });
   }
   const preferredWorkTimes: StudentPreferredWorkTime[] = [];
-  for (let start = 0; start < SLOTS_PER_WEEK; start += 1) {
-    if (
-      !selected[start] ||
-      selected[(start + SLOTS_PER_WEEK - 1) % SLOTS_PER_WEEK]
-    )
+  const firstGap = selected.indexOf(false);
+  const anchor = firstGap < 0 ? 0 : (firstGap + 1) % SLOTS_PER_WEEK;
+  let offset = 0;
+  while (offset < SLOTS_PER_WEEK) {
+    const start = (anchor + offset) % SLOTS_PER_WEEK;
+    if (!selected[start]) {
+      offset += 1;
       continue;
+    }
     let length = 0;
     while (
-      length < SLOTS_PER_WEEK &&
+      offset + length < SLOTS_PER_WEEK &&
+      length < SLOTS_PER_DAY - 1 &&
       selected[(start + length) % SLOTS_PER_WEEK]
     )
       length += 1;
@@ -173,6 +177,7 @@ export function mapWorkAvailabilityToUpdateRequest(
       startTime: formatBackendTime(start),
       endTime: formatBackendTime(start + length),
     });
+    offset += length;
   }
 
   return { preferredWorkTimes };
@@ -253,15 +258,18 @@ function parseTime(time: string) {
 }
 
 export function hasUnrepresentableWorkTimes(times: StudentPreferredWorkTime[]) {
-  return times.some(({ startTime, endTime }) => {
+  return times.some(({ dayOfWeek, startTime, endTime }) => {
+    const validTime = (time: string) =>
+      /^([01]\d|2[0-3]):(00|30)(?::00)?$/.test(time);
+    if (
+      !WEEKDAYS.includes(dayOfWeek.toLowerCase() as Weekday) ||
+      !validTime(startTime) ||
+      !validTime(endTime)
+    )
+      return true;
     const start = parseTime(startTime);
     const end = parseTime(endTime);
-    const duration = (end - start + 1440) % 1440;
-    for (let offset = 0; offset < duration; offset += 30) {
-      const minute = (start + offset) % 1440;
-      if (minute >= 6 * 60 && minute < 9 * 60) return true;
-    }
-    return false;
+    return start === end;
   });
 }
 
@@ -291,7 +299,7 @@ function mapWorkAvailability(preferredWorkTimes: StudentPreferredWorkTime[]) {
       }
       if (minute >= 22 * 60) {
         workAvailability.nighttime[day].push((minute - 22 * 60) / 30);
-      } else if (minute < 6 * 60) {
+      } else if (minute < 9 * 60) {
         const previousDay = WEEKDAYS[(dayIndex + 6) % 7];
         workAvailability.nighttime[previousDay].push((minute + 2 * 60) / 30);
       }

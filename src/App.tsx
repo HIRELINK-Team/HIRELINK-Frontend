@@ -1098,7 +1098,12 @@ function StudentHomeRoute() {
     void Promise.all([
       studentDataSource.getProfile(),
       studentDataSource.getMatchingPreferences(),
-      studentDataSource.getRecommendations(),
+      studentDataSource.getRecommendations().catch((error: unknown) => {
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          return null;
+        }
+        throw error;
+      }),
       studentDataSource.getApplications(),
     ])
       .then(([profile, matchingPreferences, recommendations, applications]) => {
@@ -1162,14 +1167,19 @@ function StudentMatchingLayout() {
         await loadRecommendations();
       } catch (error) {
         if (axios.isAxiosError(error) && error.response?.status === 404) {
-          initialRecommendationRequestRef.current ??=
-            studentDataSource.createRecommendations();
-          await initialRecommendationRequestRef.current;
-
-          if (isActive) {
-            await loadRecommendations();
+          try {
+            initialRecommendationRequestRef.current ??=
+              studentDataSource.createRecommendations();
+            await initialRecommendationRequestRef.current;
+            if (isActive) await loadRecommendations();
+          } catch (creationError) {
+            initialRecommendationRequestRef.current = null;
+            if (isActive)
+              window.alert(
+                getApiErrorResponse(creationError)?.message ??
+                  '추천 공고를 불러오지 못했어요. 다시 시도해 주세요.',
+              );
           }
-
           return;
         }
 

@@ -73,7 +73,7 @@ export function mapStudentHomeSummary({
   applications: StudentApplication[];
   matchingPreferences: StudentMatchingPreferencesResponse;
   profile: StudentProfileResponse;
-  recommendations: StudentRecommendationsResponse;
+  recommendations: StudentRecommendationsResponse | null;
 }): StudentHomeSummary {
   return {
     applications: summarizeApplications(applications),
@@ -90,6 +90,6 @@ export function mapStudentHomeSummary({
       { label: '직종', value: summarizeJobs(matchingPreferences) },
     ],
     greetingName: profile.name,
-    recommendedJobCount: recommendations.recommendations.length,
+    recommendedJobCount: recommendations?.recommendations.length ?? 0,
   };
 }

@@ -49,21 +49,22 @@ const TIME_CONFIG: Record<
   },
   nighttime: {
     startHour: 22,
-    slotCount: 16,
+    slotCount: 22,
     slotOffset: 0,
     rowHeight: 10,
     labels: [
       { label: '22', position: 0 },
-      { label: '12', position: 4 },
+      { label: '0', position: 4 },
       { label: '2', position: 8 },
       { label: '4', position: 12 },
       { label: '6', position: 16 },
+      { label: '9', position: 22 },
     ],
   },
 };
 
 function getHourLabel(hour: number) {
-  const normalizedHour = hour % 24;
+  const normalizedHour = Math.floor(hour) % 24;
   return normalizedHour === 0 ? '0' : String(normalizedHour);
 }
 
@@ -142,6 +143,11 @@ export function WorkTimeGrid({
         })}
       </div>
 
+      {mode === 'nighttime' ? (
+        <p className="mt-2 mb-0 text-[12px] leading-[1.5] text-[#8B95A1]">
+          {t('my.workTimeGrid.nextDay')}
+        </p>
+      ) : null}
       <div className="mt-2.5">
         <div className="ml-5 grid w-[calc(100%-20px)] grid-cols-7 gap-x-2">
           {WEEKDAYS.map(({ id }) => (
@@ -186,7 +192,23 @@ export function WorkTimeGrid({
 
                   return (
                     <button
-                      aria-label={t('my.workTimeGrid.slot', { day: t(`my.workTimeGrid.days.${day}`), hour: getHourLabel(config.startHour + visualSlot / 2), minute: i18n.resolvedLanguage === 'en' ? (visualSlot % 2 ? '30' : '00') : (visualSlot % 2 ? t('my.workTimeGrid.halfHour') : ''), action: t(isSelected ? 'my.workTimeGrid.deselect' : 'my.workTimeGrid.select') })}
+                      aria-label={t('my.workTimeGrid.slot', {
+                        day: t(`my.workTimeGrid.days.${day}`),
+                        hour: getHourLabel(config.startHour + visualSlot / 2),
+                        minute:
+                          i18n.resolvedLanguage === 'en'
+                            ? visualSlot % 2
+                              ? '30'
+                              : '00'
+                            : visualSlot % 2
+                              ? t('my.workTimeGrid.halfHour')
+                              : '',
+                        action: t(
+                          isSelected
+                            ? 'my.workTimeGrid.deselect'
+                            : 'my.workTimeGrid.select',
+                        ),
+                      })}
                       aria-pressed={isSelected}
                       className={`h-full border-[#F5F5F5] ${
                         isSelected ? 'bg-[#00B894]' : 'bg-[#E5E8EB]'
@@ -213,7 +235,6 @@ export function WorkTimeGrid({
           </div>
         </div>
       </div>
-
     </div>
   );
 }

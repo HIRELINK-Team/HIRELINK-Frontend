@@ -64,15 +64,19 @@ export function mapOnboardingWorkTimes(
   }
 
   const ranges: StudentPreferredWorkTime[] = [];
-  for (let start = 0; start < SLOTS_PER_WEEK; start += 1) {
-    if (
-      !selected[start] ||
-      selected[(start + SLOTS_PER_WEEK - 1) % SLOTS_PER_WEEK]
-    )
+  const firstGap = selected.indexOf(false);
+  const anchor = firstGap < 0 ? 0 : (firstGap + 1) % SLOTS_PER_WEEK;
+  let offset = 0;
+  while (offset < SLOTS_PER_WEEK) {
+    const start = (anchor + offset) % SLOTS_PER_WEEK;
+    if (!selected[start]) {
+      offset += 1;
       continue;
+    }
     let length = 0;
     while (
-      length < SLOTS_PER_WEEK &&
+      offset + length < SLOTS_PER_WEEK &&
+      length < SLOTS_PER_DAY - 1 &&
       selected[(start + length) % SLOTS_PER_WEEK]
     )
       length += 1;
@@ -81,6 +85,7 @@ export function mapOnboardingWorkTimes(
       startTime: formatTime(start),
       endTime: formatTime(start + length),
     });
+    offset += length;
   }
   return ranges;
 }
