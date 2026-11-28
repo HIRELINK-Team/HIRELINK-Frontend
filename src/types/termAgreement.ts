@@ -10,6 +10,15 @@ export type TermOverview = {
 
 export type TermOverviewResponse = { terms: TermOverview[] };
 
+export type LocationConsentResponse = {
+  termTypeId: number;
+  termTypeName: string;
+  isAgreed: boolean;
+  agreedAt: string | null;
+  agreedVersion: string | null;
+  currentVersion: string | null;
+};
+
 export type TermAgreementRequestItem = {
   termTypeId: number;
   version: string;
