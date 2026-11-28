@@ -79,6 +79,7 @@ import {
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { IS_DEMO_MODE } from './config/demoMode';
+import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
 import { studentDataSource } from './services/studentDataSource';
 import AuthProvider from './components/auth/AuthProvider';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -1138,6 +1139,7 @@ function StudentHomeRoute() {
     null,
   );
   const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
+  const [stayNoticeChecked, setStayNoticeChecked] = useState(false);
 
   useEffect(() => {
     if (IS_DEMO_MODE) return;
@@ -1149,6 +1151,7 @@ function StudentHomeRoute() {
       stayNoticeRequest = null;
       completedNoticeSession = undefined;
       setStayNotice(null);
+      setStayNoticeChecked(false);
       setNoticeSession(getAuthSessionVersion());
     });
     if (getAccessToken())
@@ -1161,7 +1164,11 @@ function StudentHomeRoute() {
           )
             setStayNotice(notice);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (active && getAuthSessionVersion() === session)
+            setStayNoticeChecked(true);
+        });
     return () => {
       active = false;
       unsubscribe();
@@ -1214,6 +1221,9 @@ function StudentHomeRoute() {
         onMatchingClick={() => navigate('/student/matching')}
         onTabChange={handleTabChange}
       />
+      {!IS_DEMO_MODE && stayNoticeChecked && !stayNotice && (
+        <EmploymentPopups key={noticeSession} session={noticeSession} />
+      )}
       {stayNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
           <section
