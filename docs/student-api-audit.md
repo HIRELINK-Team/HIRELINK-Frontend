@@ -6,6 +6,10 @@
 
 ## 인증 및 가입
 
+유학생 소셜 인증의 확정된 프론트 콜백은 `https://hirelink.site/auth/social/callback`이다. 동일 탭에서 시작한 인증만 결과를 교환하며, 콜백에서 CSRF 조회 후 일회성 결과를 요청한다. 오류 쿼리와 직접 접근은 로그인 화면으로 이동한다. Vercel의 기존 SPA rewrite가 직접 접근을 `index.html`로 전달한다. 운영 서버 설정 및 실제 OAuth·쿠키 왕복 검증 필요.
+
+2026-11-28 운영 점검: `GET /api/auth/social/kakao?role=STUDENT`와 `GET /api/auth/social/google?role=STUDENT`가 각각 503 `SOCIAL_LOGIN_UNAVAILABLE`을 반환한다. 소셜 인증 설정 확인이 서버에서 필요하며 실제 콜백·쿠키 교환은 이 상태에서 검증할 수 없다. 이메일 로그인은 Swagger상 서버 `LOCAL_LOGIN_ENABLED` 또는 `QA_LOGIN_ALLOWED_EMAILS` 설정에 의해 제한된다. 운영에서 실제 설정값과 QA 계정 허용 여부를 백엔드에서 확인해야 한다. OAuth 콜백이 API 도메인에서 설정한 host-only 쿠키를 프론트 도메인의 `/api` 프록시에서 읽을 수 있는지 배포 환경에서 검증이 필요하다.
+
 | API | 화면/코드 | 현황 |
 | --- | --- | --- |
 | GET `/api/auth/social/{provider}` | 진입·로그인, `src/api/socialAuth.ts` | 브라우저 이동, role=STUDENT 연결. 리다이렉트·쿠키 실검증 필요 |
