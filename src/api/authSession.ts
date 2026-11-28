@@ -1,22 +1,32 @@
-import { refreshAccessToken } from "./auth";
-import { invalidateAuthSession, setAccessToken } from "./accessToken";
+import { refreshAccessToken } from './auth';
+import {
+  getAuthSessionVersion,
+  invalidateAuthSession,
+  setRefreshedAccessToken,
+} from './accessToken';
 
 let refreshPromise: Promise<string> | null = null;
+let refreshPromiseSession: number | null = null;
 let initializationPromise: Promise<boolean> | null = null;
 
 function refreshSessionOnce() {
-  if (!refreshPromise) {
+  const sessionVersion = getAuthSessionVersion();
+  if (!refreshPromise || refreshPromiseSession !== sessionVersion) {
+    refreshPromiseSession = sessionVersion;
     refreshPromise = refreshAccessToken()
       .then((response) => {
-        setAccessToken(response.accessToken);
+        setRefreshedAccessToken(response.accessToken, sessionVersion);
         return response.accessToken;
       })
       .catch((error: unknown) => {
-        invalidateAuthSession();
+        if (getAuthSessionVersion() === sessionVersion) invalidateAuthSession();
         throw error;
       })
       .finally(() => {
-        refreshPromise = null;
+        if (refreshPromiseSession === sessionVersion) {
+          refreshPromise = null;
+          refreshPromiseSession = null;
+        }
       });
   }
 

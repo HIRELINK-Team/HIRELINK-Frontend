@@ -11,7 +11,12 @@ import {
   useParams,
 } from 'react-router-dom';
 
-import { getAccessToken, setAccessToken } from './api/accessToken';
+import {
+  getAccessToken,
+  getAuthSessionVersion,
+  setAccessToken,
+  subscribeToAccessTokenChange,
+} from './api/accessToken';
 import { apiClient } from './api/client';
 import { getOnboardingStatus } from './api/onboarding';
 import {
@@ -26,6 +31,10 @@ import {
   startStudentSocialLogin,
 } from './api/socialAuth';
 import { completeStudentOnboarding } from './api/student/onboarding';
+import {
+  claimStayExpirationNotice,
+  type StayExpirationNotice,
+} from './api/student/studentRegistrationRenewal';
 import LandingPage from './pages/LandingPage';
 import {
   loginStudent,
@@ -1088,9 +1097,76 @@ function StudentOnboardingRoute({
   );
 }
 
+let stayNoticeRequest: {
+  session: number;
+  promise: Promise<StayExpirationNotice>;
+} | null = null;
+let pendingStayNotice: {
+  session: number;
+  notice: StayExpirationNotice;
+} | null = null;
+let completedNoticeSession: number | undefined;
+function getStayNoticeOnce() {
+  const session = getAuthSessionVersion();
+  if (pendingStayNotice?.session === session)
+    return Promise.resolve(pendingStayNotice.notice);
+  pendingStayNotice = null;
+  if (completedNoticeSession === session)
+    return Promise.resolve({ show: false });
+  if (stayNoticeRequest?.session !== session)
+    stayNoticeRequest = {
+      session,
+      promise: claimStayExpirationNotice()
+        .then((notice) => {
+          if (getAuthSessionVersion() === session)
+            completedNoticeSession = session;
+          if (notice.show === true && getAuthSessionVersion() === session)
+            pendingStayNotice = { session, notice };
+          return notice;
+        })
+        .finally(() => {
+          if (stayNoticeRequest?.session === session) stayNoticeRequest = null;
+        }),
+    };
+  return stayNoticeRequest.promise;
+}
+
 function StudentHomeRoute() {
   const navigate = useNavigate();
   const [homeSummary, setHomeSummary] = useState(EMPTY_STUDENT_HOME_SUMMARY);
+  const [stayNotice, setStayNotice] = useState<StayExpirationNotice | null>(
+    null,
+  );
+  const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
+
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    let active = true;
+    const session = getAuthSessionVersion();
+    const unsubscribe = subscribeToAccessTokenChange(() => {
+      active = false;
+      pendingStayNotice = null;
+      stayNoticeRequest = null;
+      completedNoticeSession = undefined;
+      setStayNotice(null);
+      setNoticeSession(getAuthSessionVersion());
+    });
+    if (getAccessToken())
+      void getStayNoticeOnce()
+        .then((notice) => {
+          if (
+            active &&
+            getAuthSessionVersion() === session &&
+            notice.show === true
+          )
+            setStayNotice(notice);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [noticeSession]);
 
   useEffect(() => {
     let isActive = true;
@@ -1132,11 +1208,46 @@ function StudentHomeRoute() {
   };
 
   return (
-    <StudentHomePage
-      homeSummary={homeSummary}
-      onMatchingClick={() => navigate('/student/matching')}
-      onTabChange={handleTabChange}
-    />
+    <>
+      <StudentHomePage
+        homeSummary={homeSummary}
+        onMatchingClick={() => navigate('/student/matching')}
+        onTabChange={handleTabChange}
+      />
+      {stayNotice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="체류기간 만료 안내"
+            className="w-full max-w-[340px] rounded-[20px] bg-[#F5F5F5] p-6 text-center"
+          >
+            <p>{stayNotice.message || '체류기간 정보를 확인해 주세요.'}</p>
+            <button
+              type="button"
+              className="mt-4 h-12 w-full rounded-xl bg-[#00B894] text-white"
+              onClick={() => {
+                pendingStayNotice = null;
+                setStayNotice(null);
+                navigate('/student/my/documents/alien-registration');
+              }}
+            >
+              등록증 갱신
+            </button>
+            <button
+              type="button"
+              className="mt-2 h-12 w-full rounded-xl bg-[#B8EBDD]"
+              onClick={() => {
+                pendingStayNotice = null;
+                setStayNotice(null);
+              }}
+            >
+              닫기
+            </button>
+          </section>
+        </div>
+      )}
+    </>
   );
 }
 
