@@ -29,6 +29,7 @@ type StudentMyPageProps = {
   onSettingsClick?: () => void;
   onTabChange?: (tab: StudentNavigationTab) => void;
   onWorkConditionClick?: () => void;
+  onWithdrawalClick?: () => void;
   studentProfile?: StudentProfileResponse | null;
 };
 
@@ -58,6 +59,7 @@ export default function StudentMyPage({
   onProfileEditClick,
   onTabChange,
   onWorkConditionClick,
+  onWithdrawalClick,
   studentProfile,
 }: StudentMyPageProps) {
   const { t } = useTranslation();
@@ -242,16 +244,17 @@ export default function StudentMyPage({
           ))}
         </section>
 
-        <div
-          aria-disabled="true"
-          className="-mx-6 flex h-[43px] items-center border-y border-[#E5E8EB] px-6 text-[#909597]"
+        <button
+          className="-mx-6 flex h-[43px] w-[calc(100%+48px)] items-center border-0 border-y border-[#E5E8EB] bg-transparent px-6 text-left text-[#909597]"
+          type="button"
+          onClick={onWithdrawalClick}
         >
           <img alt="" className="h-[28px] w-[28px] object-contain" src={withdrawalIcon} />
           <span className="ml-[12px] flex-1 text-[15px] leading-[1.5]">
             {t('my.withdrawal')}
           </span>
           <img alt="" className="size-[26px] -scale-x-100" src={chevronRightIcon} />
-        </div>
+        </button>
 
         <div
           aria-disabled="true"

@@ -97,6 +97,7 @@ import StudentTermsPrivacyPage, { type TermsItemId } from './pages/student/Stude
 import StudentTermsAgreementPage, { StudentTermDetail, type DetailId } from './pages/student/StudentTermsAgreementPage';
 import { LocationServiceTermsPage } from './components/student/onboarding/LocationServiceTermsPage';
 import StudentWorkConditionPage from './pages/student/StudentWorkConditionPage';
+import StudentWithdrawalPage from './pages/student/StudentWithdrawalPage';
 import { formatWorkAvailabilityRanges } from './utils/formatWorkAvailability';
 import StudentMatchingConditionIndustryPage from './pages/student/StudentMatchingConditionIndustryPage';
 import StudentMatchingConditionLocationPage from './pages/student/StudentMatchingConditionLocationPage';
@@ -1452,6 +1453,7 @@ function StudentMyRoute() {
       onSettingsClick={() => navigate('/student/my/notifications')}
       onTabChange={(tab) => navigate(STUDENT_TAB_ROUTES[tab])}
       onWorkConditionClick={() => navigate('/student/my/work-condition')}
+      onWithdrawalClick={() => navigate('/student/my/withdrawal')}
       studentProfile={studentProfile}
     />
   );
@@ -1618,6 +1620,11 @@ function StudentWorkConditionRoute() {
       studentProfile={studentProfile}
     />
   );
+}
+
+function StudentWithdrawalRoute() {
+  const navigate = useNavigate();
+  return <StudentWithdrawalPage onBack={() => navigate('/student/my')} />;
 }
 
 function StudentProfileLayout() {
@@ -2456,6 +2463,7 @@ function App() {
               />
             </Route>
             <Route path="/student/my" element={<StudentMyRoute />} />
+            <Route path="/student/my/withdrawal" element={<StudentWithdrawalRoute />} />
             <Route
               path="/student/my/documents"
               element={<StudentDocumentsLayout />}
