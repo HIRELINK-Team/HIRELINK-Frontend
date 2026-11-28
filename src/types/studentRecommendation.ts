@@ -20,11 +20,10 @@ type RecommendationFields = {
   recommendationReasons: string[];
 };
 
-// The list item's Swagger reference currently points to an application schema.
-// Keep the existing list contract until the actual recommendation response is confirmed.
 export type StudentRecommendation = RecommendationFields & {
-  applicationId: number | null;
-  applicationStatus: 'WAITING_RESPONSE' | 'OFFERED' | null;
+  applicationId?: number | null;
+  applicationStatus?:
+    'WAITING_RESPONSE' | 'OFFERED' | 'COMPLETED' | 'ENDED' | null;
   wageType: SalaryType;
 };
 

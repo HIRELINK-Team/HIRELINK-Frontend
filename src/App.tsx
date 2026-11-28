@@ -37,6 +37,7 @@ import {
   loginStudent,
   refreshAccessToken,
   signupStudent,
+  getMyTermAgreements,
   updateMyTermAgreements,
 } from './api/student';
 import { getApiErrorResponse } from './api/errors';
@@ -44,6 +45,10 @@ import {
   mapStudentSocialTermAgreements,
   mapStudentSocialTerms,
 } from './adapters/socialTerms';
+import {
+  buildGeneralStudentAgreements,
+  mapGeneralStudentTerms,
+} from './adapters/studentTermAgreements';
 import {
   hasUnrepresentableWorkTimes,
   mapIndustrySelectionToUpdateRequest,
@@ -124,6 +129,7 @@ import StudentTermsAgreementPage, {
   type StudentOnboardingTermAgreements,
 } from './pages/student/StudentTermsAgreementPage';
 import type { SocialSignupTerm } from './types/socialTerms';
+import type { TermOverview } from './types/termAgreement';
 import StudentWorkConditionPage from './pages/student/StudentWorkConditionPage';
 import { formatWorkAvailabilityRanges } from './utils/formatWorkAvailability';
 import StudentMatchingConditionIndustryPage from './pages/student/StudentMatchingConditionIndustryPage';
@@ -784,18 +790,24 @@ function StudentTermsAgreementRoute() {
   const [socialTerms, setSocialTerms] = useState<SocialSignupTerm[] | null>(
     null,
   );
+  const [generalTerms, setGeneralTerms] = useState<TermOverview[] | null>(null);
   const [termsLoadError, setTermsLoadError] = useState(false);
   const [termsLoadAttempt, setTermsLoadAttempt] = useState(0);
 
   useEffect(() => {
-    if (!isSocialSignup) return;
+    if (!isSocialSignup && IS_DEMO_MODE) return;
     let isActive = true;
-    void getStudentSocialSignupTerms()
+    const request = isSocialSignup
+      ? getStudentSocialSignupTerms()
+      : getMyTermAgreements();
+    void request
       .then(({ terms }) => {
-        if (!mapStudentSocialTerms(terms))
+        if (isSocialSignup && !mapStudentSocialTerms(terms))
           throw new Error('Unsupported social terms');
+        if (!isSocialSignup) mapGeneralStudentTerms(terms);
         if (isActive) {
-          setSocialTerms(terms);
+          if (isSocialSignup) setSocialTerms(terms);
+          else setGeneralTerms(terms);
           setTermsLoadError(false);
         }
       })
@@ -816,7 +828,10 @@ function StudentTermsAgreementRoute() {
   const mappedSocialTerms = socialTerms
     ? mapStudentSocialTerms(socialTerms)
     : null;
-  if (isSocialSignup && !mappedSocialTerms) {
+  if (
+    (isSocialSignup && !mappedSocialTerms) ||
+    (!isSocialSignup && !IS_DEMO_MODE && !generalTerms)
+  ) {
     return termsLoadError ? (
       <main className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col items-center justify-center gap-4 bg-[#F5F5F5] px-6 text-center">
         <p>약관을 불러오지 못했어요. 다시 시도해 주세요.</p>
@@ -844,8 +859,12 @@ function StudentTermsAgreementRoute() {
     );
   }
 
+  const mappedGeneralTerms = generalTerms
+    ? mapGeneralStudentTerms(generalTerms)
+    : null;
+  const mappedTerms = mappedSocialTerms ?? mappedGeneralTerms;
   const initialAgreements: StudentOnboardingTermAgreements | undefined =
-    mappedSocialTerms
+    mappedTerms
       ? {
           serviceTerms: false,
           personalInformationCollection: false,
@@ -853,14 +872,14 @@ function StudentTermsAgreementRoute() {
           uniqueIdentification: false,
           marketing: false,
           ...Object.fromEntries(
-            mappedSocialTerms.map((term) => [term.agreementId, term.isAgreed]),
+            mappedTerms.map((term) => [term.agreementId, term.isAgreed]),
           ),
         }
       : undefined;
 
   return (
     <StudentTermsAgreementPage
-      availableAgreementIds={mappedSocialTerms?.map((term) => term.agreementId)}
+      availableAgreementIds={mappedTerms?.map((term) => term.agreementId)}
       requiredAgreementIds={mappedSocialTerms
         ?.filter((term) => term.isRequired)
         .map((term) => term.agreementId)}
@@ -916,24 +935,11 @@ function StudentTermsAgreementRoute() {
           }
         }
         if (!IS_DEMO_MODE) {
-          await updateMyTermAgreements({
-            agreements: [
-              {
-                termTypeId: 1,
-                isAgreed: agreements.serviceTerms,
-              },
-              {
-                termTypeId: 2,
-                isAgreed:
-                  agreements.personalInformationCollection &&
-                  agreements.thirdPartyProvision,
-              },
-              {
-                termTypeId: 3,
-                isAgreed: agreements.marketing,
-              },
-            ],
-          });
+          if (!mappedGeneralTerms)
+            throw new Error('약관 목록을 불러오지 못했어요.');
+          await updateMyTermAgreements(
+            buildGeneralStudentAgreements(mappedGeneralTerms, agreements),
+          );
         }
 
         navigate('/student/onboarding');
@@ -1174,6 +1180,18 @@ function StudentMatchingLayout() {
             if (isActive) await loadRecommendations();
           } catch (creationError) {
             initialRecommendationRequestRef.current = null;
+            if (
+              isActive &&
+              axios.isAxiosError(creationError) &&
+              creationError.response?.status === 409
+            ) {
+              try {
+                await loadRecommendations();
+                return;
+              } catch {
+                // A 409 can also mean required matching data is incomplete.
+              }
+            }
             if (isActive)
               window.alert(
                 getApiErrorResponse(creationError)?.message ??
@@ -1279,8 +1297,7 @@ function StudentMatchingRoute() {
       onApplicationSubmit={async (job, desiredStartDate) => {
         if (
           job.recommendationId === undefined ||
-          job.applicationStatus === 'WAITING_RESPONSE' ||
-          job.applicationStatus === 'OFFERED'
+          job.applicationStatus !== null
         ) {
           return 'recommendation-conflict';
         }
@@ -1292,8 +1309,7 @@ function StudentMatchingRoute() {
         const latestRecommendationId = latestRecommendation?.recommendationId;
         if (
           latestRecommendationId === undefined ||
-          latestRecommendation?.applicationStatus === 'WAITING_RESPONSE' ||
-          latestRecommendation?.applicationStatus === 'OFFERED'
+          latestRecommendation?.applicationStatus !== null
         ) {
           await reloadRecommendations();
           navigate('/student/matching');

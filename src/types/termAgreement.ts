@@ -1,14 +1,18 @@
-export const STUDENT_TERM_TYPE_IDS = {
-  termsOfService: 1,
-  privacyPolicy: 2,
-  marketing: 3,
-} as const;
+export type TermOverview = {
+  termTypeId: number;
+  termTypeName: string;
+  isRequired: boolean;
+  currentVersion: string | null;
+  isAgreed: boolean;
+  agreedAt: string | null;
+  agreedVersion: string | null;
+};
 
-export type StudentTermTypeId =
-  (typeof STUDENT_TERM_TYPE_IDS)[keyof typeof STUDENT_TERM_TYPE_IDS];
+export type TermOverviewResponse = { terms: TermOverview[] };
 
 export type TermAgreementRequestItem = {
-  termTypeId: StudentTermTypeId;
+  termTypeId: number;
+  version: string;
   isAgreed: boolean;
 };
 
@@ -16,8 +20,12 @@ export type TermAgreementsRequest = {
   agreements: TermAgreementRequestItem[];
 };
 
-export type TermAgreementResponseItem = TermAgreementRequestItem & {
+export type TermAgreementResponseItem = Omit<
+  TermAgreementRequestItem,
+  'version'
+> & {
   agreedAt: string | null;
+  agreedVersion: string | null;
 };
 
 export type TermAgreementsResponse = {

@@ -38,9 +38,7 @@ export function mergeRecommendationApplicationState(
     ...detail,
     applicationId,
     applicationStatus,
-    showsApplyButton:
-      applicationStatus !== 'WAITING_RESPONSE' &&
-      applicationStatus !== 'OFFERED',
+    showsApplyButton: applicationStatus === null,
   };
 }
 
@@ -103,8 +101,6 @@ export function mapStudentRecommendationToRecommendedJob(
     rank: recommendation.rank,
     recommendationId: recommendation.recommendationId,
     role: `직무 | ${recommendation.jobTitle}`,
-    showsApplyButton:
-      applicationStatus !== 'WAITING_RESPONSE' &&
-      applicationStatus !== 'OFFERED',
+    showsApplyButton: applicationStatus === null,
   };
 }

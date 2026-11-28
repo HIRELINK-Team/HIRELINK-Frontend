@@ -39,8 +39,7 @@ function getWorkTimeSummary(
 
   return {
     dayLabel: days.length > 0 ? days.join(' · ') : missingDays,
-    timeLabel:
-      times.length > 0 ? [...new Set(times)].join(', ') : missingHours,
+    timeLabel: times.length > 0 ? [...new Set(times)].join(', ') : missingHours,
   };
 }
 
@@ -69,7 +68,19 @@ export function RecommendedJobDetail({
       ? t('matching.applicationCompleteStatus')
       : job.applicationStatus === 'OFFERED'
         ? t('matching.offerPendingStatus')
-        : null;
+        : job.applicationStatus === 'COMPLETED'
+          ? isEnglish
+            ? 'Hiring completed'
+            : '채용 완료'
+          : job.applicationStatus === 'ENDED'
+            ? isEnglish
+              ? 'Application ended'
+              : '지원 종료'
+            : job.showsApplyButton
+              ? null
+              : isEnglish
+                ? 'Application unavailable'
+                : '지원할 수 없음';
   const wageLabel =
     job.detail.metrics.find((metric) => metric.label === '급여')?.value ??
     t('matching.wageFallback');
