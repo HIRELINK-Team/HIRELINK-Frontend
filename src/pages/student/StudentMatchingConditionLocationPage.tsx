@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import backIcon from '../../assets/icons/student/documents/back.svg';
 import { WorkLocationRadiusMap } from '../../components/student/onboarding/WorkLocationRadiusMap';
 import { KakaoAddressSearch } from '../../components/student/onboarding/KakaoAddressSearch';
-import locationIcon from '../../assets/icons/student/location.svg';
+import { CurrentLocationButton } from '../../components/student/onboarding/CurrentLocationButton';
 import searchIcon from '../../assets/icons/student/search.svg';
 import type { WorkLocation } from '../../types/workLocation';
 
@@ -25,12 +25,6 @@ export default function StudentMatchingConditionLocationPage({
   const [isRadiusMapOpen, setIsRadiusMapOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-
-  const handleCurrentLocationClick = () => {
-    setSaveError(
-      '현재 위치 사용을 위한 동의 절차가 준비되지 않았어요. 주소를 검색해 주세요.',
-    );
-  };
 
   const handleSave = async (): Promise<boolean> => {
     if (isSaving) return false;
@@ -142,14 +136,18 @@ export default function StudentMatchingConditionLocationPage({
         }}
       />
 
-      <button
-        className="mx-[2px] mt-[15px] flex h-[54px] w-[340px] items-center gap-4 rounded-[15px] border-[0.7px] border-[#B0B8C1] bg-transparent px-[23px] text-left text-[17px] leading-[1.5]"
-        type="button"
-        onClick={handleCurrentLocationClick}
-      >
-        <img alt="" className="size-[14px]" src={locationIcon} />
-        {t('my.matchingConditions.findCurrent')}
-      </button>
+      <CurrentLocationButton
+        key={draftLocation.address}
+        onLocation={(address, latitude, longitude) => {
+          setDraftLocation((current) => ({
+            ...current,
+            address,
+            latitude,
+            longitude,
+          }));
+          setSaveError('');
+        }}
+      />
 
       {saveError ? (
         <p aria-live="polite" className="mt-3 text-[14px] text-[#E05260]">

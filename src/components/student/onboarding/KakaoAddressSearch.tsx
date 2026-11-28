@@ -1,57 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-type Result = { address_name: string; x: string; y: string };
-type KakaoMaps = {
-  load: (callback: () => void) => void;
-  services: {
-    Geocoder: new () => {
-      addressSearch: (
-        query: string,
-        callback: (results: Result[], status: string) => void,
-      ) => void;
-    };
-    Status: { OK: string };
-  };
-};
-declare global {
-  interface Window {
-    kakao?: { maps: KakaoMaps };
-  }
-}
-let sdkPromise: Promise<KakaoMaps> | undefined;
-function loadSdk(): Promise<KakaoMaps> {
-  if (sdkPromise) return sdkPromise;
-  const key = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY as string | undefined;
-  if (!key) return Promise.reject(new Error('주소 검색 설정이 필요합니다.'));
-  sdkPromise = new Promise<KakaoMaps>((resolve, reject) => {
-    const script = document.createElement('script');
-    const timeout = window.setTimeout(
-      () => reject(new Error('주소 검색을 불러오지 못했어요.')),
-      10000,
-    );
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`;
-    script.onload = () => {
-      if (!window.kakao?.maps) {
-        window.clearTimeout(timeout);
-        reject(new Error('주소 검색을 불러오지 못했어요.'));
-        return;
-      }
-      window.kakao.maps.load(() => {
-        window.clearTimeout(timeout);
-        resolve(window.kakao!.maps);
-      });
-    };
-    script.onerror = () => {
-      window.clearTimeout(timeout);
-      reject(new Error('주소 검색을 불러오지 못했어요.'));
-    };
-    document.head.appendChild(script);
-  }).catch((error: unknown) => {
-    sdkPromise = undefined;
-    throw error;
-  });
-  return sdkPromise;
-}
+import {
+  loadKakaoMapsSdk,
+  type KakaoAddressResult,
+} from '../../../utils/kakaoMaps';
+
+type Result = KakaoAddressResult;
 
 export function KakaoAddressSearch({
   query,
@@ -76,7 +30,7 @@ export function KakaoAddressSearch({
     setLoading(true);
     setMessage('');
     try {
-      const maps = await loadSdk();
+      const maps = await loadKakaoMapsSdk();
       const list = await new Promise<Result[]>((resolve, reject) => {
         new maps.services.Geocoder().addressSearch(
           query.trim(),
