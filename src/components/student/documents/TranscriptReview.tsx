@@ -7,6 +7,9 @@ type TranscriptReviewProps = {
   onBack: () => void;
   onRetry: () => void;
   onConfirm: () => void;
+  grade?: string;
+  isConfirming?: boolean;
+  errorMessage?: string | null;
 };
 
 const REVIEW_FIELDS = [
@@ -21,7 +24,10 @@ export function TranscriptReview(props: TranscriptReviewProps) {
   return (
     <DocumentRecognitionReview
       documentTitle={t('my.documents.transcript')}
-      fields={REVIEW_FIELDS.map((field) => ({ ...field, label: t('my.documentFlow.grade') }))}
+      fields={(props.grade === undefined
+        ? REVIEW_FIELDS
+        : [{ label: '', value: props.grade }]
+      ).map((field) => ({ ...field, label: t('my.documentFlow.grade') }))}
       scanIcon={scanIcon}
       {...props}
     />

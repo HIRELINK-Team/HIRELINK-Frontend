@@ -51,6 +51,13 @@ import {
 } from '../../api/studentEnrollment';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import {
+  getAcademicDocument,
+  previewAcademicDocument,
+  confirmAcademicDocument,
+  type AcademicDocument,
+  type AcademicKind,
+} from '../../api/student/academicDocuments';
+import {
   getDocumentCompletion,
   getStudentBadge,
   type StudentDocumentCompletion,
@@ -206,6 +213,165 @@ export default function StudentDocumentManagementPage({
   const enrollmentRequestId = useRef(0);
   const enrollmentUploading = useRef(false);
   const documentCompletionPending = useRef(false);
+  const [academicPreview, setAcademicPreview] =
+    useState<AcademicDocument | null>(null);
+  const [academicDocuments, setAcademicDocuments] = useState<
+    Partial<Record<AcademicKind, AcademicDocument>>
+  >({});
+  const [academicError, setAcademicError] = useState<string | null>(null);
+  const [academicLookupError, setAcademicLookupError] = useState(false);
+  const [academicBusy, setAcademicBusy] = useState(false);
+  const [confirmedAcademic, setConfirmedAcademic] =
+    useState<AcademicKind | null>(null);
+  const academicRequest = useRef(0);
+  const academicPending = useRef(false);
+
+  useEffect(
+    () => () => {
+      academicRequest.current += 1;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (IS_DEMO_MODE || !serverCompletion) return;
+    let active = true;
+    const request = academicRequest.current;
+    const kinds: AcademicKind[] = [];
+    if (serverCompletion.transcriptIncluded) kinds.push('transcript');
+    if (serverCompletion.topikIncluded) kinds.push('topik');
+    for (const kind of kinds)
+      void getAcademicDocument(kind)
+        .then((data) => {
+          if (
+            active &&
+            request === academicRequest.current &&
+            data.documentType === kind.toUpperCase() &&
+            data.registeredAt
+          )
+            setAcademicDocuments((current) => ({ ...current, [kind]: data }));
+        })
+        .catch(() => {
+          if (active && request === academicRequest.current)
+            setAcademicLookupError(true);
+        });
+    return () => {
+      active = false;
+    };
+  }, [serverCompletion]);
+
+  const resetAcademic = (nextView: StudentDocumentManagementView) => {
+    academicRequest.current += 1;
+    academicPending.current = false;
+    setAcademicBusy(false);
+    setAcademicPreview(null);
+    setAcademicError(null);
+    setView(nextView);
+  };
+  const uploadAcademic = (kind: AcademicKind, file: File) => {
+    if (academicPending.current) return;
+    setAcademicError(null);
+    if (
+      !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setAcademicError('5MB 이하 PDF, JPG, PNG 파일을 선택해 주세요.');
+      return;
+    }
+    const request = ++academicRequest.current;
+    academicPending.current = true;
+    setAcademicBusy(true);
+    setConfirmedAcademic(null);
+    void previewAcademicDocument(kind, file)
+      .then((data) => {
+        if (request !== academicRequest.current) return;
+        const value =
+          kind === 'transcript'
+            ? data.extracted?.averageGpa
+            : data.extracted?.topikLevel;
+        if (
+          data.documentType !== kind.toUpperCase() ||
+          !data.draftId ||
+          typeof value !== 'number' ||
+          !Number.isFinite(value) ||
+          (kind === 'topik' &&
+            (!Number.isInteger(value) || value < 1 || value > 6))
+        )
+          throw new Error(
+            '서류 인식 결과가 올바르지 않아요. 다시 업로드해 주세요.',
+          );
+        setAcademicPreview(data);
+        setView(kind === 'transcript' ? 'transcript-review' : 'topik-review');
+      })
+      .catch((error: unknown) => {
+        if (request === academicRequest.current)
+          setAcademicError(
+            getApiErrorResponse(error)?.message ??
+              (error instanceof Error && !getApiErrorStatus(error)
+                ? error.message
+                : '서류 업로드에 실패했어요. 다시 시도해 주세요.'),
+          );
+      })
+      .finally(() => {
+        if (request === academicRequest.current) {
+          academicPending.current = false;
+          setAcademicBusy(false);
+        }
+      });
+  };
+  const confirmAcademic = (kind: AcademicKind) => {
+    if (!academicPreview?.draftId || academicPending.current) return;
+    academicPending.current = true;
+    setAcademicBusy(true);
+    setAcademicError(null);
+    const request = ++academicRequest.current;
+    void confirmAcademicDocument(kind, academicPreview.draftId)
+      .then(async (data) => {
+        if (request !== academicRequest.current) return;
+        if (
+          data.documentType !== kind.toUpperCase() ||
+          data.draftId !== null ||
+          !data.registeredAt
+        )
+          throw new Error(
+            '등록 결과를 확인하지 못했어요. 서류 상태를 다시 확인해 주세요.',
+          );
+        setConfirmedAcademic(kind);
+        setAcademicDocuments((current) => ({ ...current, [kind]: data }));
+        try {
+          const [completion] = await Promise.all([
+            getDocumentCompletion(),
+            getStudentBadge(),
+          ]);
+          if (request === academicRequest.current)
+            setServerCompletion(completion);
+        } catch {
+          if (request === academicRequest.current)
+            window.alert(
+              '등록은 완료되었지만 서류와 배지 상태를 불러오지 못했어요. 다시 확인해 주세요.',
+            );
+        }
+        if (request !== academicRequest.current) return;
+        setView(
+          kind === 'transcript' ? 'transcript-complete' : 'topik-complete',
+        );
+      })
+      .catch((error: unknown) => {
+        if (request === academicRequest.current)
+          setAcademicError(
+            getApiErrorResponse(error)?.message ??
+              (error instanceof Error && !getApiErrorStatus(error)
+                ? error.message
+                : '서류 등록에 실패했어요. 다시 시도해 주세요.'),
+          );
+      })
+      .finally(() => {
+        if (request === academicRequest.current) {
+          academicPending.current = false;
+          setAcademicBusy(false);
+        }
+      });
+  };
   const [renewalFront, setRenewalFront] =
     useState<RegistrationRenewalFront | null>(null);
   const [renewalBack, setRenewalBack] =
@@ -463,7 +629,13 @@ export default function StudentDocumentManagementPage({
     if (documentCompletionPending.current) return;
     documentCompletionPending.current = true;
     if (!IS_DEMO_MODE) {
-      if (documentId !== 'enrollment-certificate' || !confirmedEnrollment) {
+      const academicConfirmed =
+        (documentId === 'transcript' && confirmedAcademic === 'transcript') ||
+        (documentId === 'topik-transcript' && confirmedAcademic === 'topik');
+      if (
+        !academicConfirmed &&
+        (documentId !== 'enrollment-certificate' || !confirmedEnrollment)
+      ) {
         documentCompletionPending.current = false;
         window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.');
         return;
@@ -563,13 +735,6 @@ export default function StudentDocumentManagementPage({
   };
 
   const handleDocumentClick = (document: StudentDocument) => {
-    if (
-      !IS_DEMO_MODE &&
-      ['transcript', 'topik-transcript'].includes(document.id)
-    ) {
-      window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.');
-      return;
-    }
     if (onDocumentClick) {
       onDocumentClick(document);
       return;
@@ -659,22 +824,42 @@ export default function StudentDocumentManagementPage({
     }
 
     if (document.id === 'transcript') {
+      const date = academicDocuments.transcript?.registeredAt;
       return {
         ...document,
         status: isTranscriptRegistered
           ? ('registered' as const)
           : ('required' as const),
-        registeredAt: isTranscriptRegistered ? registeredAt : undefined,
+        registeredAt: isTranscriptRegistered
+          ? date && !Number.isNaN(Date.parse(date))
+            ? t('my.documents.registeredAt', {
+                date: new Date(date)
+                  .toLocaleDateString('sv-SE')
+                  .slice(2)
+                  .replaceAll('-', '.'),
+              })
+            : registeredAt
+          : undefined,
       };
     }
 
     if (document.id === 'topik-transcript') {
+      const date = academicDocuments.topik?.registeredAt;
       return {
         ...document,
         status: isTopikRegistered
           ? ('registered' as const)
           : ('required' as const),
-        registeredAt: isTopikRegistered ? registeredAt : undefined,
+        registeredAt: isTopikRegistered
+          ? date && !Number.isNaN(Date.parse(date))
+            ? t('my.documents.registeredAt', {
+                date: new Date(date)
+                  .toLocaleDateString('sv-SE')
+                  .slice(2)
+                  .replaceAll('-', '.'),
+              })
+            : registeredAt
+          : undefined,
       };
     }
 
@@ -905,11 +1090,7 @@ export default function StudentDocumentManagementPage({
     return (
       <TranscriptInformation
         onBack={handleDocumentFlowExit}
-        onRegister={() =>
-          IS_DEMO_MODE
-            ? setView('transcript-camera')
-            : window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.')
-        }
+        onRegister={() => resetAcademic('transcript-camera')}
       />
     );
   }
@@ -917,8 +1098,15 @@ export default function StudentDocumentManagementPage({
   if (view === 'transcript-camera') {
     return (
       <TranscriptCamera
-        onBack={() => setView('transcript-information')}
+        onBack={() => resetAcademic('transcript-information')}
         onCapture={() => setView('transcript-review')}
+        onFileUpload={
+          IS_DEMO_MODE
+            ? undefined
+            : (file) => uploadAcademic('transcript', file)
+        }
+        isUploading={academicBusy}
+        errorMessage={academicError}
       />
     );
   }
@@ -926,9 +1114,20 @@ export default function StudentDocumentManagementPage({
   if (view === 'transcript-review') {
     return (
       <TranscriptReview
-        onBack={() => setView('transcript-camera')}
-        onConfirm={() => setView('transcript-complete')}
-        onRetry={() => setView('transcript-camera')}
+        onBack={() => resetAcademic('transcript-camera')}
+        onConfirm={() =>
+          IS_DEMO_MODE
+            ? setView('transcript-complete')
+            : confirmAcademic('transcript')
+        }
+        onRetry={() => resetAcademic('transcript-camera')}
+        grade={
+          IS_DEMO_MODE
+            ? undefined
+            : String(academicPreview?.extracted?.averageGpa ?? '')
+        }
+        isConfirming={academicBusy}
+        errorMessage={academicError}
       />
     );
   }
@@ -936,7 +1135,9 @@ export default function StudentDocumentManagementPage({
   if (view === 'transcript-complete') {
     return (
       <TranscriptComplete
-        onBack={() => setView('transcript-review')}
+        onBack={() =>
+          IS_DEMO_MODE ? setView('transcript-review') : handleDocumentFlowExit()
+        }
         onConfirm={() => handleDocumentComplete('transcript')}
       />
     );
@@ -946,11 +1147,7 @@ export default function StudentDocumentManagementPage({
     return (
       <TopikInformation
         onBack={handleDocumentFlowExit}
-        onRegister={() =>
-          IS_DEMO_MODE
-            ? setView('topik-camera')
-            : window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.')
-        }
+        onRegister={() => resetAcademic('topik-camera')}
       />
     );
   }
@@ -958,8 +1155,13 @@ export default function StudentDocumentManagementPage({
   if (view === 'topik-camera') {
     return (
       <TopikCamera
-        onBack={() => setView('topik-information')}
+        onBack={() => resetAcademic('topik-information')}
         onCapture={() => setView('topik-review')}
+        onFileUpload={
+          IS_DEMO_MODE ? undefined : (file) => uploadAcademic('topik', file)
+        }
+        isUploading={academicBusy}
+        errorMessage={academicError}
       />
     );
   }
@@ -967,9 +1169,18 @@ export default function StudentDocumentManagementPage({
   if (view === 'topik-review') {
     return (
       <TopikReview
-        onBack={() => setView('topik-camera')}
-        onConfirm={() => setView('topik-complete')}
-        onRetry={() => setView('topik-camera')}
+        onBack={() => resetAcademic('topik-camera')}
+        onConfirm={() =>
+          IS_DEMO_MODE ? setView('topik-complete') : confirmAcademic('topik')
+        }
+        onRetry={() => resetAcademic('topik-camera')}
+        level={
+          IS_DEMO_MODE
+            ? undefined
+            : String(academicPreview?.extracted?.topikLevel ?? '')
+        }
+        isConfirming={academicBusy}
+        errorMessage={academicError}
       />
     );
   }
@@ -977,7 +1188,9 @@ export default function StudentDocumentManagementPage({
   if (view === 'topik-complete') {
     return (
       <TopikComplete
-        onBack={() => setView('topik-review')}
+        onBack={() =>
+          IS_DEMO_MODE ? setView('topik-review') : handleDocumentFlowExit()
+        }
         onConfirm={() => handleDocumentComplete('topik-transcript')}
       />
     );
@@ -1003,6 +1216,11 @@ export default function StudentDocumentManagementPage({
               서류 등록 완성률 {serverCompletion.completionPercentage}%
             </p>
           ) : null}
+          {academicLookupError && (
+            <p role="status">
+              등록된 성적·TOPIK 정보를 불러오지 못했어요. 다시 확인해 주세요.
+            </p>
+          )}
           <DocumentRegistrationList
             basicDocuments={basicDocuments}
             enrollmentDocument={enrollmentLookup.document}
