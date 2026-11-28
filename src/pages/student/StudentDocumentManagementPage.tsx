@@ -28,6 +28,16 @@ import {
 import { AlienRegistrationBackGuide } from '../../components/student/onboarding/AlienRegistrationBackGuide';
 import { AlienRegistrationFrontComplete } from '../../components/student/onboarding/AlienRegistrationFrontComplete';
 import { AlienRegistrationFrontInfo } from '../../components/student/onboarding/AlienRegistrationFrontInfo';
+import { AlienRegistrationBUpload } from '../../components/student/onboarding/AlienRegistrationBUpload';
+import {
+  confirmRegistrationRenewal,
+  getStudentRegistration,
+  submitRegistrationRenewalBack,
+  submitRegistrationRenewalFront,
+  submitRegistrationRenewalStayDocument,
+  type RegistrationRenewalFront,
+  type RegistrationRenewalVerification,
+} from '../../api/student/studentRegistrationRenewal';
 import type { AlienRegistrationFormValues } from '../../components/student/onboarding/AlienRegistrationEdit';
 import {
   STUDENT_ALIEN_REGISTRATION_DETAILS,
@@ -61,6 +71,7 @@ export type StudentDocumentManagementView =
   | 'alien-back-guide'
   | 'alien-back-camera'
   | 'alien-back-info'
+  | 'alien-pdf'
   | 'alien-complete'
   | 'enrollment-information'
   | 'enrollment-camera'
@@ -195,6 +206,135 @@ export default function StudentDocumentManagementPage({
   const enrollmentRequestId = useRef(0);
   const enrollmentUploading = useRef(false);
   const documentCompletionPending = useRef(false);
+  const [renewalFront, setRenewalFront] =
+    useState<RegistrationRenewalFront | null>(null);
+  const [renewalBack, setRenewalBack] =
+    useState<RegistrationRenewalVerification | null>(null);
+  const renewalBusy = useRef(false);
+  const [renewalLoading, setRenewalLoading] = useState(false);
+  const runRenewal = async (action: () => Promise<void>) => {
+    if (renewalBusy.current) return;
+    renewalBusy.current = true;
+    setRenewalLoading(true);
+    try {
+      await action();
+    } catch (error) {
+      window.alert(
+        getApiErrorResponse(error)?.message ??
+          (error instanceof Error && !getApiErrorStatus(error)
+            ? error.message
+            : '등록증 정보를 처리하지 못했어요. 다시 시도해 주세요.'),
+      );
+    } finally {
+      renewalBusy.current = false;
+      setRenewalLoading(false);
+    }
+  };
+  const validateRenewalFile = (file: File, pdf = false) => {
+    if (
+      !(pdf ? ['application/pdf'] : ['image/jpeg', 'image/png']).includes(
+        file.type,
+      ) ||
+      file.size > 5 * 1024 * 1024
+    )
+      throw new Error(
+        pdf
+          ? '5MB 이하 PDF 파일을 선택해 주세요.'
+          : '5MB 이하 JPG 또는 PNG 파일을 선택해 주세요.',
+      );
+  };
+  const uploadFront = (file: File) =>
+    void runRenewal(async () => {
+      validateRenewalFile(file);
+      setRenewalFront(null);
+      setRenewalBack(null);
+      const result = await submitRegistrationRenewalFront(file);
+      if (
+        !result.renewalId ||
+        !result.name ||
+        !result.nationalityCode ||
+        !result.visaCode ||
+        !result.registrationNumber ||
+        !result.issueDate
+      )
+        throw new Error(
+          '앞면 인식 결과가 완전하지 않아요. 다시 촬영해 주세요.',
+        );
+      setRenewalFront(result);
+      setView('alien-front-info');
+    });
+  const uploadBack = (file: File) =>
+    void runRenewal(async () => {
+      validateRenewalFile(file);
+      if (!renewalFront?.renewalId)
+        throw new Error('앞면부터 다시 촬영해 주세요.');
+      const result = await submitRegistrationRenewalBack(
+        renewalFront.renewalId,
+        file,
+      );
+      if (
+        result.renewalId !== renewalFront.renewalId ||
+        result.cardVerified !== true ||
+        typeof result.requiresStayDocument !== 'boolean' ||
+        !result.stayExpiresOn ||
+        !result.serialNumber
+      )
+        throw new Error(
+          '뒷면 확인 결과가 완전하지 않아요. 앞면부터 다시 촬영해 주세요.',
+        );
+      setRenewalBack(result);
+      setView('alien-back-info');
+    });
+  const uploadPdf = (file: File) =>
+    void runRenewal(async () => {
+      validateRenewalFile(file, true);
+      if (!renewalFront?.renewalId)
+        throw new Error('앞면부터 다시 촬영해 주세요.');
+      const result = await submitRegistrationRenewalStayDocument(
+        renewalFront.renewalId,
+        file,
+      );
+      if (
+        result.renewalId !== renewalFront.renewalId ||
+        result.documentVerified !== true ||
+        !result.stayExpiresOn
+      )
+        throw new Error(
+          '체류기간 증빙 결과를 확인할 수 없어요. 다시 시도해 주세요.',
+        );
+      setRenewalBack(result);
+      setView('alien-back-info');
+    });
+  const finishRenewal = () =>
+    void runRenewal(async () => {
+      if (!renewalFront?.renewalId || !renewalBack)
+        throw new Error('앞면부터 다시 촬영해 주세요.');
+      if (
+        renewalBack.requiresStayDocument &&
+        renewalBack.documentVerified !== true
+      ) {
+        setView('alien-pdf');
+        return;
+      }
+      const result = await confirmRegistrationRenewal(renewalFront.renewalId);
+      if (result.serviceSupported === false)
+        window.alert(
+          result.supportMessage ||
+            '갱신은 완료되었지만 현재 서비스 지원 대상이 아니에요.',
+        );
+      else if (typeof result.serviceSupported !== 'boolean')
+        window.alert(
+          '갱신은 완료되었지만 서비스 지원 여부를 확인하지 못했어요. 다시 조회해 주세요.',
+        );
+      try {
+        const completion = await getDocumentCompletion();
+        setServerCompletion(completion);
+        initialBadgeActive.current = (await getStudentBadge()).active;
+      } catch {
+        window.alert('갱신은 완료되었지만 서류 상태를 다시 불러오지 못했어요.');
+      }
+      setView('alien-complete');
+    });
 
   const handleEnrollmentConfirm = async () => {
     if (!enrollmentPreview || enrollmentConfirming.current) return;
@@ -425,9 +565,7 @@ export default function StudentDocumentManagementPage({
   const handleDocumentClick = (document: StudentDocument) => {
     if (
       !IS_DEMO_MODE &&
-      ['alien-registration-card', 'transcript', 'topik-transcript'].includes(
-        document.id,
-      )
+      ['transcript', 'topik-transcript'].includes(document.id)
     ) {
       window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.');
       return;
@@ -585,21 +723,36 @@ export default function StudentDocumentManagementPage({
     return (
       <AlienRegistrationInformation
         onBack={handleDocumentFlowExit}
-        onRegister={() =>
-          IS_DEMO_MODE
-            ? setView('alien-camera')
-            : window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.')
-        }
+        onRegister={() => {
+          if (IS_DEMO_MODE) setView('alien-camera');
+          else
+            void runRenewal(async () => {
+              await getStudentRegistration();
+              setView('alien-camera');
+            });
+        }}
         progressLabel="1/6"
       />
     );
   }
 
+  if (renewalLoading)
+    return (
+      <main
+        aria-busy="true"
+        className="mx-auto flex min-h-dvh max-w-[390px] items-center justify-center"
+      >
+        등록증 정보를 확인하고 있어요.
+      </main>
+    );
+
   if (view === 'alien-camera') {
     return (
       <AlienRegistrationCamera
         onBack={() => setView('alien-information')}
-        onCapture={() => setView('alien-front-info')}
+        onCapture={(file) =>
+          IS_DEMO_MODE ? setView('alien-front-info') : uploadFront(file)
+        }
       />
     );
   }
@@ -611,7 +764,19 @@ export default function StudentDocumentManagementPage({
         onConfirm={() => setView('alien-back-guide')}
         onRetry={() => setView('alien-camera')}
         progressLabel="1/6"
-        values={ALIEN_REGISTRATION_VALUES}
+        values={
+          IS_DEMO_MODE
+            ? ALIEN_REGISTRATION_VALUES
+            : {
+                name: renewalFront?.name ?? '-',
+                nationality: renewalFront?.nationalityCode ?? '-',
+                residenceQualification: renewalFront?.visaCode ?? '-',
+                registrationNumber: renewalFront?.registrationNumber ?? '-',
+                issueDate: renewalFront?.issueDate ?? '-',
+                serialNumber: '-',
+                expiryDate: '-',
+              }
+        }
       />
     );
   }
@@ -630,7 +795,9 @@ export default function StudentDocumentManagementPage({
     return (
       <AlienRegistrationBackCamera
         onBack={() => setView('alien-back-guide')}
-        onCapture={() => setView('alien-back-info')}
+        onCapture={(file) =>
+          IS_DEMO_MODE ? setView('alien-back-info') : uploadBack(file)
+        }
       />
     );
   }
@@ -638,20 +805,49 @@ export default function StudentDocumentManagementPage({
   if (view === 'alien-back-info') {
     return (
       <AlienRegistrationBackInfo
-        onBack={() => setView('alien-back-camera')}
-        onConfirm={() => setView('alien-complete')}
-        onRetry={() => setView('alien-back-camera')}
+        onBack={() =>
+          setView(IS_DEMO_MODE ? 'alien-back-camera' : 'alien-camera')
+        }
+        onConfirm={() =>
+          IS_DEMO_MODE ? setView('alien-complete') : finishRenewal()
+        }
+        onRetry={() =>
+          setView(IS_DEMO_MODE ? 'alien-back-camera' : 'alien-camera')
+        }
         progressLabel="1/6"
-        values={ALIEN_REGISTRATION_BACK_VALUES}
+        values={
+          IS_DEMO_MODE
+            ? ALIEN_REGISTRATION_BACK_VALUES
+            : {
+                permissionDate: '-',
+                reportDate: '-',
+                expirationDate: renewalBack?.stayExpiresOn ?? '-',
+                serialNumber: renewalBack?.serialNumber ?? '-',
+              }
+        }
       />
     );
   }
 
+  if (view === 'alien-pdf')
+    return (
+      <AlienRegistrationBUpload
+        onBack={() => setView('alien-back-info')}
+        onUpload={uploadPdf}
+      />
+    );
+
   if (view === 'alien-complete') {
     return (
       <AlienRegistrationFrontComplete
-        onBack={() => setView('alien-back-info')}
-        onConfirm={() => handleDocumentComplete('alien-registration-card')}
+        onBack={() =>
+          IS_DEMO_MODE ? setView('alien-back-info') : handleDocumentFlowExit()
+        }
+        onConfirm={() =>
+          IS_DEMO_MODE
+            ? void handleDocumentComplete('alien-registration-card')
+            : handleDocumentFlowExit()
+        }
         showDescription={false}
       />
     );
