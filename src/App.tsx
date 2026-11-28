@@ -1614,13 +1614,6 @@ function StudentWorkConditionRoute() {
   return (
     <StudentWorkConditionPage
       onBack={() => navigate('/student/my')}
-      onEditBasicInfo={() => navigate('/student/my/profile')}
-      onEditEligibleFields={() =>
-        navigate('/student/my/matching-condition/industry')
-      }
-      onEditWorkTime={() =>
-        navigate('/student/my/matching-condition/work-time')
-      }
       onTabChange={(tab) => navigate(STUDENT_TAB_ROUTES[tab])}
       studentProfile={studentProfile}
     />

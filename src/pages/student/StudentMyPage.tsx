@@ -1,7 +1,8 @@
 import chevronRightIcon from '../../assets/icons/student/my/chevron-right.svg';
 import customerCenterMenuIcon from '../../assets/images/student/my/customer-center-menu-figma.png';
 import documentMenuIcon from '../../assets/images/student/my/document-menu-figma.png';
-import matchingConditionMenuIcon from '../../assets/images/student/my/matching-condition-menu-figma.png';
+import matchingConditionMenuIcon from '../../assets/images/student/my/matching-condition-menu.png';
+import matchingConditionBadgeIcon from '../../assets/images/student/my/matching-condition-menu-figma.png';
 import profileImage from '../../assets/images/student/my/profile.png';
 import profileMenuIcon from '../../assets/images/student/my/profile-menu-figma.png';
 import termsMenuIcon from '../../assets/images/student/my/terms-menu-figma.png';
@@ -100,9 +101,9 @@ export default function StudentMyPage({
           </p>
         </header>
 
-        <section className="mt-[13px] flex items-center gap-[14px]">
+        <section className="mt-[13px] flex items-center gap-[8px]">
           <button
-            className="flex min-w-0 items-center gap-[14px] border-0 bg-transparent p-0 text-left"
+            className="flex min-w-0 items-center gap-[8px] border-0 bg-transparent p-0 text-left"
             type="button"
             onClick={onProfileEditClick}
           >
@@ -119,7 +120,7 @@ export default function StudentMyPage({
             <img
               alt=""
               className="size-4 object-contain"
-              src={matchingConditionMenuIcon}
+              src={matchingConditionBadgeIcon}
             />
           ) : null}
         </section>
