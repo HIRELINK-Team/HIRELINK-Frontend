@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   Navigate,
@@ -601,22 +595,22 @@ function StudentSplashRoute() {
   return <Navigate replace to="/student/entry" />;
 }
 
-function StudentSocialAuthCallback({ children }: { children: ReactNode }) {
+function StudentSocialAuthCallback() {
   const navigate = useNavigate();
-  const [isProcessing, setIsProcessing] = useState(
-    hasPendingStudentSocialLogin,
-  );
 
   useEffect(() => {
-    if (!isProcessing) return;
     let isActive = true;
 
     const handleResult = async () => {
       try {
+        await Promise.resolve();
+        if (!isActive) return;
         const errorCode = new URLSearchParams(window.location.search).get(
           'error',
         );
         if (errorCode) throw new Error(errorCode);
+        if (!hasPendingStudentSocialLogin())
+          throw new Error('INVALID_SOCIAL_SESSION');
         const result = await getSocialAuthResult();
         if (!isActive) return;
         if (result.role !== 'STUDENT') throw new Error('SOCIAL_ROLE_MISMATCH');
@@ -681,11 +675,11 @@ function StudentSocialAuthCallback({ children }: { children: ReactNode }) {
         window.alert(
           code === 'SOCIAL_ROLE_MISMATCH'
             ? '유학생 계정으로 로그인해 주세요.'
-            : '소셜 로그인에 실패했어요. 다시 시도해 주세요.',
+            : code === 'WITHDRAWN_ACCOUNT'
+              ? '탈퇴한 계정으로 로그인할 수 없어요.'
+              : '소셜 로그인에 실패했어요. 다시 시도해 주세요.',
         );
         navigate('/student/login', { replace: true });
-      } finally {
-        if (isActive) setIsProcessing(false);
       }
     };
 
@@ -693,9 +687,9 @@ function StudentSocialAuthCallback({ children }: { children: ReactNode }) {
     return () => {
       isActive = false;
     };
-  }, [isProcessing, navigate]);
+  }, [navigate]);
 
-  return isProcessing ? null : children;
+  return <div aria-busy="true" />;
 }
 
 function StudentEntryRoute() {
@@ -2656,10 +2650,10 @@ function App() {
   return (
     <EmployerProfileProvider>
       <EmployerWorkplacesProvider>
-        <StudentSocialAuthCallback>
-          {/* prettier-ignore */}
-          <Routes>
+        {/* prettier-ignore */}
+        <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/auth/social/callback" element={<StudentSocialAuthCallback />} />
           <Route element={<EmployerAuthRoute />}>
             <Route path="/employer/entry" element={<EmployerLoginPage />} />
             <Route
@@ -2931,7 +2925,6 @@ function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        </StudentSocialAuthCallback>
       </EmployerWorkplacesProvider>
     </EmployerProfileProvider>
   );
