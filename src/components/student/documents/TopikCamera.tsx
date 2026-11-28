@@ -6,11 +6,15 @@ import { DocumentCapturePage } from './DocumentCapturePage';
 type TopikCameraProps = {
   onBack: () => void;
   onCapture: () => void;
+  onFileUpload?: (file: File) => void;
+  isUploading?: boolean;
+  errorMessage?: string | null;
 };
 
 export function TopikCamera(props: TopikCameraProps) {
   return (
     <DocumentCapturePage
+      captureFile={Boolean(props.onFileUpload)}
       cornersIcon={cornersIcon}
       fileIcon={fileIcon}
       scanIcon={scanIcon}
