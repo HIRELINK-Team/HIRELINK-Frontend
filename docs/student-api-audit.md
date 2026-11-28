@@ -2,6 +2,8 @@
 
 점검 기준: 2026-11-26 조회한 `https://api.hirelink.site/v3/api-docs`와 로컬 `feature/80-student-api-integration`. 아래의 연결 상태는 정적 코드 기준이며 실제 서버 성공을 뜻하지 않는다. 사업주 전용 API와 탈퇴는 구현 범위에서 제외한다.
 
+2026-11-28 재조회한 OpenAPI JSON은 11월 26일 원본과 전체 내용이 동일하다. 기존 미연동 사유 및 백엔드 확인 사항은 그대로 유효하며, 이번 점검 범위에서 로그아웃은 제외한다. 정적 명세 비교는 실제 서버 동작 검증을 대신하지 않는다.
+
 ## 인증 및 가입
 
 | API | 화면/코드 | 현황 |
@@ -12,7 +14,7 @@
 | POST `/api/auth/social/registration/front`, `/back`, `/stay-document` | `StudentSocialRegistrationPage` | 파일 업로드 연결. 실제 OCR·만료 분기 검증 필요 |
 | POST `/api/auth/social/phone-verifications`, `/verify` | 온보딩 전화번호 인증 | 연결. 실제 SMS·가입 완료 후 상태 검증 필요 |
 | PUT `/api/auth/social/birth-date` | 가입 | 종료된 API. 연결 불필요 |
-| POST `/api/auth/login`, `/signup`, `/refresh`, `/logout`; GET `/api/auth/csrf` | 로그인·세션 | 코드 연결. 이메일 로그인에 `NOT_APPLICABLE/EXISTING_FLOW` 프로필 조회 분기 추가. 실제 쿠키·만료·갱신 검증 필요 |
+| POST `/api/auth/login`, `/signup`, `/refresh`, `/logout`; GET `/api/auth/csrf` | 로그인·세션 | 이메일 로그인 분기 연결. 로그아웃 API 함수는 있으나 화면 호출이 없어 미연결. 실제 쿠키·만료·갱신 검증 필요 |
 | POST `/api/auth/phone-verifications`, `/verify` | 온보딩·프로필 전화 인증 | 호출 연결. 실제 인증 검증 필요 |
 | GET `/api/users/me/onboarding`; POST `/api/students/me/onboarding` | 온보딩 분기·완료 | 연결. 실제 모드에서 좌표가 없거나 범위를 벗어나면 제출을 차단하고 안내. 현재 입력은 좌표를 확보하지 못하므로 좌표 획득 방식 확정 전 실제 완료 불가 |
 
@@ -22,8 +24,8 @@
 | --- | --- | --- |
 | GET/POST/PATCH `/api/students/me/profile` | 내 정보·온보딩 | 조회 및 PATCH 연결. POST 함수 존재; 실제 응답과 오류 처리 검증 필요 |
 | POST `/api/students/me/careers`, PATCH/DELETE `/api/students/me/careers/{careerId}` | 경력 | Swagger상 개별 쓰기 종료. 프로필 PATCH 사용, 개별 함수는 사용 여부 확인 후 정리 대상 |
-| GET/PATCH `/api/students/me/matching-preferences` | 희망 업종·시간·위치·우선순위 | 연결. 프로필 화면에서 주소가 같으면 기존 좌표를 유지해 반경 저장, 좌표 부재 및 서버 실패 시 오류 표시. 변경된 주소의 좌표 획득 방식은 미확정. UI는 오전 6~9시를 표현하지 못함 |
-| GET/POST `/api/recommendations`; POST `/api/recommendations/refresh`; GET `/api/recommendations/{id}` | 매칭 목록·상세 | 호출 연결. 목록 `recommendations.items`의 `$ref`가 지원 목록 `Item`을 가리켜 프론트 추천 타입과 불일치; 실제 응답 확인 필요 |
+| GET/PATCH `/api/students/me/matching-preferences` | 희망 업종·시간·위치·우선순위 | 기존 좌표를 유지해 반경 저장, 좌표 부재 및 서버 실패 시 오류 표시. 변경된 주소의 좌표 획득 방식은 미확정. 야간 격자에서 다음 날 오전 6~9시 선택과 서버 시간 왕복을 지원. 실제 저장 검증 필요 |
+| GET/POST `/api/recommendations`; POST `/api/recommendations/refresh`; GET `/api/recommendations/{id}` | 매칭 목록·상세 | 신규 계정의 추천 배치 404는 홈에서 빈 추천으로 처리하고 추천 생성 실패를 안내. 목록 `recommendations.items`의 `$ref`가 지원 목록 `Item`을 가리켜 프론트 추천 타입과 불일치; 실제 응답 확인 필요 |
 | GET `/api/job-postings/{jobPostingId}` | 추천 공고 상세 | 호출 연결. 실제 데이터 검증 필요 |
 | GET `/api/students/me/working-conditions` | 나의 근무 가능 조건 | 근무시간 계산 결과와 오류 표시 연결. 실제 활성 배지 계정 검증 필요; 지원 가능 업종은 API가 제공하지 않아 기존 예시 유지 |
 
@@ -46,6 +48,14 @@
 | GET `/api/students/me/registration`; POST `/api/students/me/registration-renewals/front`, `/{renewalId}/back`, `/{renewalId}/stay-document`, `/{renewalId}/confirm`; POST `/api/students/me/stay-expiration-notice/claim` | 외국인등록증 갱신·만료 안내 | 미연동. 실제 모드의 모의 등록 차단; 갱신과 가입용 인증은 별도 계약, 화면 단계 및 오류 UX 확인 필요 |
 | GET/PUT `/api/users/me/term-agreements`; GET `/api/users/me/term-agreements/location` | 약관·위치 동의 | PUT은 존재하지만 기존 요청에 필수 `version`이 없고 ID 고정. 서버 메타데이터와 실제 표시 본문 버전 확인 필요 |
 | POST `/api/developer-inquiries` | 고객센터 | 문의 진입 항목은 있으나 입력·제출 화면 부재. 임의 구현 보류 |
+
+## #80 머지 전 확인
+
+- 희망 근무지: 주소 검색·지오코딩 제공자, 사용 가능한 키와 좌표 획득 정책을 확인해야 한다. 좌표가 없으면 온보딩 제출이 차단된다.
+- 약관: 화면에 표시하는 각 본문과 서버 약관 ID 및 버전의 대응, 위치 동의 버전 및 동의 상태가 없는 신규 계정의 응답을 확인해야 한다. 본문과 일치가 검증되지 않은 버전을 임의로 전송하지 않는다.
+- 추천: 목록 응답 스키마와 `applicationId`, `applicationStatus` 제공 여부, 신규 계정 배치 생성의 실제 응답을 확인해야 한다.
+- 로그아웃: API 함수는 있으나 연결된 화면이 없어 보류한다. 노출 위치와 동작을 결정해야 한다.
+- 실제 서버에서 신규 가입 → 약관 → 좌표 입력 → 온보딩 → 홈·추천 및 로그아웃, 06:00~09:00 포함 근무시간 저장·재조회와 오류 경로를 검증해야 한다.
 
 ## 확인 사항
 
