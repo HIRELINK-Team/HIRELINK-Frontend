@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import backIcon from '../../assets/icons/student/documents/back.svg';
 import { WorkLocationRadiusMap } from '../../components/student/onboarding/WorkLocationRadiusMap';
+import { KakaoAddressSearch } from '../../components/student/onboarding/KakaoAddressSearch';
 import locationIcon from '../../assets/icons/student/location.svg';
 import searchIcon from '../../assets/icons/student/search.svg';
 import type { WorkLocation } from '../../types/workLocation';
-
-const STUDENT_DEMO_LOCATION_NAME = '강남역';
 
 type StudentMatchingConditionLocationPageProps = {
   initialLocation: WorkLocation;
@@ -28,13 +27,9 @@ export default function StudentMatchingConditionLocationPage({
   const [saveError, setSaveError] = useState('');
 
   const handleCurrentLocationClick = () => {
-    setDraftLocation((currentLocation) => ({
-      ...currentLocation,
-      address: STUDENT_DEMO_LOCATION_NAME,
-      latitude: undefined,
-      longitude: undefined,
-    }));
-    setSaveError('');
+    setSaveError(
+      '현재 위치 사용을 위한 동의 절차가 준비되지 않았어요. 주소를 검색해 주세요.',
+    );
   };
 
   const handleSave = async (): Promise<boolean> => {
@@ -94,11 +89,20 @@ export default function StudentMatchingConditionLocationPage({
       </button>
 
       <h1 className="m-0 mt-[clamp(24px,4.27dvh,36px)] text-[clamp(22px,3.08dvh,26px)] leading-[1.5] font-semibold">
-        {t('my.matchingConditions.chooseLocation').split('\n').map((line, index) => <span key={line}>{index > 0 && <br />}{line}</span>)}
+        {t('my.matchingConditions.chooseLocation')
+          .split('\n')
+          .map((line, index) => (
+            <span key={line}>
+              {index > 0 && <br />}
+              {line}
+            </span>
+          ))}
       </h1>
 
       <label className="mt-[35px] block">
-        <span className="block text-[17px] leading-[1.5]">{t('my.matchingConditions.address')}</span>
+        <span className="block text-[17px] leading-[1.5]">
+          {t('my.matchingConditions.address')}
+        </span>
         <span className="mt-0 flex h-[58px] items-center border-b border-[#D1D6DB]">
           <img alt="" className="size-[22px] shrink-0" src={searchIcon} />
           <input
@@ -123,6 +127,20 @@ export default function StudentMatchingConditionLocationPage({
           />
         </span>
       </label>
+
+      <KakaoAddressSearch
+        key={draftLocation.address}
+        query={draftLocation.address}
+        onSelect={(address, latitude, longitude) => {
+          setDraftLocation((current) => ({
+            ...current,
+            address,
+            latitude,
+            longitude,
+          }));
+          setSaveError('');
+        }}
+      />
 
       <button
         className="mx-[2px] mt-[15px] flex h-[54px] w-[340px] items-center gap-4 rounded-[15px] border-[0.7px] border-[#B0B8C1] bg-transparent px-[23px] text-left text-[17px] leading-[1.5]"

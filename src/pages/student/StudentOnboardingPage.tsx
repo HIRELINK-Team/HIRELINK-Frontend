@@ -17,6 +17,7 @@ import {
 } from '../../api/socialAuth';
 import { syncWorkAvailability } from '../../utils/syncWorkAvailability';
 import { IS_DEMO_MODE } from '../../config/demoMode';
+import { KakaoAddressSearch } from '../../components/student/onboarding/KakaoAddressSearch';
 import { mapIndustrySelectionToUpdateRequest } from '../../adapters/studentMatchingPreferences';
 import {
   hasOneHourWorkTime,
@@ -674,7 +675,13 @@ export default function StudentOnboardingPage({
   };
 
   const handleCurrentWorkLocation = () => {
-    handleWorkLocationChange('강남역');
+    if (IS_DEMO_MODE) {
+      handleWorkLocationChange('강남역');
+      return;
+    }
+    window.alert(
+      '현재 위치를 확인할 수 없어요. 위치 선택 기능이 준비되면 다시 시도해 주세요.',
+    );
   };
 
   const handleWorkLocationConfirm = () => {
@@ -1291,6 +1298,19 @@ export default function StudentOnboardingPage({
             />
           </span>
         </label>
+        <KakaoAddressSearch
+          key={workLocation.address}
+          query={workLocation.address}
+          onSelect={(address, latitude, longitude) => {
+            setWorkLocation((current) => ({
+              ...current,
+              address,
+              latitude,
+              longitude,
+            }));
+            setIsWorkLocationSubmitted(false);
+          }}
+        />
         <button
           className="mt-[15px] flex h-[54px] w-full items-center gap-4 rounded-[15px] border-[0.7px] border-[#B0B8C1] bg-transparent px-[23px] text-left text-[17px] leading-[1.5] text-[#191F28]"
           type="button"
