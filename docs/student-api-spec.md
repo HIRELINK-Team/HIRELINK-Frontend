@@ -8,7 +8,7 @@
 
 인증은 operation에 `security`가 있으면 해당 값을, 없으면 최상위 `security`를 적용한다. `security: []`는 인증 요구 없음이다. 명시된 쿠키·헤더는 별도로 필요하다. 명세상 `required`에 없는 필드는 선택으로 표기하며, required 배열이 생략된 경우 서버가 반드시 생략을 허용한다는 의미로 단정하지 않는다. 요청·응답, 성공 상태 코드, 필드 타입이나 제약이 원본에 없으면 추정하지 않는다.
 
-주소 검색·지오코딩 API는 원본에서 확인되지 않는다. 소셜 약관 버전은 실제 표시한 본문 버전이어야 한다. 추천 목록의 `Item` 참조는 지원 목록 항목으로 정의되어 있어 백엔드 확인이 필요하다.
+주소 검색·지오코딩 API는 원본에서 확인되지 않는다. 소셜 약관 버전은 실제 표시한 본문 버전이어야 한다. 추천 목록은 재배포된 `RecommendationListItem` 스키마를 참조한다.
 
 ## API 목록
 
@@ -10861,7 +10861,7 @@
       "type": "array",
       "description": "순위순 추천 목록",
       "items": {
-        "$ref": "#/components/schemas/Item"
+        "$ref": "#/components/schemas/RecommendationListItem"
       }
     }
   },
@@ -10870,6 +10870,121 @@
     "generatedAt",
     "recommendations",
     "refreshRequired"
+  ]
+}
+```
+
+
+### `#/components/schemas/RecommendationListItem`
+
+```json
+{
+  "type": "object",
+  "description": "추천 목록 항목",
+  "properties": {
+    "recommendationId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "추천 ID",
+      "example": 101
+    },
+    "jobPostingId": {
+      "type": "integer",
+      "format": "int64",
+      "description": "채용공고 ID",
+      "example": 301
+    },
+    "applicationId": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "해당 공고에 연결된 지원 ID. 지원하지 않았으면 null",
+      "example": 201
+    },
+    "applicationStatus": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "연결된 지원 상태: WAITING_RESPONSE(사업주 응답 대기), OFFERED(채용 제안 발송), COMPLETED(채용 완료), ENDED(지원 종료). 지원하지 않았으면 null",
+      "enum": [
+        "WAITING_RESPONSE",
+        "OFFERED",
+        "COMPLETED",
+        "ENDED"
+      ],
+      "example": "WAITING_RESPONSE"
+    },
+    "rank": {
+      "type": "integer",
+      "format": "int32",
+      "description": "추천 순위",
+      "example": 1
+    },
+    "jobTitle": {
+      "type": "string",
+      "description": "채용공고 제목",
+      "example": "카페 주말 스태프"
+    },
+    "workplaceName": {
+      "type": "string",
+      "description": "사업장 이름",
+      "example": "하이어링크 카페"
+    },
+    "workplaceAddress": {
+      "type": "string",
+      "description": "사업장 주소",
+      "example": "서울특별시 중구 세종대로 1"
+    },
+    "wageType": {
+      "type": "string",
+      "description": "급여 유형",
+      "example": "HOURLY"
+    },
+    "wageAmount": {
+      "type": "integer",
+      "format": "int32",
+      "description": "급여 금액(원)",
+      "example": 12000
+    },
+    "workTimes": {
+      "type": "array",
+      "description": "근무시간 목록",
+      "items": {
+        "$ref": "#/components/schemas/RecommendationWorkTimeResponse"
+      }
+    },
+    "matchScore": {
+      "type": "number",
+      "description": "추천 매칭 점수",
+      "example": 92.5
+    },
+    "recommendationReasons": {
+      "type": "array",
+      "description": "추천 이유 목록",
+      "example": [
+        "희망 근무시간 일치",
+        "희망 거리 충족"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "jobPostingId",
+    "jobTitle",
+    "matchScore",
+    "rank",
+    "recommendationId",
+    "recommendationReasons",
+    "wageAmount",
+    "wageType",
+    "workTimes",
+    "workplaceAddress",
+    "workplaceName"
   ]
 }
 ```
