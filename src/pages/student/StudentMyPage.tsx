@@ -17,9 +17,11 @@ import {
 import type { StudentNavigationTab } from '../../types/studentHome';
 import type { StudentMyMenu, StudentMyMenuId } from '../../types/studentMy';
 import type { StudentProfileResponse } from '../../types/studentProfile';
+import type { StudentMyDocumentStatus } from '../../hooks/useStudentMyDocumentStatus';
 import { useTranslation } from 'react-i18next';
 
 type StudentMyPageProps = {
+  documentStatus?: StudentMyDocumentStatus & { retry: () => void };
   isBottomNavigationFixed?: boolean;
   onDocumentManagementClick?: () => void;
   onMatchingClick?: () => void;
@@ -61,10 +63,21 @@ export default function StudentMyPage({
   onWorkConditionClick,
   onWithdrawalClick,
   studentProfile,
+  documentStatus,
 }: StudentMyPageProps) {
   const { t } = useTranslation();
   const profileName = studentProfile?.name || t('my.member');
-  const isBadgeIssued = Boolean(studentProfile?.hirelinkBadgeIssuedAt);
+  const badgeState = documentStatus?.badge;
+  const completionState = documentStatus?.completion;
+  const isBadgeIssued = badgeState
+    ? badgeState.status === 'ready' && badgeState.value
+    : Boolean(studentProfile?.hirelinkBadgeIssuedAt);
+  const progress =
+    completionState?.status === 'ready'
+      ? completionState.value
+      : documentStatus
+        ? null
+        : STUDENT_MY_PROGRESS_MOCK.percent;
 
   const handleMenuClick = (menu: StudentMyMenu) => {
     if (menu.id === 'documents') {
@@ -130,63 +143,117 @@ export default function StudentMyPage({
         <section
           className={`relative mt-[13px] overflow-hidden rounded-[20px] bg-white shadow-[1px_1px_20px_rgba(0,0,0,0.04)] ${isBadgeIssued ? 'h-[223px]' : 'h-[283px]'}`}
         >
-          {isBadgeIssued ? (
-            <>
-              <img
-                alt=""
-                className="student-3d-illustration absolute top-[42px] left-[35px] h-[84px] w-[74px] object-contain"
-                src={verifiedWorkConditionIllustration}
-              />
-              <div className="absolute top-8 right-[22px] left-[125px]">
-                <h2 className="m-0 text-[20px] leading-[1.5] font-semibold">
-                  내 근무가능 조건이<br />확인되었어요!
-                </h2>
-                <p className="m-0 mt-[7px] text-[13px] leading-[1.5] text-[#909597]">
-                  나의 근무 가능 조건을 확인하고<br />나에게 딱 맞는 일자리를 찾아보세요.
-                </p>
-              </div>
-            </>
+          {badgeState && badgeState.status !== 'ready' ? (
+            <div
+              className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center"
+              aria-live="polite"
+            >
+              <p>
+                {t(
+                  badgeState.status === 'loading'
+                    ? 'my.documentStatusLoading'
+                    : 'my.documentStatusError',
+                )}
+              </p>
+              {badgeState.status === 'error' && (
+                <button
+                  type="button"
+                  onClick={documentStatus?.retry}
+                  className="rounded-[10px] bg-[#00B894] px-6 py-3 text-white"
+                >
+                  {t('my.documentStatusRetry')}
+                </button>
+              )}
+            </div>
           ) : (
             <>
-              <img
-                alt=""
-                className="absolute top-[35px] left-[33px] size-[42px] object-contain"
-                src={matchingConditionMenuIcon}
-              />
-              <h2 className="absolute top-[25px] right-[22px] left-[100px] m-0 text-[20px] leading-[1.5] font-bold">
-                근무 가능 시간 확인부터<br />인증 배지까지!
-              </h2>
-              <p className="absolute top-[100px] right-[22px] left-[22px] m-0 text-[13px] leading-[1.5] text-[#909597]">
-                법적 기준에 따른 <strong className="font-bold">근무 가능 시간</strong>을 안내해 드려요.
-                모든 서류 등록 시, <strong className="font-bold">인증 배지</strong>가 발급되어
-                사업주에게 신뢰를 높이고, 채용 과정에서 경쟁력을 높일 수 있어요.
-              </p>
-              <div className="absolute top-[145px] right-[22px] left-[22px]">
-                <p className="m-0 text-right text-[20px] leading-[1.5] font-semibold text-[#009376]">
-                  {STUDENT_MY_PROGRESS_MOCK.percent}%
-                </p>
-                <div className="mt-[5px] h-[9px] overflow-hidden rounded-[40px] bg-[#B8EBDD]">
-                  <div
-                    className="h-full rounded-[40px] bg-[#00B894]"
-                    style={{ width: `${STUDENT_MY_PROGRESS_MOCK.percent}%` }}
+              {isBadgeIssued ? (
+                <>
+                  <img
+                    alt=""
+                    className="student-3d-illustration absolute top-[42px] left-[35px] h-[84px] w-[74px] object-contain"
+                    src={verifiedWorkConditionIllustration}
                   />
-                </div>
-              </div>
+                  <div className="absolute top-8 right-[22px] left-[125px]">
+                    <h2 className="m-0 text-[20px] leading-[1.5] font-semibold">
+                      내 근무가능 조건이
+                      <br />
+                      확인되었어요!
+                    </h2>
+                    <p className="m-0 mt-[7px] text-[13px] leading-[1.5] text-[#909597]">
+                      나의 근무 가능 조건을 확인하고
+                      <br />
+                      나에게 딱 맞는 일자리를 찾아보세요.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <img
+                    alt=""
+                    className="absolute top-[35px] left-[33px] size-[42px] object-contain"
+                    src={matchingConditionMenuIcon}
+                  />
+                  <h2 className="absolute top-[25px] right-[22px] left-[100px] m-0 text-[20px] leading-[1.5] font-bold">
+                    근무 가능 시간 확인부터
+                    <br />
+                    인증 배지까지!
+                  </h2>
+                  <p className="absolute top-[100px] right-[22px] left-[22px] m-0 text-[13px] leading-[1.5] text-[#909597]">
+                    법적 기준에 따른{' '}
+                    <strong className="font-bold">근무 가능 시간</strong>을
+                    안내해 드려요. 모든 서류 등록 시,{' '}
+                    <strong className="font-bold">인증 배지</strong>가 발급되어
+                    사업주에게 신뢰를 높이고, 채용 과정에서 경쟁력을 높일 수
+                    있어요.
+                  </p>
+                  <div className="absolute top-[145px] right-[22px] left-[22px]">
+                    <p
+                      className={`m-0 text-right leading-[1.5] font-semibold text-[#009376] ${progress === null ? 'text-[13px]' : 'text-[20px]'}`}
+                    >
+                      {progress !== null
+                        ? `${progress}%`
+                        : t(
+                            completionState?.status === 'error'
+                              ? 'my.documentStatusError'
+                              : 'my.documentStatusLoading',
+                          )}
+                    </p>
+                    {progress !== null && (
+                      <div className="mt-[5px] h-[9px] overflow-hidden rounded-[40px] bg-[#B8EBDD]">
+                        <div
+                          className="h-full rounded-[40px] bg-[#00B894]"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    )}
+                    {completionState?.status === 'error' && (
+                      <button
+                        type="button"
+                        onClick={documentStatus?.retry}
+                        className="mt-1 text-[13px] underline"
+                      >
+                        {t('my.documentStatusRetry')}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+              <button
+                className="absolute right-6 bottom-[19px] left-6 h-[54px] rounded-[10px] border-0 bg-[#00B894] p-0 text-[17px] leading-[1.5] font-medium text-[#F5F5F5]"
+                type="button"
+                onClick={
+                  isBadgeIssued
+                    ? (onWorkConditionClick ?? onMatchingClick)
+                    : handleDocumentClick
+                }
+              >
+                {isBadgeIssued
+                  ? t('my.workConditionCta')
+                  : t('my.registerDocumentsCta')}
+              </button>
             </>
           )}
-          <button
-            className="absolute right-6 bottom-[19px] left-6 h-[54px] rounded-[10px] border-0 bg-[#00B894] p-0 text-[17px] leading-[1.5] font-medium text-[#F5F5F5]"
-            type="button"
-            onClick={
-              isBadgeIssued
-                ? (onWorkConditionClick ?? onMatchingClick)
-                : handleDocumentClick
-            }
-          >
-            {isBadgeIssued
-              ? t('my.workConditionCta')
-              : t('my.registerDocumentsCta')}
-          </button>
         </section>
 
         <section className="-mx-6 mt-[25px] border-t border-[#E5E8EB]">
@@ -220,7 +287,9 @@ export default function StudentMyPage({
         </section>
 
         <section className="-mx-6 border-y border-[#E5E8EB] py-2">
-          {STUDENT_MY_SECONDARY_MENUS.filter((menu) => menu.id !== 'inquiry').map((menu) => (
+          {STUDENT_MY_SECONDARY_MENUS.filter(
+            (menu) => menu.id !== 'inquiry',
+          ).map((menu) => (
             <button
               className="flex h-[43px] w-full items-center border-0 bg-transparent px-6 text-left"
               key={menu.id}
@@ -247,11 +316,19 @@ export default function StudentMyPage({
             type="button"
             onClick={onWithdrawalClick}
           >
-            <img alt="" className="ml-1 h-[23px] w-[23px] shrink-0 object-contain" src={withdrawalIcon} />
+            <img
+              alt=""
+              className="ml-1 h-[23px] w-[23px] shrink-0 object-contain"
+              src={withdrawalIcon}
+            />
             <span className="ml-[13px] flex-1 text-[15px] leading-[1.5]">
               {t('my.withdrawal')}
             </span>
-            <img alt="" className="h-[26px] w-[26px] -scale-x-100" src={chevronRightIcon} />
+            <img
+              alt=""
+              className="h-[26px] w-[26px] -scale-x-100"
+              src={chevronRightIcon}
+            />
           </button>
         </section>
 
