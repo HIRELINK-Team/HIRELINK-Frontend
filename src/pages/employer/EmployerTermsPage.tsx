@@ -1,10 +1,4 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getMyTermAgreements } from '../../api/student/termAgreements';
-import { getApiErrorResponse } from '../../api/errors';
-import { IS_DEMO_MODE } from '../../config/demoMode';
-import type { TermOverview } from '../../types/termAgreement';
-import { getEmployerTermContentId } from '../../utils/employerSocialTerms';
 import { EMPLOYER_TERM_CONTENT } from '../../data/employerTerms';
 import { EMPLOYER_TERM_BOXES } from '../../data/employerTermBoxes';
 
@@ -15,52 +9,6 @@ export const EMPLOYER_TERMS = [
   { id: 'third-party', label: '제3자 제공 동의' },
   { id: 'privacy', label: '개인정보 처리방침' },
 ] as const;
-
-function useEmployerTermAgreements() {
-  const [terms, setTerms] = useState<TermOverview[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (IS_DEMO_MODE) return;
-    let isActive = true;
-    void getMyTermAgreements()
-      .then((response) => {
-        if (isActive) setTerms(response.terms);
-      })
-      .catch((error: unknown) => {
-        if (isActive)
-          setError(
-            getApiErrorResponse(error)?.message ??
-              '약관 동의 정보를 불러오지 못했어요.',
-          );
-      });
-    return () => {
-      isActive = false;
-    };
-  }, []);
-  return { terms, error };
-}
-
-function findAgreement(terms: TermOverview[], contentId: string) {
-  return terms.find(
-    (term) =>
-      !term.termTypeName.includes('위치') &&
-      getEmployerTermContentId(term.termTypeName) === contentId,
-  );
-}
-
-function AgreementStatus({ agreement }: { agreement?: TermOverview }) {
-  if (!agreement) return null;
-  return (
-    <span
-      className="ml-3 text-xs text-[#707577]"
-      data-term-type-id={agreement.termTypeId}
-    >
-      {agreement.isAgreed ? '동의' : '미동의'} · 현재{' '}
-      {agreement.currentVersion ?? '버전 미설정'} · 동의 버전{' '}
-      {agreement.agreedVersion ?? '미기록'}
-    </span>
-  );
-}
 
 export function EmployerTermContent({ termId }: { termId: string }) {
   const paragraphs = EMPLOYER_TERM_CONTENT[termId];
@@ -117,17 +65,11 @@ export function EmployerTermContent({ termId }: { termId: string }) {
 }
 
 export function EmployerTermsPage() {
-  const { terms, error } = useEmployerTermAgreements();
   return (
     <div className="mx-auto w-full max-w-[640px] pt-[45px] pb-16">
       <h1 className="text-[28px] font-semibold text-[#1d1f20]">
         약관 및 개인정보
       </h1>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-[#e11e1e]">
-          {error}
-        </p>
-      )}
       <h2 className="mt-10 text-sm text-[#707577]">약관 및 정책</h2>
       <div className="mt-3 overflow-hidden rounded-xl border border-[#e6e8e9] bg-white">
         {EMPLOYER_TERMS.map((term) => (
@@ -136,10 +78,7 @@ export function EmployerTermsPage() {
             to={`/employer/settings/terms/${term.id}`}
             className="flex h-14 items-center justify-between border-b border-[#f3f4f4] px-6 text-base last:border-0 hover:bg-[#fafafa]"
           >
-            <span>
-              {term.label}
-              <AgreementStatus agreement={findAgreement(terms, term.id)} />
-            </span>
+            <span>{term.label}</span>
             <span aria-hidden="true" className="text-xl text-[#b3b8b9]">
               ›
             </span>
@@ -155,19 +94,12 @@ export function EmployerTermsPage() {
 
 export function EmployerTermDetailPage() {
   const { termId } = useParams();
-  const { terms, error } = useEmployerTermAgreements();
   const term = EMPLOYER_TERMS.find((item) => item.id === termId);
   return (
     <div className="mx-auto w-full max-w-[640px] pt-[45px] pb-16">
       <h1 className="text-[28px] font-semibold text-[#1d1f20]">
         {term?.label ?? '약관을 찾을 수 없어요'}
       </h1>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-[#e11e1e]">
-          {error}
-        </p>
-      )}
-      {term && <AgreementStatus agreement={findAgreement(terms, term.id)} />}
       <section className="mt-8 rounded-xl border border-[#e6e8e9] bg-white p-8">
         {term ? (
           <EmployerTermContent termId={term.id} />
