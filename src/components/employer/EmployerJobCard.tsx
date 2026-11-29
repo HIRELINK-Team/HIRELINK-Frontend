@@ -11,6 +11,7 @@ interface EmployerJobCardProps {
   onViewApplicants: (job: JobPostingListItem) => void;
   onEdit: (job: JobPostingListItem) => void;
   onClose: (job: JobPostingListItem) => void;
+  onViewDetail?: (job: JobPostingListItem) => void;
 }
 
 function getDeadlineLabel(deadline: string | null) {
@@ -29,6 +30,7 @@ function EmployerJobCard({
   onViewApplicants,
   onEdit,
   onClose,
+  onViewDetail,
 }: EmployerJobCardProps) {
   const isRecruiting = job.status === 'RECRUITING';
   const isDraft = job.status === 'DRAFT';
@@ -51,7 +53,7 @@ function EmployerJobCard({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
-              {job.jobRole ?? '직무 미입력'}
+              {onViewDetail ? <button type="button" className="cursor-pointer text-left hover:underline" onClick={() => onViewDetail(job)}>{job.jobRole ?? '직무 미입력'}</button> : (job.jobRole ?? '직무 미입력')}
             </h2>
             <span className="flex h-[23px] items-center rounded-md bg-[#f3f4f4] px-1.5 text-xs font-medium whitespace-nowrap text-[#55595b]">
               {statusLabel}

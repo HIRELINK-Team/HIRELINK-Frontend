@@ -1,9 +1,12 @@
 import CountdownTimer from '../common/CountdownTimer';
 import type { EmployerApplicationListItem } from '../../types/application';
+import type { EmployerMatchDetailResponse } from '../../types/match';
+import PhoneNumber from './PhoneNumber';
 import { formatApplicationDate } from '../../utils/application';
 
 interface EmployerApplicantRowProps {
   applicant: EmployerApplicationListItem;
+  matchDetail?: EmployerMatchDetailResponse;
   isMutating?: boolean;
   onViewDetails: (applicant: EmployerApplicationListItem) => void;
   onReject: (applicant: EmployerApplicationListItem) => void;
@@ -19,9 +22,9 @@ const HIRED_APPLICANT_ROW_GRID =
   'grid-cols-[73px_104px_104px_104px_128px_160px_minmax(0,1fr)]';
 
 function getMatchRateClassName(matchRate: number) {
-  if (matchRate >= 80) return 'text-[#009e80]';
-  if (matchRate >= 60) return 'text-[#d97706]';
-  return 'text-[#ff4242]';
+  if (matchRate >= 80) return 'bg-[#dcece8] text-[#007c66]';
+  if (matchRate >= 60) return 'bg-[#f6e9da] text-[#b66100]';
+  return 'bg-[#fae3e2] text-[#ff4242]';
 }
 
 function ActionButton({
@@ -38,7 +41,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-8 w-24 cursor-pointer items-center justify-center rounded-lg border border-[rgba(112,115,124,0.32)] bg-white px-3 text-sm font-medium whitespace-nowrap text-[#171719] transition-colors hover:bg-[#f4f4f5] active:bg-[#e8eaed] disabled:cursor-not-allowed disabled:text-[#8b95a1]"
+      className="flex h-10 w-[104px] cursor-pointer items-center justify-center rounded-lg border border-[rgba(112,115,124,0.32)] bg-white px-3 text-sm font-medium whitespace-nowrap text-[#171719] transition-colors hover:bg-[#f4f4f5] active:bg-[#e8eaed] disabled:cursor-not-allowed disabled:text-[#8b95a1]"
     >
       {children}
     </button>
@@ -63,6 +66,7 @@ function ProfileImage({
 
 function EmployerApplicantRow({
   applicant,
+  matchDetail,
   isMutating = false,
   onViewDetails,
   onReject,
@@ -73,15 +77,31 @@ function EmployerApplicantRow({
   const deadline = isWaitingResponse
     ? applicant.employerResponseDeadline
     : applicant.studentResponseDeadline;
+  const cardInteractions = {
+    role: 'link' as const,
+    tabIndex: 0,
+    'aria-label': `${applicant.applicantName} 상세보기`,
+    onClick: (event: React.MouseEvent<HTMLElement>) => {
+      if ((event.target as HTMLElement).closest('button, a')) return;
+      onViewDetails(applicant);
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onViewDetails(applicant);
+      }
+    },
+  };
 
   if (isCompleted) {
     return (
-      <article className="flex min-h-24 w-full flex-wrap items-center gap-y-2 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-[23px] py-3 text-center shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)]">
+      <article {...cardInteractions} className="flex min-h-24 w-full cursor-pointer flex-wrap items-center gap-y-2 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-[23px] py-3 text-center shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)] focus-visible:outline-2 focus-visible:outline-[#00b894]">
         <div
           className={`grid w-[673px] shrink-0 items-center ${HIRED_APPLICANT_INFO_GRID}`}
         >
           <ProfileImage applicant={applicant} />
-          <strong className="truncate text-lg font-semibold text-[#171719]">
+          <strong className="truncate text-base font-medium text-[#171719]">
             {applicant.applicantName}
           </strong>
           <span className="truncate text-base font-medium text-[#70737c]">
@@ -91,28 +111,21 @@ function EmployerApplicantRow({
             {applicant.visaType}
           </span>
           <span className="truncate text-base font-normal text-[#70737c]">
-            {formatApplicationDate(applicant.desiredStartDate)}
+            {formatApplicationDate(matchDetail?.matchedAt.slice(0, 10) ?? null)}
           </span>
-          <span className="truncate text-base font-medium text-[#007a63]">
-            채용 완료
-          </span>
-        </div>
-        <div className="ml-auto flex shrink-0 justify-end">
-          <ActionButton onClick={() => onViewDetails(applicant)}>
-            상세
-          </ActionButton>
+          <span className="text-base font-medium text-[#171719]">{matchDetail?.contact.phoneNumber ? <PhoneNumber value={matchDetail.contact.phoneNumber} /> : '—'}</span>
         </div>
       </article>
     );
   }
 
   return (
-    <article className="flex min-h-24 w-full flex-wrap items-center gap-y-2 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-[23px] py-3 text-center shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)]">
+    <article {...cardInteractions} className="flex min-h-24 w-full cursor-pointer flex-wrap items-center gap-y-2 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-[23px] py-3 text-center shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)] focus-visible:outline-2 focus-visible:outline-[#00b894]">
       <div
         className={`grid w-[593px] shrink-0 items-center ${APPLICANT_INFO_GRID}`}
       >
         <ProfileImage applicant={applicant} />
-        <strong className="truncate text-lg font-semibold text-[#171719]">
+        <strong className="truncate text-base font-medium text-[#171719]">
           {applicant.applicantName}
         </strong>
         <span className="truncate text-base font-medium text-[#70737c]">
@@ -122,20 +135,17 @@ function EmployerApplicantRow({
           {applicant.visaType}
         </span>
         <span
-          className={`text-xl font-medium ${getMatchRateClassName(applicant.matchScore)}`}
+          className={`mx-auto rounded-md px-2 py-1 text-base font-semibold ${getMatchRateClassName(applicant.matchScore)}`}
         >
           {applicant.matchScore}%
         </span>
         {deadline ? (
-          <CountdownTimer expiresAt={deadline} />
+          <CountdownTimer expiresAt={deadline} sizeClassName="text-base" />
         ) : (
-          <span className="text-xl font-medium text-[#171719]">--:--:--</span>
+          <span className="text-base font-medium text-[#171719]">--:--:--</span>
         )}
       </div>
       <div className="ml-auto flex shrink-0 justify-end gap-2">
-        <ActionButton onClick={() => onViewDetails(applicant)}>
-          상세
-        </ActionButton>
         {isWaitingResponse && (
           <>
             <ActionButton
@@ -148,7 +158,7 @@ function EmployerApplicantRow({
               type="button"
               onClick={() => onOffer(applicant)}
               disabled={isMutating}
-              className="flex h-8 w-24 cursor-pointer items-center justify-center rounded-lg bg-[#00b894] px-3 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a] disabled:cursor-not-allowed disabled:bg-[#c7cbd1]"
+              className="flex h-10 w-[104px] cursor-pointer items-center justify-center rounded-lg bg-[#00b894] px-3 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a] disabled:cursor-not-allowed disabled:bg-[#c7cbd1]"
             >
               채용 제안
             </button>

@@ -197,6 +197,7 @@ function EmployerJobsPage() {
             <EmployerJobCard
               key={job.jobPostingId}
               job={job}
+              onViewDetail={(selectedJob) => navigate(`/employer/jobs/${selectedJob.jobPostingId}`)}
               applicationList={applicationLists[job.jobPostingId]}
               onViewApplicants={(selectedJob) =>
                 navigate(

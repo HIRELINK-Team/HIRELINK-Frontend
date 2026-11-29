@@ -165,7 +165,7 @@ function WorkTimeGrid({
             요일별 근무시간
           </h3>
           <p className="text-xs leading-[18px] text-[#8b95a1]">
-            드래그해서 시간대를 선택하세요
+            {readOnly ? '이 공고의 요일별 근무시간이에요' : '드래그해서 시간대를 선택하세요'}
           </p>
         </div>
 

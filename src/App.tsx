@@ -106,6 +106,7 @@ import EmployerEmailLoginPage from './pages/employer/EmployerEmailLoginPage';
 import EmployerHiredStudentDetailPage from './pages/employer/EmployerHiredStudentDetailPage';
 import EmployerHiredStudentsPage from './pages/employer/EmployerHiredStudentsPage';
 import EmployerJobFormPage from './pages/employer/EmployerJobFormPage';
+import EmployerJobDetailPage from './pages/employer/EmployerJobDetailPage';
 import EmployerJobsPage from './pages/employer/EmployerJobsPage';
 import EmployerLoginPage from './pages/employer/EmployerLoginPage';
 import EmployerMyPage from './pages/employer/EmployerMyPage';
@@ -3037,6 +3038,7 @@ function App() {
               <Route path="dashboard" element={<EmployerDashboard />} />
               <Route path="jobs" element={<EmployerJobsPage />} />
               <Route path="jobs/new" element={<EmployerJobFormPage />} />
+              <Route path="jobs/:jobId" element={<EmployerJobDetailPage />} />
               <Route
                 path="jobs/:jobId/edit"
                 element={<EmployerJobFormPage />}

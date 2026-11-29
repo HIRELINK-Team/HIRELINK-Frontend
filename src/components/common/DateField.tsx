@@ -7,6 +7,7 @@ interface DateFieldProps {
   onOpenChange: (isOpen: boolean) => void;
   onChange: (value: string) => void;
   ariaLabel: string;
+  compact?: boolean;
 }
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -37,6 +38,7 @@ function DateField({
   onOpenChange,
   onChange,
   ariaLabel,
+  compact = false,
 }: DateFieldProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const selectedDate = parseDate(value);
@@ -95,7 +97,7 @@ function DateField({
             onOpenChange(false);
           }
         }}
-        className={`flex h-[58px] w-full cursor-pointer items-center justify-between rounded-[10px] border bg-white px-4 text-left text-base transition-colors ${
+        className={`flex ${compact ? 'h-12' : 'h-[58px]'} w-full cursor-pointer items-center justify-between rounded-[10px] border bg-white px-4 text-left text-base transition-colors ${
           isOpen
             ? "border-[#00b894] ring-2 ring-[#00b894]/10"
             : "border-[rgba(112,115,124,0.22)] hover:border-[#aeb4bc]"
@@ -132,7 +134,7 @@ function DateField({
         <div
           role="dialog"
           aria-label={`${ariaLabel} 달력`}
-          className="absolute top-[64px] right-0 left-0 z-40 w-full rounded-xl border border-[rgba(112,115,124,0.22)] bg-white p-6 shadow-[0_4px_14px_rgba(23,23,25,0.14)]"
+          className={`absolute ${compact ? 'top-[52px]' : 'top-[64px]'} right-0 left-0 z-40 w-full rounded-xl border border-[rgba(112,115,124,0.22)] bg-white p-6 shadow-[0_4px_14px_rgba(23,23,25,0.14)]`}
         >
           <div className="flex items-center justify-between">
             <button
