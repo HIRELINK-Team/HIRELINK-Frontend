@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom';
-import { startEmployerDemoGoogleLogin } from '../../api/employerSocialAuth';
+import {
+  startEmployerDemoGoogleLogin,
+  startEmployerSocialLogin,
+} from '../../api/employerSocialAuth';
 import googleLoginIcon from '../../assets/employer/google-login.png';
 import kakaoLoginIcon from '../../assets/employer/kakao-login.png';
 import hirelinkBigLogo from '../../assets/hirelink-biglogo.svg';
@@ -46,15 +49,19 @@ function EmployerLoginPage({
         {LOGIN_OPTIONS.map((option) => (
           <Link
             key={option.label}
-            to="/employer/login"
-            onClick={
+            to={
               employerDemo && option.provider === 'google'
-                ? (event) => {
-                    event.preventDefault();
-                    startEmployerDemoGoogleLogin();
-                  }
-                : undefined
+                ? '/api/auth/social/demo/employer/google'
+                : `/api/auth/social/${option.provider}?role=EMPLOYER`
             }
+            onClick={(event) => {
+              event.preventDefault();
+              if (employerDemo && option.provider === 'google') {
+                startEmployerDemoGoogleLogin();
+              } else {
+                startEmployerSocialLogin(option.provider);
+              }
+            }}
             className={`flex h-[52px] items-center justify-center gap-2 rounded-xl border text-base font-semibold shadow-[0_1px_1px_rgba(23,23,23,0.1)] transition-[filter] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${option.className}`}
           >
             <img
