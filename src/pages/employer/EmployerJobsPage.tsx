@@ -8,6 +8,7 @@ import JobStatusTabs, {
 import PreviousJobModal from '../../components/employer/PreviousJobModal';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
+import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import type { JobPostingListItem } from '../../types/jobPosting';
 import { formatJobPostingSummary } from '../../utils/jobPosting';
 
@@ -33,6 +34,7 @@ function EmployerJobsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { jobs, loadJobs, closeJob } = useEmployerJobs();
+  const { applicationLists, loadApplicationList } = useEmployerApplicants();
   const [selectedFilter, setSelectedFilter] = useState<JobStatusFilter>('ALL');
   const [isNewJobMenuOpen, setIsNewJobMenuOpen] = useState(false);
   const [jobToClose, setJobToClose] = useState<JobPostingListItem | null>(null);
@@ -46,6 +48,7 @@ function EmployerJobsPage() {
   const [feedback, setFeedback] = useState<string | null>(
     (location.state as JobsRouteState | null)?.feedback ?? null,
   );
+  const [isCloseSuccess, setIsCloseSuccess] = useState(false);
 
   useEffect(() => {
     let isActive = true;
@@ -60,6 +63,14 @@ function EmployerJobsPage() {
       isActive = false;
     };
   }, [loadJobs]);
+
+  useEffect(() => {
+    for (const job of jobs) {
+      if (job.status === 'RECRUITING') {
+        void loadApplicationList(job.jobPostingId).catch(() => undefined);
+      }
+    }
+  }, [jobs, loadApplicationList]);
 
   useEffect(() => {
     if (!feedback) return;
@@ -89,9 +100,11 @@ function EmployerJobsPage() {
     setIsClosing(true);
     try {
       await closeJob(jobToClose.jobPostingId);
+      setIsCloseSuccess(true);
       setFeedback(`${jobToClose.jobRole ?? '채용'} 공고를 마감했어요.`);
       setJobToClose(null);
     } catch (error: unknown) {
+      setIsCloseSuccess(false);
       setFeedback(getCloseErrorMessage(error));
     } finally {
       setIsClosing(false);
@@ -113,13 +126,13 @@ function EmployerJobsPage() {
   };
 
   return (
-    <div className="pt-10 pb-10">
-      <header className="flex items-start justify-between gap-6">
+    <div className="pt-[46px] pb-10">
+      <header className="flex items-end justify-between gap-6">
         <div>
-          <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+          <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#1d1f20]">
             채용공고 관리
           </h1>
-          <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+          <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
             공고별 활성 지원자의 모집 상태를 관리합니다
           </p>
         </div>
@@ -127,12 +140,13 @@ function EmployerJobsPage() {
           <button
             type="button"
             onClick={() => setIsNewJobMenuOpen((isOpen) => !isOpen)}
-            className="flex h-12 w-40 cursor-pointer items-center justify-center rounded-xl bg-[#00b894] px-6 text-base font-semibold text-white"
+            aria-expanded={isNewJobMenuOpen}
+            className="flex h-12 w-40 cursor-pointer items-center justify-center rounded-xl bg-[#00b894] px-6 text-base font-medium text-white"
           >
             새 공고 등록
           </button>
           {isNewJobMenuOpen && (
-            <div className="absolute top-14 right-0 z-10 w-50 overflow-hidden rounded-xl border border-[rgba(112,115,124,0.22)] bg-white p-4 shadow-[0_4px_6px_-1px_rgba(23,23,23,0.1)]">
+            <div className="absolute top-14 right-0 z-10 w-[208px] overflow-hidden rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-5 py-3 shadow-[0_2px_4px_rgba(23,23,25,0.1)]">
               <button
                 type="button"
                 onClick={() => navigate('/employer/jobs/new')}
@@ -154,7 +168,7 @@ function EmployerJobsPage() {
         </div>
       </header>
 
-      <div className="mt-[41px]">
+      <div className="mt-6">
         <JobStatusTabs
           selectedFilter={selectedFilter}
           counts={jobCounts}
@@ -183,6 +197,7 @@ function EmployerJobsPage() {
             <EmployerJobCard
               key={job.jobPostingId}
               job={job}
+              applicationList={applicationLists[job.jobPostingId]}
               onViewApplicants={(selectedJob) =>
                 navigate(
                   `/employer/jobs/${selectedJob.jobPostingId}/applicants`,
@@ -206,8 +221,10 @@ function EmployerJobsPage() {
             if (!isClosing) setJobToClose(null);
           }}
           onConfirm={handleConfirmClose}
+          isCancelDisabled={isClosing}
+          isConfirmDisabled={isClosing}
         >
-          <p className="mt-5 flex h-[35px] items-center overflow-hidden rounded-md bg-[#f2f3f5] px-2.5 text-[13px] font-semibold whitespace-nowrap text-[#171719]">
+          <p className="mt-4 flex min-h-[35px] items-center rounded-md bg-[#e5f8f3] px-2.5 py-1 text-[13px] font-medium text-[#171719]">
             {jobToClose.jobRole ?? '직무 미입력'} ·{' '}
             {formatJobPostingSummary(jobToClose)}
           </p>
@@ -240,8 +257,9 @@ function EmployerJobsPage() {
           type="button"
           role="status"
           onClick={() => setFeedback(null)}
-          className="fixed bottom-10 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[#292a2d] px-6 py-3 text-sm font-medium text-white shadow-lg"
+          className="fixed bottom-10 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-[#292a2d] px-4 py-3 text-sm font-medium text-white shadow-lg"
         >
+          {isCloseSuccess && <span aria-hidden="true" className="flex size-5 items-center justify-center rounded-full bg-[#00b894] text-sm leading-none text-white">✓</span>}
           {feedback}
         </button>
       )}

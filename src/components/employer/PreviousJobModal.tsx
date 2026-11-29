@@ -44,7 +44,7 @@ function PreviousJobModal({
         </p>
 
         <div
-          className="mt-4 space-y-[11px]"
+          className="mt-4 max-h-[min(55vh,480px)] space-y-2 overflow-y-auto"
           role="radiogroup"
           aria-label="이전 공고"
         >
@@ -60,7 +60,7 @@ function PreviousJobModal({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => onSelect(job.jobPostingId)}
-                className={`flex h-[82px] w-full cursor-pointer items-center rounded-xl bg-white px-5 text-left transition-colors ${
+                className={`flex min-h-[86px] w-full cursor-pointer items-center rounded-xl bg-white px-5 py-3 text-left transition-colors ${
                   isSelected
                     ? 'border-[1.5px] border-[#00b894]'
                     : 'border border-[#e1e2e4] hover:border-[#9fded3]'
@@ -69,17 +69,14 @@ function PreviousJobModal({
                 <span
                   aria-hidden="true"
                   className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${
-                    isSelected ? 'border-[#00b894]' : 'border-[#70737c]'
+                    isSelected ? 'border-[6px] border-[#00b894]' : 'border-[#aeb4b7]'
                   }`}
                 >
-                  {isSelected && (
-                    <span className="size-2.5 rounded-full bg-[#00b894]" />
-                  )}
                 </span>
-                <span className="ml-5 flex min-w-0 flex-1 items-center justify-between gap-4">
+                <span className="ml-4 flex min-w-0 flex-1 items-center justify-between gap-4">
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="flex items-center gap-2.5">
-                      <span className="text-lg leading-normal font-semibold text-[#171719]">
+                      <span className="text-base leading-normal font-medium text-[#171719]">
                         {job.jobRole ?? '직무 미입력'}
                       </span>
                       <span
@@ -89,7 +86,7 @@ function PreviousJobModal({
                         {STATUS_LABELS[job.status]}
                       </span>
                     </span>
-                    <span className="text-sm leading-normal font-medium text-[#70737c]">
+                    <span className="text-sm leading-normal font-normal text-[#70737c]">
                       {formatJobPostingSummary(job)}
                     </span>
                   </span>
@@ -102,7 +99,7 @@ function PreviousJobModal({
           })}
         </div>
 
-        <div className="mt-7 grid grid-cols-2 gap-4">
+        <div className="mt-5 grid grid-cols-2 gap-4">
           <button
             type="button"
             onClick={onCancel}
@@ -113,7 +110,8 @@ function PreviousJobModal({
           <button
             type="button"
             onClick={onLoad}
-            className="flex h-12 cursor-pointer items-center justify-center rounded-xl bg-[#00b894] px-6 text-base font-semibold text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a]"
+            disabled={selectedJobId === null}
+            className="flex h-12 cursor-pointer items-center justify-center rounded-xl bg-[#00b894] px-6 text-base font-medium text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a] disabled:cursor-not-allowed disabled:bg-[#c7cbd1]"
           >
             불러오기
           </button>
