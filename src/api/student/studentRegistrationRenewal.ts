@@ -32,6 +32,7 @@ export type RegistrationRenewalConfirmation = {
   supportMessage?: string | null;
   active?: boolean;
   issuedAt?: string | null;
+  registeredAt: string;
 };
 
 export type StayExpirationNotice = {

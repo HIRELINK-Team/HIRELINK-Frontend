@@ -121,7 +121,7 @@
     "title": "마이페이지", "settings": "설정", "member": "회원", "notRegistered": "미등록", "topikNotRegistered": "TOPIK 미등록", "topikLevel": "TOPIK {{level}}급", "editProfile": "프로필 수정", "workConditionTitle": "내 근무 조건을 확인하세요!", "workConditionDescription": "체류·학업 정보를 등록하면\n지원 가능한 일자리를 더 정확하게\n추천해드려요.",
     "menu": {
       "personal-info": {"title": "내 정보 관리", "description": "체류자격 · 학업 · 어학 정보 관리"},
-      "documents": {"title": "서류 관리", "description": "등록 서류 · 인증 상태 확인"},
+      "documents": {"registrationDateError": "???? ???? ????", "registrationDateLoading": "??? ?? ?", "title": "서류 관리", "description": "등록 서류 · 인증 상태 확인"},
       "matching-conditions": {"title": "매칭 조건 관리", "description": "희망 직종 · 시간 · 급여 · 거리 등 설정"},
       "inquiry": {"title": "1:1 문의하기"}, "customer-center": {"title": "고객센터"}, "terms": {"title": "약관 및 개인정보"}
     },
