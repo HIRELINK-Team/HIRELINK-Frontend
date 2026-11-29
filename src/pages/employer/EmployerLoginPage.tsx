@@ -1,23 +1,30 @@
-import { Link } from "react-router-dom";
-import googleLoginIcon from "../../assets/employer/google-login.png";
-import kakaoLoginIcon from "../../assets/employer/kakao-login.png";
-import hirelinkBigLogo from "../../assets/hirelink-biglogo.svg";
-import hirelinkTextLogo from "../../assets/hirelink-text.svg";
+import { Link } from 'react-router-dom';
+import { startEmployerDemoGoogleLogin } from '../../api/employerSocialAuth';
+import googleLoginIcon from '../../assets/employer/google-login.png';
+import kakaoLoginIcon from '../../assets/employer/kakao-login.png';
+import hirelinkBigLogo from '../../assets/hirelink-biglogo.svg';
+import hirelinkTextLogo from '../../assets/hirelink-text.svg';
 
 const LOGIN_OPTIONS = [
   {
-    label: "카카오톡으로 계속하기",
+    label: '카카오톡으로 계속하기',
+    provider: 'kakao',
     icon: kakaoLoginIcon,
-    className: "border-black/8 bg-[#fee500]",
+    className: 'border-black/8 bg-[#fee500]',
   },
   {
-    label: "구글로 계속하기",
+    label: '구글로 계속하기',
+    provider: 'google',
     icon: googleLoginIcon,
-    className: "border-[#70737c38] bg-white",
+    className: 'border-[#70737c38] bg-white',
   },
 ] as const;
 
-function EmployerLoginPage() {
+function EmployerLoginPage({
+  employerDemo = false,
+}: {
+  employerDemo?: boolean;
+}) {
   return (
     <main className="relative flex min-h-screen min-w-0 flex-col items-center overflow-hidden bg-white px-6 pt-[clamp(7.5rem,25.5vh,13.25rem)] text-[#171719]">
       <img
@@ -40,6 +47,14 @@ function EmployerLoginPage() {
           <Link
             key={option.label}
             to="/employer/login"
+            onClick={
+              employerDemo && option.provider === 'google'
+                ? (event) => {
+                    event.preventDefault();
+                    startEmployerDemoGoogleLogin();
+                  }
+                : undefined
+            }
             className={`flex h-[52px] items-center justify-center gap-2 rounded-xl border text-base font-semibold shadow-[0_1px_1px_rgba(23,23,23,0.1)] transition-[filter] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${option.className}`}
           >
             <img

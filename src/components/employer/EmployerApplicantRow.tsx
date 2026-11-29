@@ -21,7 +21,8 @@ const APPLICANT_ROW_GRID =
 const HIRED_APPLICANT_ROW_GRID =
   'grid-cols-[73px_104px_104px_104px_128px_160px_minmax(0,1fr)]';
 
-function getMatchRateClassName(matchRate: number) {
+function getMatchRateClassName(matchRate: number | null) {
+  if (matchRate === null) return 'bg-[#f2f3f5] text-[#70737c]';
   if (matchRate >= 80) return 'bg-[#dcece8] text-[#007c66]';
   if (matchRate >= 60) return 'bg-[#f6e9da] text-[#b66100]';
   return 'bg-[#fae3e2] text-[#ff4242]';
@@ -80,7 +81,7 @@ function EmployerApplicantRow({
   const cardInteractions = {
     role: 'link' as const,
     tabIndex: 0,
-    'aria-label': `${applicant.applicantName} 상세보기`,
+    'aria-label': `${applicant.applicantName ?? '유학생 정보 없음'} 상세보기`,
     onClick: (event: React.MouseEvent<HTMLElement>) => {
       if ((event.target as HTMLElement).closest('button, a')) return;
       onViewDetails(applicant);
@@ -102,7 +103,7 @@ function EmployerApplicantRow({
         >
           <ProfileImage applicant={applicant} />
           <strong className="truncate text-base font-medium text-[#171719]">
-            {applicant.applicantName}
+            {applicant.applicantName ?? '유학생 정보 없음'}
           </strong>
           <span className="truncate text-base font-medium text-[#70737c]">
             {applicant.nationality}
@@ -113,7 +114,7 @@ function EmployerApplicantRow({
           <span className="truncate text-base font-normal text-[#70737c]">
             {formatApplicationDate(matchDetail?.matchedAt.slice(0, 10) ?? null)}
           </span>
-          <span className="text-base font-medium text-[#171719]">{matchDetail?.contact.phoneNumber ? <PhoneNumber value={matchDetail.contact.phoneNumber} /> : '—'}</span>
+          <span className="text-base font-medium text-[#171719]">{!applicant.studentDataMasked && matchDetail?.contact?.phoneNumber ? <PhoneNumber value={matchDetail.contact.phoneNumber} /> : '—'}</span>
         </div>
       </article>
     );
@@ -126,7 +127,7 @@ function EmployerApplicantRow({
       >
         <ProfileImage applicant={applicant} />
         <strong className="truncate text-base font-medium text-[#171719]">
-          {applicant.applicantName}
+          {applicant.applicantName ?? '유학생 정보 없음'}
         </strong>
         <span className="truncate text-base font-medium text-[#70737c]">
           {applicant.nationality}
@@ -137,7 +138,7 @@ function EmployerApplicantRow({
         <span
           className={`mx-auto rounded-md px-2 py-1 text-base font-semibold ${getMatchRateClassName(applicant.matchScore)}`}
         >
-          {applicant.matchScore}%
+          {applicant.matchScore === null ? '—' : `${applicant.matchScore}%`}
         </span>
         {deadline ? (
           <CountdownTimer expiresAt={deadline} sizeClassName="text-base" />
@@ -146,7 +147,7 @@ function EmployerApplicantRow({
         )}
       </div>
       <div className="ml-auto flex shrink-0 justify-end gap-2">
-        {isWaitingResponse && (
+        {isWaitingResponse && !applicant.studentDataMasked && (
           <>
             <ActionButton
               disabled={isMutating}

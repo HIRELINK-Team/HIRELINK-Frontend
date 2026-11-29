@@ -31,6 +31,7 @@ export interface CreateWorkplaceRequest {
   businessTypeId: number;
   employeeCountRange: EmployeeCountRange;
   workplaceAddress: string;
+  workplaceAddressDetail?: string;
   latitude: number;
   longitude: number;
 }
@@ -60,12 +61,15 @@ export interface EmployerWorkplaceListResponse {
   workplaces: EmployerWorkplaceListItem[];
 }
 
-export type WorkplaceDetailResponse = CreateWorkplaceResponse;
+export interface WorkplaceDetailResponse extends CreateWorkplaceResponse {
+  workplaceAddressDetail: string | null;
+}
 
 export interface UpdateWorkplaceRequest {
   workplaceName?: string;
   businessTypeId?: number;
   workplaceAddress?: string;
+  workplaceAddressDetail?: string;
   latitude?: number;
   longitude?: number;
 }

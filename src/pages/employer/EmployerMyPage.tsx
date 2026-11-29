@@ -3,6 +3,7 @@ import SelectField from '../../components/common/SelectField';
 import Toast from '../../components/common/Toast';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
+import { IS_DEMO_MODE } from '../../config/demoMode';
 import { BETA_DEFAULT_WORKPLACE_COORDINATES } from '../../data/employerOnboardingData';
 import {
   EMPLOYER_ADDRESS_MOCKS,
@@ -45,7 +46,7 @@ function createWorkplaceDraft(
     workplaceName: workplace.workplaceName,
     businessTypeName: workplace.businessTypeName,
     workplaceAddress: workplace.workplaceAddress,
-    detailAddress: '',
+    detailAddress: workplace.workplaceAddressDetail ?? '',
   };
 }
 
@@ -263,13 +264,23 @@ function EmployerMyPage() {
   const validate = () => {
     const nextErrors: ProfileErrors = {};
     if (!draft.name.trim()) nextErrors.name = '이름을 입력해 주세요.';
+    else if (draft.name.trim().length > 100)
+      nextErrors.name = '이름은 100자 이하로 입력해 주세요.';
     if (workplaceDraft) {
       if (!workplaceDraft.workplaceName.trim())
         nextErrors.businessName = '사업장명을 입력해 주세요.';
+      else if (workplaceDraft.workplaceName.trim().length > 150)
+        nextErrors.businessName = '사업장명은 150자 이하로 입력해 주세요.';
       if (!workplaceDraft.businessTypeName)
         nextErrors.industry = '업종을 선택해 주세요.';
       if (!workplaceDraft.workplaceAddress.trim())
         nextErrors.address = '사업장 주소를 선택해 주세요.';
+      else if (
+        workplaceDraft.workplaceAddress.trim().length > 500 ||
+        workplaceDraft.detailAddress.trim().length > 500
+      )
+        nextErrors.address =
+          '주소와 상세 주소는 각각 500자 이하로 입력해 주세요.';
     }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -277,17 +288,18 @@ function EmployerMyPage() {
 
   const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setIsIndustryOpen(false);
     if (!validate()) return;
 
-    const requests: Array<Promise<unknown>> = [];
+    const requests: Array<() => Promise<unknown>> = [];
     const profileRequest: UpdateEmployerProfileRequest = {};
     const name = draft.name.trim();
     if (name !== profile.name) {
       profileRequest.name = name;
     }
     if (Object.keys(profileRequest).length > 0) {
-      requests.push(saveProfile(profileRequest));
+      requests.push(() => saveProfile(profileRequest));
     }
 
     if (primaryWorkplaceDetail && workplaceDraft) {
@@ -309,19 +321,31 @@ function EmployerMyPage() {
         }
       }
 
-      const workplaceAddress = [
-        workplaceDraft.workplaceAddress.trim(),
-        workplaceDraft.detailAddress.trim(),
-      ]
-        .filter(Boolean)
-        .join(' ');
+      const workplaceAddress = workplaceDraft.workplaceAddress.trim();
+      const workplaceAddressDetail = workplaceDraft.detailAddress.trim();
       if (workplaceAddress !== primaryWorkplaceDetail.workplaceAddress) {
+        // 주소 검색은 아직 mock이므로 실제 사업장에 임의 좌표를 저장하지 않는다.
+        if (!IS_DEMO_MODE) {
+          setErrors((current) => ({
+            ...current,
+            address:
+              '기본 주소를 변경하려면 실제 주소 검색과 좌표 조회 연결이 필요해요.',
+          }));
+          return;
+        }
         workplaceRequest.workplaceAddress = workplaceAddress;
         Object.assign(workplaceRequest, BETA_DEFAULT_WORKPLACE_COORDINATES);
       }
+      if (
+        workplaceAddressDetail !==
+          (primaryWorkplaceDetail.workplaceAddressDetail ?? '') ||
+        workplaceAddress !== primaryWorkplaceDetail.workplaceAddress
+      ) {
+        workplaceRequest.workplaceAddressDetail = workplaceAddressDetail;
+      }
 
       if (Object.keys(workplaceRequest).length > 0) {
-        requests.push(
+        requests.push(() =>
           saveWorkplace(primaryWorkplaceDetail.workplaceId, workplaceRequest),
         );
       }
@@ -335,7 +359,11 @@ function EmployerMyPage() {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      await Promise.all(requests);
+      const results = await Promise.allSettled(
+        requests.map((request) => request()),
+      );
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
       setIsEditing(false);
       setToastMessage('수정이 적용되었어요');
     } catch (error: unknown) {
@@ -376,7 +404,12 @@ function EmployerMyPage() {
           },
           {
             label: '사업장 주소',
-            value: primaryWorkplaceDetail.workplaceAddress,
+            value: [
+              primaryWorkplaceDetail.workplaceAddress,
+              primaryWorkplaceDetail.workplaceAddressDetail,
+            ]
+              .filter(Boolean)
+              .join(' '),
           },
           {
             label: '사업자 등록 번호',
@@ -472,11 +505,10 @@ function EmployerMyPage() {
                   <FieldLabel disabled>이메일</FieldLabel>
                   <input
                     disabled
-                    value={draft.email}
+                    value={draft.email ?? ''}
                     className={disabledInputClassName}
                   />
                 </label>
-
               </div>
             </div>
           </section>
@@ -540,6 +572,14 @@ function EmployerMyPage() {
                         type="button"
                         onClick={() => {
                           setIsIndustryOpen(false);
+                          if (!IS_DEMO_MODE) {
+                            setErrors((current) => ({
+                              ...current,
+                              address:
+                                '실제 주소 검색과 좌표 조회가 아직 연결되지 않아 기본 주소를 바꿀 수 없어요. 상세 주소는 수정할 수 있어요.',
+                            }));
+                            return;
+                          }
                           setIsAddressModalOpen(true);
                         }}
                         className="h-12 w-24 shrink-0 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"

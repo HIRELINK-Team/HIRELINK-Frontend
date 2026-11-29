@@ -3,6 +3,7 @@ import type {
   EmployerMatchDetailResponse,
   EmployerMatchListQuery,
   EmployerMatchListResponse,
+  DeleteEmployerMatchesRequest,
 } from '../types/match';
 
 async function getEmployerMatches(
@@ -24,4 +25,15 @@ async function getEmployerMatchDetail(
   return data;
 }
 
-export { getEmployerMatchDetail, getEmployerMatches };
+async function deleteEmployerMatches(
+  jobPostingId: number,
+  request: DeleteEmployerMatchesRequest,
+): Promise<void> {
+  await apiClient.delete(`/job-postings/${jobPostingId}/matches`, { data: request });
+}
+
+async function deleteAllEmployerMatches(jobPostingId: number): Promise<void> {
+  await apiClient.delete(`/job-postings/${jobPostingId}/matches/all`);
+}
+
+export { deleteAllEmployerMatches, deleteEmployerMatches, getEmployerMatchDetail, getEmployerMatches };

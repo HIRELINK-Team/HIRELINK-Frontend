@@ -49,7 +49,7 @@ function getApplicationErrorMessage(error: unknown) {
 }
 
 function formatCareerSummary(
-  careers: EmployerApplicationDetailResponse['applicant']['careers'],
+  careers: NonNullable<EmployerApplicationDetailResponse['applicant']>['careers'],
 ) {
   if (careers.length === 0) return '경력 없음';
   return careers.map((career) => career.careerName).join(', ');
@@ -87,7 +87,7 @@ function QualificationCard({
     );
   }
 
-  if (!application) {
+  if (!application?.applicant || application.studentDataMasked) {
     return (
       <div className="flex min-h-[271px] items-center justify-center rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 text-center text-sm leading-6 text-[#70737c] shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
         {errorMessage ?? '자격 정보를 확인할 수 없습니다.'}
@@ -172,7 +172,7 @@ function EmployerHiredStudentDetailPage() {
   const isValidMatchId = Number.isInteger(numericMatchId) && numericMatchId > 0;
   const detail = isValidMatchId ? matchDetails[numericMatchId] : undefined;
   const applicationId = detail?.applicationId;
-  const application = applicationId
+  const application = applicationId && !detail?.studentDataMasked
     ? applicationDetails[applicationId]
     : undefined;
   const [loadError, setLoadError] = useState<string | null>(
@@ -217,7 +217,7 @@ function EmployerHiredStudentDetailPage() {
   }, [detail, isValidMatchId, loadMatchDetail, numericMatchId]);
 
   useEffect(() => {
-    if (!applicationId || application) return;
+    if (!applicationId || application || detail?.studentDataMasked) return;
     let isActive = true;
     loadApplicationDetail(applicationId)
       .then(() => {
@@ -234,7 +234,7 @@ function EmployerHiredStudentDetailPage() {
     return () => {
       isActive = false;
     };
-  }, [application, applicationId, loadApplicationDetail]);
+  }, [application, applicationId, detail?.studentDataMasked, loadApplicationDetail]);
 
   if (isValidMatchId && !detail && !loadError) {
     return (
@@ -264,21 +264,21 @@ function EmployerHiredStudentDetailPage() {
     );
   }
 
-  const studentName = detail.student?.name ?? detail.contact.name;
+  const studentName = detail.student?.name ?? detail.contact?.name ?? '유학생 정보 없음';
   const profileImageUrl =
-    detail.student?.profileImageUrl ?? application?.applicant.profileImageUrl;
+    detail.student?.profileImageUrl ?? application?.applicant?.profileImageUrl;
   const nationality =
-    detail.student?.nationality ?? application?.applicant.nationality ?? '-';
+    detail.student?.nationality ?? application?.applicant?.nationality ?? '-';
   const visaType =
-    detail.student?.visaType ?? application?.applicant.visaType ?? '-';
+    detail.student?.visaType ?? application?.applicant?.visaType ?? '-';
   const topikLevel =
-    detail.student?.topikLevel ?? application?.applicant.topikLevel ?? null;
+    detail.student?.topikLevel ?? application?.applicant?.topikLevel ?? null;
   const jobSummary = `${detail.jobTitle} · ${formatWage(
     detail.wageType,
     detail.wageAmount,
   )} · ${formatApplicationWorkTimes(detail.workTimes)}`;
   const isQualificationLoading = Boolean(
-    applicationId && !application && !applicationLoadError,
+    applicationId && !detail.studentDataMasked && !application && !applicationLoadError,
   );
 
   return (
@@ -325,7 +325,7 @@ function EmployerHiredStudentDetailPage() {
         <div className="md:col-start-2 lg:col-start-auto lg:justify-self-end">
           <p className="text-base text-[#70737c]">전화번호</p>
           <PhoneNumber
-            value={detail.contact.phoneNumber}
+            value={detail.contact?.phoneNumber ?? '—'}
             className="mt-1 text-[21px] font-semibold text-[#171719]"
           />
         </div>

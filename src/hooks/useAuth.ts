@@ -11,6 +11,7 @@ interface AuthContextValue {
   currentUser: AuthenticatedUser | null;
   isAuthenticated: boolean;
   isAuthInitializing: boolean;
+  applySession: (session: LoginResponse) => void;
   login: (request: LoginRequest) => Promise<LoginResponse>;
   signup: (request: SignupRequest) => Promise<SignupResponse>;
   logout: () => Promise<void>;

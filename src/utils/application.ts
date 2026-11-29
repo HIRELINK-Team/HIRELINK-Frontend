@@ -9,6 +9,7 @@ const KOREAN_LEVEL_LABELS: Record<RequiredKoreanLevel, string> = {
   BEGINNER: '초급',
   INTERMEDIATE: '중급',
   ADVANCED: '고급',
+  NONE: '무관',
 };
 
 const APPLICATION_STATUS_LABELS: Record<EmployerApplicationStatus, string> = {

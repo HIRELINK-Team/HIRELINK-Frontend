@@ -80,6 +80,26 @@ function EmployerApplicantsProvider({ children }: { children: ReactNode }) {
       };
       applicationListsRef.current = nextLists;
       setApplicationLists(nextLists);
+      // Polling으로 받은 서버 상태를 이미 열어본 상세 캐시에도 반영합니다.
+      const nextDetails = { ...applicationDetailsRef.current };
+      let detailsChanged = false;
+      for (const item of response.applications) {
+        const detail = nextDetails[item.applicationId];
+        if (!detail) continue;
+        nextDetails[item.applicationId] = {
+          ...detail,
+          status: item.status,
+          employerResponseDeadline: item.employerResponseDeadline,
+          desiredStartDate: item.desiredStartDate,
+          studentDataMasked: item.studentDataMasked,
+          ...(item.studentDataMasked ? { applicant: null, matchResult: null } : {}),
+        };
+        detailsChanged = true;
+      }
+      if (detailsChanged) {
+        applicationDetailsRef.current = nextDetails;
+        setApplicationDetails(nextDetails);
+      }
     },
     [],
   );
@@ -251,7 +271,8 @@ function EmployerApplicantsProvider({ children }: { children: ReactNode }) {
           ? Promise.resolve<CreateEmploymentOfferResponse>({
               offerId: applicationId + 1000,
               applicationId,
-              status: 'PENDING',
+              offerStatus: 'PENDING',
+              applicationStatus: 'OFFERED',
               offeredAt: new Date().toISOString(),
               studentResponseDeadline: '2026-12-31T23:59:59+09:00',
             })
@@ -271,7 +292,7 @@ function EmployerApplicantsProvider({ children }: { children: ReactNode }) {
                 application.applicationId === applicationId
                   ? {
                       ...application,
-                      status: 'OFFERED',
+                      status: response.applicationStatus,
                       employerResponseDeadline: null,
                       offerId: response.offerId,
                       studentResponseDeadline: response.studentResponseDeadline,
@@ -285,7 +306,7 @@ function EmployerApplicantsProvider({ children }: { children: ReactNode }) {
           if (currentDetail) {
             setApplicationDetail(applicationId, {
               ...currentDetail,
-              status: 'OFFERED',
+              status: response.applicationStatus,
             });
           }
           if (!IS_DEMO_MODE) {

@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { subscribeToAuthInvalidation } from '../../api/accessToken';
-import { getEmployerMatchDetail, getEmployerMatches } from '../../api/matches';
+import { deleteAllEmployerMatches, deleteEmployerMatches, getEmployerMatchDetail, getEmployerMatches } from '../../api/matches';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { EmployerMatchesContext } from '../../hooks/useEmployerMatches';
 import {
@@ -114,9 +114,31 @@ function EmployerMatchesProvider({ children }: { children: ReactNode }) {
     return request;
   }, []);
 
+  const deleteMatches = useCallback(async (jobPostingId: number, matchIds?: number[]) => {
+    if (matchIds && matchIds.length === 0) return;
+    if (!IS_DEMO_MODE) {
+      if (matchIds) await deleteEmployerMatches(jobPostingId, { matchIds });
+      else await deleteAllEmployerMatches(jobPostingId);
+    }
+    const ids = matchIds ? new Set(matchIds) : null;
+    const isDeleted = (match: EmployerMatchListItem | EmployerMatchDetailResponse) =>
+      match.jobPostingId === jobPostingId && (!ids || ids.has(match.matchId));
+    // 전체 목록과 공고별 캐시를 함께 갱신해 삭제한 항목이 다시 나타나지 않게 합니다.
+    for (const [key, items] of listCacheRef.current) {
+      listCacheRef.current.set(key, items.filter((item) => !isDeleted(item)));
+    }
+    for (const [id, detail] of detailCacheRef.current) {
+      if (isDeleted(detail)) detailCacheRef.current.delete(id);
+    }
+    setMatches((current) => current.filter((item) => !isDeleted(item)));
+    setMatchDetails((current) => Object.fromEntries(
+      Object.entries(current).filter(([, detail]) => !isDeleted(detail)),
+    ));
+  }, []);
+
   const value = useMemo(
-    () => ({ matches, matchDetails, loadMatches, loadMatchDetail }),
-    [loadMatchDetail, loadMatches, matchDetails, matches],
+    () => ({ matches, matchDetails, loadMatches, loadMatchDetail, deleteMatches }),
+    [deleteMatches, loadMatchDetail, loadMatches, matchDetails, matches],
   );
 
   return (

@@ -6,7 +6,7 @@ import type { JobPostingDetailResponse } from '../../types/jobPosting';
 import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
 import { jobPostingWorkTimesToSchedule } from '../../utils/jobPosting';
 
-const koreanLabels = { BEGINNER: '초급 · 기초 대화', INTERMEDIATE: '중급 · 일상 대화', ADVANCED: '고급 · 업무 대화' } as const;
+const koreanLabels = { BEGINNER: '초급 · 기초 대화', INTERMEDIATE: '중급 · 일상 대화', ADVANCED: '고급 · 업무 대화', NONE: '무관' } as const;
 
 export default function EmployerJobDetailPage() {
   const { jobId } = useParams();

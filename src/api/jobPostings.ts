@@ -3,10 +3,12 @@ import type { StudentJobPostingDetail } from '../types/studentJobPosting';
 import type {
   CloseJobPostingResponse,
   CreateJobPostingRequest,
+  CreateJobPostingResponse,
   JobPostingDetailResponse,
   JobPostingListQuery,
   JobPostingListResponse,
   UpdateJobPostingRequest,
+  UpdateJobPostingResponse,
 } from '../types/jobPosting';
 
 export async function getJobPosting<TResponse = unknown>(
@@ -44,8 +46,8 @@ async function getJobPostingDetail(
 
 async function createJobPosting(
   request: CreateJobPostingRequest,
-): Promise<JobPostingDetailResponse> {
-  const { data } = await apiClient.post<JobPostingDetailResponse>(
+): Promise<CreateJobPostingResponse> {
+  const { data } = await apiClient.post<CreateJobPostingResponse>(
     '/job-postings',
     request,
   );
@@ -55,8 +57,8 @@ async function createJobPosting(
 async function updateJobPosting(
   jobPostingId: number,
   request: UpdateJobPostingRequest,
-): Promise<JobPostingDetailResponse> {
-  const { data } = await apiClient.patch<JobPostingDetailResponse>(
+): Promise<UpdateJobPostingResponse> {
+  const { data } = await apiClient.patch<UpdateJobPostingResponse>(
     `/job-postings/${jobPostingId}`,
     request,
   );

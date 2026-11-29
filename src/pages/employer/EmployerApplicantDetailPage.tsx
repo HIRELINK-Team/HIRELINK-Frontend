@@ -146,7 +146,7 @@ function EmployerApplicantDetailPage() {
     : null;
 
   const matchItems = useMemo(() => {
-    if (!applicant) return [];
+    if (!applicant?.applicant || !applicant.matchResult || applicant.studentDataMasked) return [];
     const { matchResult } = applicant;
     const jobTimes = applicant.jobRequirements.workTimes;
     const availableTimes = applicant.applicant.availableWorkTimes;
@@ -180,7 +180,7 @@ function EmployerApplicantDetailPage() {
   const unknownCount = matchItems.filter((item) => item.matched === null).length;
 
   const handleConfirmAction = async () => {
-    if (!pendingAction || !applicant || isMutating) return;
+    if (!pendingAction || !applicant?.applicant || applicant.studentDataMasked || isMutating) return;
     try {
       if (pendingAction === 'OFFER') {
         await offerApplication(applicant.applicationId, applicant.jobPostingId);
@@ -203,7 +203,7 @@ function EmployerApplicantDetailPage() {
     }
   };
 
-  if (!Number.isInteger(numericApplicationId) || (!isLoading && !applicant)) {
+  if (!Number.isInteger(numericApplicationId) || (!isLoading && (!applicant?.applicant || !applicant.matchResult || applicant.studentDataMasked))) {
     return (
       <div className="flex min-h-[calc(100vh-64px)] flex-col items-center justify-center py-16 text-center">
         <h1 className="text-2xl font-semibold text-[#171719]">
@@ -223,7 +223,7 @@ function EmployerApplicantDetailPage() {
     );
   }
 
-  if (isLoading || !applicant) {
+  if (isLoading || !applicant?.applicant || !applicant.matchResult) {
     return (
       <p className="pt-16 text-center text-[#70737c]">
         지원자 정보를 불러오는 중이에요.

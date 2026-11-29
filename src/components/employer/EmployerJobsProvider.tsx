@@ -169,16 +169,13 @@ function EmployerJobsProvider({ children }: { children: ReactNode }) {
         return detail;
       }
 
-      const detail = await createJobPosting(request);
-      detailCacheRef.current.set(detail.jobPostingId, detail);
-      setJobDetails((current) => ({
-        ...current,
-        [detail.jobPostingId]: detail,
-      }));
+      const response = await createJobPosting(request);
+      detailCacheRef.current.delete(response.jobPostingId);
+      const detail = await loadJobDetail(response.jobPostingId, true);
       await refreshJobs();
       return detail;
     },
-    [refreshJobs],
+    [loadJobDetail, refreshJobs],
   );
 
   const updateJob = useCallback(
@@ -204,13 +201,19 @@ function EmployerJobsProvider({ children }: { children: ReactNode }) {
         return detail;
       }
 
-      const detail = await updateJobPosting(jobPostingId, request);
-      detailCacheRef.current.set(jobPostingId, detail);
-      setJobDetails((current) => ({ ...current, [jobPostingId]: detail }));
+      const response = await updateJobPosting(jobPostingId, request);
+      // 등록·수정 응답에는 주소와 좌표가 없으므로 상세 캐시로 사용하지 않습니다.
+      detailCacheRef.current.delete(jobPostingId);
+      setJobDetails((current) => {
+        const next = { ...current };
+        delete next[jobPostingId];
+        return next;
+      });
+      const detail = await loadJobDetail(response.jobPostingId, true);
       await refreshJobs();
       return detail;
     },
-    [refreshJobs],
+    [loadJobDetail, refreshJobs],
   );
 
   const closeJob = useCallback(async (jobPostingId: number) => {

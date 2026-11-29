@@ -19,6 +19,7 @@ import {
 } from './api/accessToken';
 import { apiClient } from './api/client';
 import { getOnboardingStatus } from './api/onboarding';
+import { hasPendingEmployerSocialLogin } from './api/employerSocialAuth';
 import {
   clearStudentSocialSignup,
   clearPendingStudentSocialLogin,
@@ -112,6 +113,8 @@ import EmployerLoginPage from './pages/employer/EmployerLoginPage';
 import EmployerMyPage from './pages/employer/EmployerMyPage';
 import EmployerNotificationsPage from './pages/employer/EmployerNotificationsPage';
 import EmployerOnboardingPage from './pages/employer/EmployerOnboardingPage';
+import EmployerSocialAuthCallbackPage from './pages/employer/EmployerSocialAuthCallbackPage';
+import EmployerSocialSignupPage from './pages/employer/EmployerSocialSignupPage';
 import EmployerSettingsPage from './pages/employer/EmployerSettingsPage';
 import { EmployerInquiryPage, EmployerWithdrawalPage, EmployerFaqPage } from './pages/employer/EmployerSettingsFlows';
 import { EmployerTermsPage, EmployerTermDetailPage } from './pages/employer/EmployerTermsPage';
@@ -3071,6 +3074,13 @@ function EmployerAuthRoute() {
   );
 }
 
+function SocialAuthCallbackRoute() {
+  const location = useLocation();
+  return hasPendingEmployerSocialLogin() && !hasPendingStudentSocialLogin()
+    ? <Navigate replace to={`/employer/auth/social/callback${location.search}`} />
+    : <StudentSocialAuthCallback />;
+}
+
 function App() {
   return (
     <EmployerProfileProvider>
@@ -3078,9 +3088,12 @@ function App() {
         {/* prettier-ignore */}
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/auth/social/callback" element={<StudentSocialAuthCallback />} />
+          <Route path="/auth/social/callback" element={<SocialAuthCallbackRoute />} />
           <Route path="/student/demo/onboarding" element={<TemporaryStudentDemoRoute />} />
           <Route element={<EmployerAuthRoute />}>
+            <Route path="/employer/demo/onboarding" element={<EmployerLoginPage employerDemo />} />
+            <Route path="/employer/auth/social/callback" element={<EmployerSocialAuthCallbackPage />} />
+            <Route path="/employer/signup/social" element={<EmployerSocialSignupPage />} />
             <Route path="/employer/entry" element={<EmployerLoginPage />} />
             <Route
               path="/employer/login"

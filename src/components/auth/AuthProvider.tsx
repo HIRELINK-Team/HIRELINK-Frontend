@@ -101,11 +101,20 @@ function AuthProvider({ children }: { children: ReactNode }) {
       currentUser,
       isAuthenticated,
       isAuthInitializing,
+      applySession: applyAuthenticatedSession,
       login,
       signup,
       logout,
     }),
-    [currentUser, isAuthenticated, isAuthInitializing, login, signup, logout],
+    [
+      currentUser,
+      isAuthenticated,
+      isAuthInitializing,
+      applyAuthenticatedSession,
+      login,
+      signup,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
