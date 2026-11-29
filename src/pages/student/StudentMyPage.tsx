@@ -219,10 +219,10 @@ export default function StudentMyPage({
           ))}
         </section>
 
-        <section className="-mx-6 py-2">
+        <section className="-mx-6 border-y border-[#E5E8EB] py-2">
           {STUDENT_MY_SECONDARY_MENUS.filter((menu) => menu.id !== 'inquiry').map((menu) => (
             <button
-              className="flex h-[35px] w-full items-center border-0 bg-transparent px-6 text-left"
+              className="flex h-[43px] w-full items-center border-0 bg-transparent px-6 text-left"
               key={menu.id}
               type="button"
               onClick={() => handleMenuClick(menu)}
@@ -242,19 +242,18 @@ export default function StudentMyPage({
               />
             </button>
           ))}
+          <button
+            className="flex h-[43px] w-full items-center border-0 bg-transparent px-6 text-left text-[#909597]"
+            type="button"
+            onClick={onWithdrawalClick}
+          >
+            <img alt="" className="ml-1 h-[23px] w-[23px] shrink-0 object-contain" src={withdrawalIcon} />
+            <span className="ml-[13px] flex-1 text-[15px] leading-[1.5]">
+              {t('my.withdrawal')}
+            </span>
+            <img alt="" className="h-[26px] w-[26px] -scale-x-100" src={chevronRightIcon} />
+          </button>
         </section>
-
-        <button
-          className="-mx-6 flex h-[43px] w-[calc(100%+48px)] items-center border-0 border-y border-[#E5E8EB] bg-transparent px-6 text-left text-[#909597]"
-          type="button"
-          onClick={onWithdrawalClick}
-        >
-          <img alt="" className="h-[28px] w-[28px] object-contain" src={withdrawalIcon} />
-          <span className="ml-[12px] flex-1 text-[15px] leading-[1.5]">
-            {t('my.withdrawal')}
-          </span>
-          <img alt="" className="size-[26px] -scale-x-100" src={chevronRightIcon} />
-        </button>
 
         <div
           aria-disabled="true"
