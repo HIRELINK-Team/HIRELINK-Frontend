@@ -20,7 +20,7 @@ function EmployerAuthLayout({
   if (termsStep) {
     return (
       <main className="min-h-screen bg-[#f5f5f5] px-6 pb-16 pt-[130px]">
-        <Link to="/" aria-label="HIRELINK 로그인 선택 화면으로 이동" className="absolute top-[27px] left-[54px] flex items-center gap-1.5">
+        <Link to="/employer/entry" aria-label="사업주 로그인 화면으로 이동" className="absolute top-[27px] left-[54px] flex items-center gap-1.5">
           <img src={hirelinkSymbol} alt="" width={31} height={30} />
           <img src={hirelinkTextLogo} alt="HIRELINK" width={150} />
         </Link>
@@ -46,8 +46,8 @@ function EmployerAuthLayout({
     <main className="min-h-screen bg-white px-6 py-16 sm:py-20">
       <div className="mx-auto flex w-full max-w-[480px] flex-col items-center">
         <Link
-          to="/"
-          aria-label="HIRELINK 로그인 선택 화면으로 이동"
+          to="/employer/entry"
+          aria-label="사업주 로그인 화면으로 이동"
           className="flex flex-col items-center"
         >
           <img

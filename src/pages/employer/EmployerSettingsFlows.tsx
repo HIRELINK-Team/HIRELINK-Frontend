@@ -249,7 +249,7 @@ export function EmployerWithdrawalPage() {
       });
       // 200과 202 모두 서버에서 로그인 토큰을 무효화한다. 추가 로그아웃 요청은 보내지 않는다.
       invalidateAuthSession();
-      navigate('/employer/login', { replace: true });
+      navigate('/', { replace: true });
     } catch (error: unknown) {
       // 운영 비활성화(503), 재인증/기존 서류 정리 필요(409) 등을 성공으로 처리하지 않는다.
       setSubmitError(
