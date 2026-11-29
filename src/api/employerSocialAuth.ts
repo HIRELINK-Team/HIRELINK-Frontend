@@ -2,9 +2,17 @@ import {
   clearPendingStudentSocialLogin,
   getSocialAuthResult,
 } from './socialAuth';
+import type { SocialProvider } from '../types/auth';
 
 const EMPLOYER_SOCIAL_PENDING_KEY = 'employer.socialAuthPending';
 const EMPLOYER_SOCIAL_SIGNUP_KEY = 'employer.socialSignup';
+
+export function startEmployerSocialLogin(provider: SocialProvider) {
+  clearPendingStudentSocialLogin();
+  sessionStorage.removeItem(EMPLOYER_SOCIAL_SIGNUP_KEY);
+  sessionStorage.setItem(EMPLOYER_SOCIAL_PENDING_KEY, 'true');
+  window.location.assign(`/api/auth/social/${provider}?role=EMPLOYER`);
+}
 
 export function startEmployerDemoGoogleLogin() {
   clearPendingStudentSocialLogin();
