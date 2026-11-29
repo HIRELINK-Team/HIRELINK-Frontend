@@ -1,5 +1,9 @@
 import apiClient from './client';
 import type {
+  EmployerWithdrawalRequest,
+  EmployerWithdrawalResponse,
+} from '../types/employerAccount';
+import type {
   CreateEmployerProfileRequest,
   CreateEmployerProfileResponse,
   EmployerProfileResponse,
@@ -35,4 +39,19 @@ async function updateEmployerProfile(
   return data;
 }
 
-export { createEmployerProfile, getEmployerProfile, updateEmployerProfile };
+async function withdrawEmployer(
+  request: EmployerWithdrawalRequest,
+): Promise<EmployerWithdrawalResponse> {
+  const { data } = await apiClient.post<EmployerWithdrawalResponse>(
+    '/employers/me/withdrawal',
+    request,
+  );
+  return data;
+}
+
+export {
+  createEmployerProfile,
+  getEmployerProfile,
+  updateEmployerProfile,
+  withdrawEmployer,
+};

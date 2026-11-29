@@ -238,7 +238,7 @@ function EmployerAccountSettingsPage() {
                   <FieldLabel>이메일</FieldLabel>
                   <input
                     disabled
-                    value={draft.email}
+                    value={draft.email ?? ''}
                     className={disabledInputClassName}
                   />
                   <p className="mt-1.5 text-[13px] font-medium text-[#70737c]">

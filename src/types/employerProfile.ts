@@ -11,11 +11,11 @@ export interface EmployerBusinessProfile {
   representativeName: string;
 }
 
-/** API 프로필과 아직 mock인 사업장 정보를 화면에서 함께 다루는 모델입니다. */
+/** 프로필 화면과 온보딩에서 사용하는 화면용 모델입니다. */
 export interface EmployerProfile {
   name: string;
   phone: string;
-  email: string;
+  email: string | null;
   position: string | null;
   business: EmployerBusinessProfile;
 }
@@ -24,7 +24,7 @@ export interface EmployerProfile {
 export interface EmployerProfileResponse {
   employerId: number;
   name: string;
-  email: string;
+  email: string | null;
   phoneNumber: string;
   position: string | null;
 }

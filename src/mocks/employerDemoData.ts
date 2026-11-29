@@ -58,6 +58,7 @@ const DEMO_WORKPLACE_DETAIL: WorkplaceDetailResponse = {
   businessTypeName: 'FOOD_CAFE',
   employeeCountRange: 'UNDER_5',
   workplaceAddress: `${DEMO_PROFILE.business.address} ${DEMO_PROFILE.business.detailAddress}`,
+  workplaceAddressDetail: null,
   latitude: 37.556,
   longitude: 126.923,
 };

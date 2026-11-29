@@ -4,8 +4,14 @@ import ConfirmModal from '../../components/common/ConfirmModal';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import faqChevronDown from '../../assets/employer/faq-chevron-down.svg';
 import faqChevronUp from '../../assets/employer/faq-chevron-up.svg';
+import { invalidateAuthSession } from '../../api/accessToken';
+import { createDeveloperInquiry } from '../../api/developerInquiries';
+import { withdrawEmployer } from '../../api/employers';
+import { getApiErrorResponse } from '../../api/errors';
+import { IS_DEMO_MODE } from '../../config/demoMode';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
 import { useEmployerDashboard } from '../../hooks/useEmployerDashboard';
+import type { EmployerWithdrawalReason } from '../../types/employerAccount';
 
 const card = 'rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-8 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]';
 const input = 'h-12 w-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base outline-none focus:border-[#00b894]';
@@ -29,7 +35,9 @@ export function EmployerInquiryPage() {
   const [type, setType] = useState('사용 방법');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [unavailable, setUnavailable] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   useEffect(() => {
     let isActive = true;
     void loadProfile()
@@ -42,27 +50,151 @@ export function EmployerInquiryPage() {
       .finally(() => {
         if (isActive) setIsEmailLoading(false);
       });
-    return () => { isActive = false; };
+    return () => {
+      isActive = false;
+    };
   }, [loadProfile]);
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setUnavailable(true); };
-  return <div className="w-full pt-[45px] pb-16">
-    <Heading title="개발자에게 문의하기" description="사용 중 궁금한 점이나 바라는 점을 알려주세요" />
-    <form className="mt-10" onSubmit={handleSubmit}>
-      <div className={`${card} space-y-6`}>
-        <div className="grid grid-cols-2 gap-6">
-          <Field label="문의 유형"><select value={type} onChange={(event) => setType(event.target.value)} className={input}><option>사용 방법</option><option>오류 신고</option><option>기타 문의</option></select></Field>
-          <Field label="답변 받을 이메일"><input type="email" value={accountEmail || replyEmail} onChange={(event) => setReplyEmail(event.target.value)} readOnly={Boolean(accountEmail)} disabled={isEmailLoading} required placeholder={isEmailLoading ? '이메일을 확인하고 있어요' : '답변 받을 이메일을 입력해주세요'} className={`${input} ${accountEmail || isEmailLoading ? 'bg-[#f3f4f4] text-[#707577]' : ''}`} /></Field>
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting || isEmailLoading) return;
+    const request = {
+      replyEmail: (accountEmail || replyEmail).trim(),
+      inquiryType: type,
+      title: title.trim(),
+      content: content.trim(),
+    };
+    if (!request.replyEmail || !request.title || !request.content) {
+      setSubmitError('답변 받을 이메일, 제목, 내용을 입력해 주세요.');
+      return;
+    }
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      if (!IS_DEMO_MODE) await createDeveloperInquiry(request);
+      setSubmittedEmail(request.replyEmail);
+    } catch (error: unknown) {
+      setSubmitError(
+        getApiErrorResponse(error)?.message ??
+          '문의 접수에 실패했어요. 잠시 후 다시 시도해 주세요.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  return (
+    <div className="w-full pt-[45px] pb-16">
+      <Heading
+        title="개발자에게 문의하기"
+        description="사용 중 궁금한 점이나 바라는 점을 알려주세요"
+      />
+      <form className="mt-10" onSubmit={handleSubmit}>
+        <div className={`${card} space-y-6`}>
+          <div className="grid grid-cols-2 gap-6">
+            <Field label="문의 유형">
+              <select
+                value={type}
+                onChange={(event) => setType(event.target.value)}
+                className={input}
+              >
+                <option>사용 방법</option>
+                <option>오류 신고</option>
+                <option>기타 문의</option>
+              </select>
+            </Field>
+            <Field label="답변 받을 이메일">
+              <input
+                type="email"
+                value={accountEmail || replyEmail}
+                onChange={(event) => setReplyEmail(event.target.value)}
+                readOnly={Boolean(accountEmail)}
+                disabled={isEmailLoading}
+                required
+                placeholder={
+                  isEmailLoading
+                    ? '이메일을 확인하고 있어요'
+                    : '답변 받을 이메일을 입력해주세요'
+                }
+                className={`${input} ${accountEmail || isEmailLoading ? 'bg-[#f3f4f4] text-[#707577]' : ''}`}
+              />
+            </Field>
+          </div>
+          <Field label="제목">
+            <input
+              className={input}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={100}
+              required
+              placeholder="문의 제목을 입력해주세요"
+            />
+          </Field>
+          <Field label="내용">
+            <textarea
+              className={`${input} h-32 resize-y py-4`}
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              maxLength={2000}
+              required
+              placeholder="어떤 점이 궁금하거나 불편한지 자세하게 적어주세요"
+            />
+          </Field>
         </div>
-        <Field label="제목"><input className={input} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required placeholder="문의 제목을 입력해주세요" /></Field>
-        <Field label="내용"><textarea className={`${input} h-32 resize-y py-4`} value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} required placeholder="어떤 점이 궁금하거나 불편한지 자세하게 적어주세요" /></Field>
-      </div>
-      <div className="mt-5 flex justify-end gap-2"><button type="button" className={outlineButton} onClick={() => navigate('/employer/settings')}>취소</button><button type="submit" className={primaryButton}>문의 보내기</button></div>
-    </form>
-    {unavailable && <ConfirmModal title="문의 전송 준비 중" confirmLabel="확인" onCancel={() => setUnavailable(false)} onConfirm={() => setUnavailable(false)}><p className="mt-3 text-sm text-[#707577]">문의가 전송되지 않았어요. 문의 기능은 아직 연결되지 않았습니다.</p></ConfirmModal>}
-  </div>;
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            className={outlineButton}
+            disabled={isSubmitting}
+            onClick={() => navigate('/employer/settings')}
+          >
+            취소
+          </button>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={isSubmitting || isEmailLoading}
+          >
+            {isSubmitting ? '보내는 중' : '문의 보내기'}
+          </button>
+        </div>
+      </form>
+      {(submittedEmail || submitError) && (
+        <ConfirmModal
+          title={
+            submittedEmail ? '문의가 접수됐어요' : '문의를 접수하지 못했어요'
+          }
+          confirmLabel="확인"
+          onCancel={() => setSubmitError(null)}
+          onConfirm={() =>
+            submittedEmail
+              ? navigate('/employer/settings')
+              : setSubmitError(null)
+          }
+        >
+          <p
+            role={submitError ? 'alert' : undefined}
+            className="mt-3 text-sm text-[#707577]"
+          >
+            {submittedEmail
+              ? IS_DEMO_MODE
+                ? '데모 화면입니다. 실제 문의는 전송되지 않았어요.'
+                : `${submittedEmail}으로 답변을 보내드릴게요.`
+              : submitError}
+          </p>
+        </ConfirmModal>
+      )}
+    </div>
+  );
 }
 
-const reasons = ['더 이상 외국인 유학생을 채용하지 않아요', '원하는 유학생을 찾지 못했어요', '사용이 불편해요', '기타'];
+const reasons: Array<{ value: EmployerWithdrawalReason; label: string }> = [
+  {
+    value: 'NO_LONGER_HIRING',
+    label: '더 이상 외국인 유학생을 채용하지 않아요',
+  },
+  { value: 'NO_SUITABLE_STUDENTS', label: '원하는 유학생을 찾지 못했어요' },
+  { value: 'DIFFICULT_TO_USE', label: '사용이 불편해요' },
+  { value: 'OTHER', label: '기타' },
+];
 
 export function EmployerFaqPage() {
   const [isOpen, setIsOpen] = useState(false);
@@ -89,22 +221,200 @@ export function EmployerFaqPage() {
 export function EmployerWithdrawalPage() {
   const navigate = useNavigate();
   const { data, isLoading, loadError } = useEmployerDashboard();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<EmployerWithdrawalReason[]>([]);
   const [other, setOther] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  return <div className="w-full pt-[45px] pb-16">
-    <Heading title="회원 탈퇴" description="탈퇴 전에 아래 내용을 꼭 확인해주세요" />
-    <div className={`${card} mt-8`}><h2 className="font-medium">진행 중인 항목</h2><div className="mt-4 grid grid-cols-3 gap-4">{[['모집 중 공고', !isLoading && !loadError ? `${data.recruitingCount}건` : '—'], ['응답 대기 지원자', !isLoading && !loadError && data.failedApplicationJobIds.length === 0 ? `${data.waitingResponseCount}명` : '—'], ['채용 유학생', '—']].map(([label, value]) => <div key={label} className="rounded-xl bg-[#f3f4f4] p-4"><p className="text-sm text-[#707577]">{label}</p><p className="mt-2 text-lg font-medium">{value}</p></div>)}</div><p className="mt-3 text-sm text-[#707577]">공고와 지원자는 모집 중인 공고 기준이며, 전체 현황을 확인해 주세요.</p></div>
-    <section className="mt-7"><h2 className="mb-3 text-lg font-medium">탈퇴하면 이렇게 돼요</h2><div className={`${card} space-y-2 text-sm text-[#55595b]`}><p>• 계정, 담당자, 사업장 정보 및 공고·지원·채용 기록이 삭제될 수 있어요.</p><p>• 계정 복구를 위한 개인정보 보관 여부는 탈퇴 기능 연결 후 확인할 수 있어요.</p></div></section>
-    <section className="mt-7"><h2 className="mb-3 text-lg font-medium">탈퇴 사유</h2><div className={`${card} space-y-4`}>{reasons.map((reason) => <div key={reason}><label className="flex items-center gap-3 text-base"><AgreementCheckbox checked={selected.includes(reason)} onChange={(checked) => setSelected((current) => checked ? [...current, reason] : current.filter((item) => item !== reason))} />{reason}</label>{reason === '기타' && selected.includes(reason) && <div className="ml-8 mt-3"><textarea className={`${input} h-24 py-3`} maxLength={100} value={other} onChange={(event) => setOther(event.target.value)} placeholder="사유를 직접 입력해주세요" /><p className="text-right text-xs text-[#707577]">{other.length} / 100</p></div>}</div>)}</div></section>
-    <section className="mt-7"><h2 className="mb-3 text-lg font-medium">탈퇴 동의</h2><div className={`${card} space-y-4`}><label className="flex items-center gap-3"><AgreementCheckbox checked={agreed} onChange={setAgreed} />[필수] 회원 탈퇴 유의사항을 확인하였으며 동의합니다.</label><label className="flex items-center gap-3"><AgreementCheckbox checked={recovery} onChange={setRecovery} />[선택] 계정 복구를 위한 30일간의 개인정보 보관에 동의합니다.</label></div></section>
-    <div className="mt-6"><Field label="비밀번호 확인"><input type="password" disabled placeholder="탈퇴 기능 연결 후 확인할 수 있어요" className={`${input} bg-[#f3f4f4]`} /></Field><p className="mt-2 text-sm text-[#707577]">탈퇴 기능이 연결되면 비밀번호 확인 및 보관 동의가 적용됩니다.</p></div>
-    <div className="mt-6 flex justify-end gap-2"><button type="button" className={outlineButton} onClick={() => navigate('/employer/settings')}>취소</button><button type="button" className={primaryButton} disabled={!agreed} onClick={() => setShowConfirm(true)}>회원 탈퇴</button></div>
-    {showConfirm && <ConfirmModal title="정말 탈퇴하시겠어요?" cancelLabel="취소" confirmLabel="탈퇴하기" onCancel={() => { setShowConfirm(false); setUnavailable(false); }} onConfirm={() => setUnavailable(true)}><p className="mt-3 text-sm text-[#707577]">탈퇴하면 계정과 개인정보가 삭제될 수 있어요.</p>{unavailable && <p role="alert" className="mt-3 text-sm text-red-600">탈퇴 기능이 아직 연결되지 않아 계정이 삭제되지 않았어요.</p>}</ConfirmModal>}
-  </div>;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const canWithdraw =
+    agreed &&
+    selected.length > 0 &&
+    (!selected.includes('OTHER') || other.trim().length > 0);
+  const handleWithdraw = async () => {
+    if (isSubmitting || !canWithdraw) return;
+    if (IS_DEMO_MODE) {
+      setSubmitError('데모 모드에서는 실제 계정을 탈퇴하지 않아요.');
+      return;
+    }
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      await withdrawEmployer({
+        confirmed: agreed,
+        retainForRecovery: recovery,
+        reasons: selected,
+        ...(selected.includes('OTHER') ? { otherReason: other.trim() } : {}),
+      });
+      // 200과 202 모두 서버에서 로그인 토큰을 무효화한다. 추가 로그아웃 요청은 보내지 않는다.
+      invalidateAuthSession();
+      navigate('/employer/login', { replace: true });
+    } catch (error: unknown) {
+      // 운영 비활성화(503), 재인증/기존 서류 정리 필요(409) 등을 성공으로 처리하지 않는다.
+      setSubmitError(
+        getApiErrorResponse(error)?.message ??
+          '탈퇴 신청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  return (
+    <div className="w-full pt-[45px] pb-16">
+      <Heading
+        title="회원 탈퇴"
+        description="탈퇴 전에 아래 내용을 꼭 확인해주세요"
+      />
+      <div className={`${card} mt-8`}>
+        <h2 className="font-medium">진행 중인 항목</h2>
+        <div className="mt-4 grid grid-cols-3 gap-4">
+          {[
+            [
+              '모집 중 공고',
+              !isLoading && !loadError ? `${data.recruitingCount}건` : '—',
+            ],
+            [
+              '응답 대기 지원자',
+              !isLoading &&
+              !loadError &&
+              data.failedApplicationJobIds.length === 0
+                ? `${data.waitingResponseCount}명`
+                : '—',
+            ],
+            ['채용 유학생', '—'],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-[#f3f4f4] p-4">
+              <p className="text-sm text-[#707577]">{label}</p>
+              <p className="mt-2 text-lg font-medium">{value}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-[#707577]">
+          공고와 지원자는 모집 중인 공고 기준이며, 전체 현황을 확인해 주세요.
+        </p>
+      </div>
+      <section className="mt-7">
+        <h2 className="mb-3 text-lg font-medium">탈퇴하면 이렇게 돼요</h2>
+        <div className={`${card} space-y-2 text-sm text-[#55595b]`}>
+          <p>
+            • 계정, 담당자, 사업장 개인정보가 정리됩니다. 지원·제안·매칭·알림
+            기록은 이 API에서 정리되지 않아요.
+          </p>
+          <p>
+            • 30일 보관에 동의하면 기한 내 동일한 소셜 계정으로 로그인해 복구할
+            수 있어요. 동의하지 않으면 즉시 복구할 수 없어요.
+          </p>
+        </div>
+      </section>
+      <section className="mt-7">
+        <h2 className="mb-3 text-lg font-medium">탈퇴 사유</h2>
+        <div className={`${card} space-y-4`}>
+          {reasons.map(({ value: reason, label }) => (
+            <div key={reason}>
+              <label className="flex items-center gap-3 text-base">
+                <AgreementCheckbox
+                  checked={selected.includes(reason)}
+                  onChange={(checked) =>
+                    setSelected((current) =>
+                      checked
+                        ? [...current, reason]
+                        : current.filter((item) => item !== reason),
+                    )
+                  }
+                />
+                {label}
+              </label>
+              {reason === 'OTHER' && selected.includes(reason) && (
+                <div className="ml-8 mt-3">
+                  <textarea
+                    className={`${input} h-24 py-3`}
+                    maxLength={100}
+                    value={other}
+                    onChange={(event) => setOther(event.target.value)}
+                    placeholder="사유를 직접 입력해주세요"
+                  />
+                  <p className="text-right text-xs text-[#707577]">
+                    {other.length} / 100
+                  </p>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="mt-7">
+        <h2 className="mb-3 text-lg font-medium">탈퇴 동의</h2>
+        <div className={`${card} space-y-4`}>
+          <label className="flex items-center gap-3">
+            <AgreementCheckbox checked={agreed} onChange={setAgreed} />
+            [필수] 회원 탈퇴 유의사항을 확인하였으며 동의합니다.
+          </label>
+          <label className="flex items-center gap-3">
+            <AgreementCheckbox checked={recovery} onChange={setRecovery} />
+            [선택] 계정 복구를 위한 30일간의 개인정보 보관에 동의합니다.
+          </label>
+        </div>
+      </section>
+      <div className="mt-6">
+        <Field label="비밀번호 확인">
+          <input
+            type="password"
+            disabled
+            placeholder="현재 탈퇴 API는 비밀번호 확인을 지원하지 않아요"
+            className={`${input} bg-[#f3f4f4]`}
+          />
+        </Field>
+        <p className="mt-2 text-sm text-[#707577]">
+          재인증이나 추가 확인이 필요한 경우 서버 안내를 확인해 주세요.
+        </p>
+      </div>
+      <div className="mt-6 flex justify-end gap-2">
+        <button
+          type="button"
+          className={outlineButton}
+          disabled={isSubmitting}
+          onClick={() => navigate('/employer/settings')}
+        >
+          취소
+        </button>
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={!canWithdraw || isSubmitting}
+          onClick={() => {
+            setSubmitError(null);
+            setShowConfirm(true);
+          }}
+        >
+          회원 탈퇴
+        </button>
+      </div>
+      {showConfirm && (
+        <ConfirmModal
+          title="정말 탈퇴하시겠어요?"
+          cancelLabel="취소"
+          confirmLabel={isSubmitting ? '신청 중' : '탈퇴하기'}
+          isCancelDisabled={isSubmitting}
+          isConfirmDisabled={isSubmitting || !canWithdraw}
+          onCancel={() => {
+            setShowConfirm(false);
+            setSubmitError(null);
+          }}
+          onConfirm={() => void handleWithdraw()}
+        >
+          <p className="mt-3 text-sm text-[#707577]">
+            탈퇴하면 계정과 개인정보가 삭제될 수 있어요.
+          </p>
+          {submitError && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {submitError}
+            </p>
+          )}
+        </ConfirmModal>
+      )}
+    </div>
+  );
 }
 
 export function EmployerSettingsUnavailablePage({ title }: { title: string }) {

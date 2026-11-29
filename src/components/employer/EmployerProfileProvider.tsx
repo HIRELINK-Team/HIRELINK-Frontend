@@ -13,7 +13,6 @@ import {
 } from '../../api/employers';
 import { subscribeToAuthInvalidation } from '../../api/accessToken';
 import { IS_DEMO_MODE } from '../../config/demoMode';
-import { EMPLOYER_PROFILE_MOCK } from '../../data/employerProfileData';
 import { EmployerProfileContext } from '../../hooks/useEmployerProfile';
 import {
   getDemoEmployerProfile,
@@ -28,6 +27,23 @@ import type {
 
 function cloneProfile(profile: EmployerProfile): EmployerProfile {
   return { ...profile, business: { ...profile.business } };
+}
+
+function createEmptyProfile(): EmployerProfile {
+  return {
+    name: '',
+    phone: '',
+    email: null,
+    position: null,
+    business: {
+      name: '',
+      industry: 'OTHER',
+      address: '',
+      detailAddress: '',
+      registrationNumber: '',
+      representativeName: '',
+    },
+  };
 }
 
 function mergeProfileResponse(
@@ -45,9 +61,7 @@ function mergeProfileResponse(
 
 function EmployerProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState(() =>
-    IS_DEMO_MODE
-      ? getDemoEmployerProfile()
-      : cloneProfile(EMPLOYER_PROFILE_MOCK),
+    IS_DEMO_MODE ? getDemoEmployerProfile() : createEmptyProfile(),
   );
   const profileRequestRef = useRef<Promise<EmployerProfileResponse> | null>(
     null,
@@ -59,9 +73,7 @@ function EmployerProfileProvider({ children }: { children: ReactNode }) {
       profileRequestRef.current = null;
       loadedProfileRef.current = null;
       setProfile(
-        IS_DEMO_MODE
-          ? getDemoEmployerProfile()
-          : cloneProfile(EMPLOYER_PROFILE_MOCK),
+        IS_DEMO_MODE ? getDemoEmployerProfile() : createEmptyProfile(),
       );
     });
 
