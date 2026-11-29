@@ -1777,11 +1777,13 @@ function StudentApplicationsLayout() {
 
 function StudentApplicationsRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { acceptOffer, applications, declineOffer, isApplicationsLoading } =
     useOutletContext<StudentApplicationsRouteContext>();
 
   return (
     <StudentApplicationsPage
+      initialScenario={location.state?.filter ?? 'reviewing'}
       applications={applications}
       isApplicationsLoading={isApplicationsLoading}
       onAcceptOffer={async (application) => {
@@ -1789,7 +1791,13 @@ function StudentApplicationsRoute() {
           return false;
         }
 
-        return (await acceptOffer(application.offerId)) !== null;
+        const nextApplications = await acceptOffer(application.offerId);
+        if (nextApplications === null) return false;
+        const hired = nextApplications.find((item) =>
+          item.status === 'HIRED' && item.offerId === application.offerId,
+        );
+        if (hired?.matchId != null) navigate(`hiring-complete/${hired.matchId}`);
+        return true;
       }}
       onBack={() => navigate('/student/home')}
       onDeclineOffer={async (application) => {
@@ -1799,7 +1807,7 @@ function StudentApplicationsRoute() {
 
         return (await declineOffer(application.offerId)) !== null;
       }}
-      onDetailClick={(application) => navigate(application.id)}
+      onDetailClick={(application, filter) => navigate(application.id, { state: { filter } })}
       onTabChange={(tab) => navigate(STUDENT_TAB_ROUTES[tab])}
     />
   );
@@ -1807,16 +1815,20 @@ function StudentApplicationsRoute() {
 
 function StudentApplicationDetailRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { applicationId } = useParams();
   const {
+    applications,
     acceptOffer,
     declineOffer,
     syncApplicationDetail,
     withdrawApplication,
   } = useOutletContext<StudentApplicationsRouteContext>();
+  const sourceApplication = applications.find((item) => item.id === applicationId);
   const [application, setApplication] =
     useState<StudentApplicationCardModel | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(true);
+  const [contactPhone, setContactPhone] = useState<string | null>(null);
   const [isOfferActionPending, setIsOfferActionPending] = useState(false);
   const [isWithdrawalPending, setIsWithdrawalPending] = useState(false);
   const [currentTime, setCurrentTime] = useState<number | null>(null);
@@ -1838,16 +1850,45 @@ function StudentApplicationDetailRoute() {
     if (!applicationId) return;
 
     let isActive = true;
+    setIsDetailLoading(true);
+    setApplication(null);
+    setContactPhone(null);
 
     void studentDataSource
       .getApplication(applicationId)
-      .then((response) => {
+      .then(async (response) => {
         if (!isActive) return;
 
-        const mappedApplication =
+        let mappedApplication =
           mapStudentApplicationDetailToCardModel(response);
+        mappedApplication.job.detail.metrics.push(
+          ...mappedApplication.job.detail.tags.map((value, index) => ({ label: `근무${index + 1}`, value })),
+        );
+        if (sourceApplication) mappedApplication = {
+          ...mappedApplication,
+          job: {
+            ...mappedApplication.job,
+            matchRate: sourceApplication.job.matchRate,
+            detail: {
+              ...mappedApplication.job.detail,
+              matchRate: sourceApplication.job.detail.matchRate,
+              comparisonTags: sourceApplication.job.detail.comparisonTags,
+            },
+          },
+        };
+        const [jobPosting, match] = await Promise.all([
+          studentDataSource.getJobPosting(response.jobPostingId).catch(() => null),
+          response.status === 'COMPLETED' && response.matchId != null
+            ? studentDataSource.getMatch(response.matchId).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (!isActive) return;
+        if (jobPosting) mappedApplication = {
+          ...mappedApplication,
+          job: mapStudentJobPostingToRecommendedJob(mappedApplication.job, jobPosting),
+        };
+        setContactPhone(match?.contact.phoneNumber ?? null);
         setApplication(mappedApplication);
-        syncApplicationDetail(mappedApplication);
       })
       .catch((error) => {
         if (!isActive) return;
@@ -1869,7 +1910,7 @@ function StudentApplicationDetailRoute() {
     return () => {
       isActive = false;
     };
-  }, [applicationId, syncApplicationDetail]);
+  }, [applicationId, sourceApplication]);
 
   if (!application && isDetailLoading) {
     return (
@@ -1954,9 +1995,16 @@ function StudentApplicationDetailRoute() {
   return (
     <StudentApplicationDetailPage
       application={application}
+      contactPhone={contactPhone}
       isOfferActionPending={isOfferActionPending}
       onAcceptOffer={() => void handleOfferAction('accept')}
-      onBack={() => navigate('/student/applications')}
+      onBack={() => {
+        if (location.state?.fromCompletion && application.matchId != null) {
+          navigate(`/student/applications/hiring-complete/${application.matchId}`);
+        } else {
+          navigate('/student/applications', { state: { filter: location.state?.filter ?? (application.status === 'HIRED' ? 'hired' : application.status === 'OFFER_WAITING' ? 'offer' : 'reviewing') } });
+        }
+      }}
       onDeclineOffer={() => void handleOfferAction('decline')}
       onWithdraw={() => void handleWithdraw()}
       showOfferActions={canRespondToOffer}
@@ -2030,8 +2078,9 @@ function StudentHiringCompleteRoute() {
       contactPhone={matchContact?.phoneNumber ?? null}
       isMatchDetailLoading={isMatchDetailLoading}
       job={application.job}
-      onBack={() => navigate('/student/applications')}
-      onViewApplications={() => navigate('/student/applications')}
+      onBack={() => navigate('/student/applications', { state: { filter: 'hired' } })}
+      onDetailClick={() => navigate(`/student/applications/${application.id}`, { state: { filter: 'hired', fromCompletion: true } })}
+      onViewApplications={() => navigate('/student/home')}
     />
   );
 }
