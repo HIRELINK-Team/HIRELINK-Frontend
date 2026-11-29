@@ -14,6 +14,7 @@ import {
 import {
   getAccessToken,
   getAuthSessionVersion,
+  invalidateAuthSession,
   setAccessToken,
   subscribeToAccessTokenChange,
 } from './api/accessToken';
@@ -40,6 +41,7 @@ import {
   prepareTemporaryOnboardingDemo,
 } from './api/temporaryOnboardingDemo';
 import { completeStudentOnboarding } from './api/student/onboarding';
+import { withdrawStudent } from './api/student/withdrawal';
 import {
   claimStayExpirationNotice,
   type StayExpirationNotice,
@@ -2405,7 +2407,28 @@ function StudentWorkConditionRoute() {
 
 function StudentWithdrawalRoute() {
   const navigate = useNavigate();
-  return <StudentWithdrawalPage onBack={() => navigate('/student/my')} />;
+  return (
+    <StudentWithdrawalPage
+      onBack={() => navigate('/student/my')}
+      onConfirm={async () => {
+        if (IS_DEMO_MODE) throw new Error('Withdrawal unavailable in demo mode');
+        const session = getAuthSessionVersion();
+        await withdrawStudent();
+        if (getAuthSessionVersion() !== session) return;
+        try {
+          clearStudentSocialSignup();
+          clearPendingStudentSocialLogin();
+          clearTemporaryOnboardingDemo();
+          sessionStorage.removeItem(STUDENT_DOCUMENT_GUIDE_SESSION_STORAGE_KEY);
+          sessionStorage.removeItem(STUDENT_DOCUMENT_COMPLETION_SESSION_STORAGE_KEY);
+          sessionStorage.removeItem(STUDENT_DOCUMENT_REGISTRATION_DATES_SESSION_STORAGE_KEY);
+        } finally {
+          invalidateAuthSession();
+          navigate('/student/entry', { replace: true });
+        }
+      }}
+    />
+  );
 }
 
 function StudentProfileLayout() {
