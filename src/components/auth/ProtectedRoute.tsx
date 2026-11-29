@@ -30,7 +30,7 @@ function ProtectedRoute({
   if (!isAuthenticated) {
     return (
       <Navigate
-        to="/employer/login"
+        to="/employer/entry"
         replace
         state={{ from: `${location.pathname}${location.search}` }}
       />

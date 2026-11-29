@@ -51,7 +51,7 @@ function EmployerSettingsPage() {
 
     try {
       await logout();
-      navigate('/employer/login', { replace: true });
+      navigate('/', { replace: true });
     } catch {
       setLogoutError(true);
     } finally {

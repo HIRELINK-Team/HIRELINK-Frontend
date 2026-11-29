@@ -108,7 +108,6 @@ import EmployerAccountSettingsPage from './pages/employer/EmployerAccountSetting
 import EmployerApplicantDetailPage from './pages/employer/EmployerApplicantDetailPage';
 import EmployerApplicantsPage from './pages/employer/EmployerApplicantsPage';
 import EmployerDashboard from './pages/employer/EmployerDashboard';
-import EmployerEmailLoginPage from './pages/employer/EmployerEmailLoginPage';
 import EmployerHiredStudentDetailPage from './pages/employer/EmployerHiredStudentDetailPage';
 import EmployerHiredStudentsPage from './pages/employer/EmployerHiredStudentsPage';
 import EmployerJobFormPage from './pages/employer/EmployerJobFormPage';
@@ -123,7 +122,6 @@ import EmployerSocialSignupPage from './pages/employer/EmployerSocialSignupPage'
 import EmployerSettingsPage from './pages/employer/EmployerSettingsPage';
 import { EmployerInquiryPage, EmployerWithdrawalPage, EmployerFaqPage } from './pages/employer/EmployerSettingsFlows';
 import { EmployerTermsPage, EmployerTermDetailPage } from './pages/employer/EmployerTermsPage';
-import EmployerSignUpPage from './pages/employer/EmployerSignUpPage';
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentApplicationDetailPage from './pages/student/StudentApplicationDetailPage';
 import StudentHiringCompletePage from './pages/student/StudentHiringCompletePage';
@@ -3261,9 +3259,11 @@ function EmployerAuthRoute() {
 
 function SocialAuthCallbackRoute() {
   const location = useLocation();
-  return hasPendingEmployerSocialLogin() && !hasPendingStudentSocialLogin()
-    ? <Navigate replace to={`/employer/auth/social/callback${location.search}`} />
-    : <StudentSocialAuthCallback />;
+  if (hasPendingEmployerSocialLogin() && !hasPendingStudentSocialLogin())
+    return <Navigate replace to={`/employer/auth/social/callback${location.search}`} />;
+  if (hasPendingStudentSocialLogin()) return <StudentSocialAuthCallback />;
+  // 완료된 OAuth 주소를 뒤로가기·새로고침으로 재방문해도 유학생으로 간주하지 않는다.
+  return <Navigate replace to="/" />;
 }
 
 function App() {
@@ -3282,9 +3282,9 @@ function App() {
             <Route path="/employer/entry" element={<EmployerLoginPage />} />
             <Route
               path="/employer/login"
-              element={<EmployerEmailLoginPage />}
+              element={<Navigate replace to="/employer/entry" />}
             />
-            <Route path="/employer/signup" element={<EmployerSignUpPage />} />
+            <Route path="/employer/signup" element={<Navigate replace to="/employer/entry" />} />
             <Route
               path="/employer/onboarding"
               element={

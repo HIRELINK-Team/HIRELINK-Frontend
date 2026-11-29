@@ -37,6 +37,7 @@ import type {
   EmployerOnboardingForm,
   EmployerOnboardingAttemptResponse,
   EmployerOnboardingRequest,
+  EmployerOnboardingNavigationState,
   EmployeeCountCode,
   OnboardingStep,
   ReferralSourceCode,
@@ -44,12 +45,6 @@ import type {
 import type { EmployerIndustryCode } from '../../types/employerProfile';
 
 type OpenSelect = 'referral' | 'industry' | 'employeeCount' | null;
-
-interface OnboardingRouteState {
-  verifiedPhoneNumber?: string;
-  managerDraft?: Pick<EmployerOnboardingForm['manager'], 'name' | 'referralSource'>;
-  step?: OnboardingStep;
-}
 
 const INITIAL_FORM: EmployerOnboardingForm = {
   manager: {
@@ -277,19 +272,19 @@ function FormSelect<T extends string>({
 
 function EmployerOnboardingPage({
   socialSignup = false,
+  onBack,
 }: {
   socialSignup?: boolean;
+  onBack?: () => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const routeState = location.state as OnboardingRouteState | null;
+  const routeState = location.state as EmployerOnboardingNavigationState | null;
   const verifiedPhoneNumber = routeState?.verifiedPhoneNumber ?? '';
   const { applySession, isAuthInitializing } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { loadProfile } = useEmployerProfile();
-  const [step, setStep] = useState<OnboardingStep>(
-    !socialSignup && routeState?.step === 2 ? 2 : 1,
-  );
+  const step: OnboardingStep = !socialSignup && routeState?.step === 2 ? 2 : 1;
   const attemptRef = useRef<EmployerOnboardingAttemptResponse | null>(null);
   const attemptRequestRef =
     useRef<Promise<EmployerOnboardingAttemptResponse> | null>(null);
@@ -598,16 +593,22 @@ function EmployerOnboardingPage({
           throw new Error('사업주 계정으로 가입해 주세요.');
         applySession(response);
         clearEmployerSocialSignup();
-        navigate('/employer/onboarding', {
-          replace: true,
-          state: {
+        const state: EmployerOnboardingNavigationState = {
             verifiedPhoneNumber: form.manager.phoneParts.join(''),
             managerDraft: {
               name: form.manager.name,
               referralSource: form.manager.referralSource,
             },
-            step: 2,
-          } satisfies OnboardingRouteState,
+            canGoBackToTerms: true,
+            step: 1,
+        };
+        // 인증 주소는 제거하되 담당자/사업장 단계를 별도 방문 기록으로 남긴다.
+        navigate('/employer/onboarding', {
+          replace: true,
+          state,
+        });
+        navigate('/employer/onboarding', {
+          state: { ...state, step: 2, previousStep: 1 },
         });
         return false;
       }
@@ -817,7 +818,9 @@ function EmployerOnboardingPage({
     try {
       await beginAttempt();
       setOpenSelect(null);
-      setStep(2);
+      navigate(location.pathname, {
+        state: { ...routeState, step: 2, previousStep: 1 },
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error: unknown) {
       setSubmitError(getWorkplaceCreationErrorMessage(error));
@@ -997,7 +1000,19 @@ function EmployerOnboardingPage({
             </div>
 
             {submitError && <p role="alert" className="mt-6 text-right text-sm text-[#e11e1e]">{submitError}</p>}
-            <div className="mt-10 flex justify-end">
+            <div className="mt-10 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isPhoneRequesting || isPhoneVerifying || isStartingAttempt}
+                onClick={() => {
+                  if (onBack) onBack();
+                  else if (routeState?.canGoBackToTerms) navigate(-1);
+                  else navigate('/employer/entry', { replace: true });
+                }}
+                className="h-[58px] w-40 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-lg font-medium text-[#171719] hover:bg-[#f4f4f5] disabled:cursor-not-allowed"
+              >
+                이전
+              </button>
               <button
                 type="button"
                 disabled={
@@ -1173,7 +1188,11 @@ function EmployerOnboardingPage({
                 type="button"
                 onClick={() => {
                   setOpenSelect(null);
-                  setStep(1);
+                  if (routeState?.previousStep === 1) navigate(-1);
+                  else navigate(location.pathname, {
+                    replace: true,
+                    state: { ...routeState, step: 1 },
+                  });
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="h-[58px] w-40 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-lg font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"

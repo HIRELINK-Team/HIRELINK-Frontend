@@ -4,6 +4,20 @@ import type {
   EmployerIndustryCode,
 } from './employerProfile';
 import type { CreateWorkplaceRequest } from './workplace';
+import type { SocialSignupTerm } from './socialTerms';
+
+export interface EmployerOnboardingNavigationState {
+  verifiedPhoneNumber?: string;
+  managerDraft?: Pick<
+    EmployerOnboardingForm['manager'],
+    'name' | 'referralSource'
+  >;
+  step?: OnboardingStep;
+  previousStep?: OnboardingStep;
+  canGoBackToTerms?: boolean;
+  signupStep?: 'manager';
+  termsSnapshot?: SocialSignupTerm[];
+}
 
 export interface EmployerOnboardingAttemptResponse {
   attemptId: string;

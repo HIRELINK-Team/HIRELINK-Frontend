@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import EmployerAuthLayout from '../../components/employer/EmployerAuthLayout';
 import EmployerTermDetailModal from '../../components/employer/EmployerTermDetailModal';
@@ -16,16 +16,22 @@ import { getApiErrorResponse } from '../../api/errors';
 import { useAuth } from '../../hooks/useAuth';
 import { getEmployerTermContentId as getTermContentId } from '../../utils/employerSocialTerms';
 import type { SocialSignupTerm } from '../../types/socialTerms';
+import type { EmployerOnboardingNavigationState } from '../../types/employerOnboarding';
 
 const button =
   'h-[52px] rounded-xl bg-[#00b894] px-5 text-base font-semibold text-white disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]';
 
 function EmployerSocialSignupPage() {
   const navigate = useNavigate();
-  const { isAuthInitializing } = useAuth();
+  const location = useLocation();
+  const routeState = location.state as EmployerOnboardingNavigationState | null;
+  const { isAuthInitializing, isAuthenticated } = useAuth();
   const [isSocialSignup] = useState(hasEmployerSocialSignup);
-  const [terms, setTerms] = useState<SocialSignupTerm[] | null>(null);
-  const [termsSaved, setTermsSaved] = useState(false);
+  const [terms, setTerms] = useState<SocialSignupTerm[] | null>(
+    () => routeState?.termsSnapshot ?? null,
+  );
+  const termsSaved = routeState?.signupStep === 'manager';
+  const isReadOnly = !isSocialSignup;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [termDetail, setTermDetail] = useState<string | null>(null);
@@ -53,11 +59,25 @@ function EmployerSocialSignupPage() {
     };
   }, [isSocialSignup, loadAttempt]);
 
-  if (!isSocialSignup) return <Navigate to="/employer/entry" replace />;
-  if (termsSaved) return <EmployerOnboardingPage socialSignup />;
+  if (isReadOnly && isAuthInitializing) return <div aria-busy="true" />;
+  if (isReadOnly && (!isAuthenticated || !routeState?.termsSnapshot))
+    return <Navigate to="/employer/entry" replace />;
+  if (termsSaved)
+    return (
+      <EmployerOnboardingPage
+        socialSignup={!isReadOnly}
+        onBack={() => navigate(-1)}
+      />
+    );
 
   const saveTerms = async () => {
     if (!terms?.length || pending) return;
+    if (isReadOnly) {
+      navigate('/employer/onboarding', {
+        state: { canGoBackToTerms: true },
+      });
+      return;
+    }
     if (
       terms.some(
         (term) => !term.currentVersion || !getTermContentId(term.termTypeName),
@@ -77,7 +97,14 @@ function EmployerSocialSignupPage() {
         })),
       });
       setTerms(saved.terms);
-      setTermsSaved(true);
+      // 약관/담당자 화면을 방문 기록에 남겨 브라우저 뒤로가기도 한 단계씩 이동한다.
+      navigate(location.pathname, {
+        replace: true,
+        state: { termsSnapshot: saved.terms },
+      });
+      navigate(location.pathname, {
+        state: { termsSnapshot: saved.terms, signupStep: 'manager' },
+      });
     } catch (cause: unknown) {
       setError(
         getApiErrorResponse(cause)?.message ?? '약관 동의를 저장하지 못했어요.',
@@ -97,6 +124,7 @@ function EmployerSocialSignupPage() {
         {terms && (
           <label className="flex h-12 items-center gap-2 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base font-medium">
             <AgreementCheckbox
+              disabled={isReadOnly}
               checked={terms.length > 0 && terms.every((term) => term.isAgreed)}
               onChange={(checked) =>
                 setTerms(terms.map((term) => ({ ...term, isAgreed: checked })))
@@ -113,6 +141,7 @@ function EmployerSocialSignupPage() {
             >
               <label className="flex flex-1 items-center gap-3">
                 <AgreementCheckbox
+                  disabled={isReadOnly}
                   checked={term.isAgreed}
                   onChange={(checked) =>
                     setTerms(
@@ -181,10 +210,10 @@ function EmployerSocialSignupPage() {
         disabled={pending}
         onClick={() => {
           clearEmployerSocialSignup();
-          navigate('/employer/demo/onboarding');
+          navigate('/employer/entry', { replace: true });
         }}
       >
-        처음으로
+        이전
       </button>
       {termDetail && (
         <EmployerTermDetailModal
