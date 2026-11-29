@@ -113,6 +113,8 @@ import EmployerMyPage from './pages/employer/EmployerMyPage';
 import EmployerNotificationsPage from './pages/employer/EmployerNotificationsPage';
 import EmployerOnboardingPage from './pages/employer/EmployerOnboardingPage';
 import EmployerSettingsPage from './pages/employer/EmployerSettingsPage';
+import { EmployerInquiryPage, EmployerWithdrawalPage, EmployerFaqPage } from './pages/employer/EmployerSettingsFlows';
+import { EmployerTermsPage, EmployerTermDetailPage } from './pages/employer/EmployerTermsPage';
 import EmployerSignUpPage from './pages/employer/EmployerSignUpPage';
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentApplicationDetailPage from './pages/student/StudentApplicationDetailPage';
@@ -3132,6 +3134,11 @@ function App() {
               />
               <Route path="mypage" element={<EmployerMyPage />} />
               <Route path="settings" element={<EmployerSettingsPage />} />
+              <Route path="settings/inquiry" element={<EmployerInquiryPage />} />
+              <Route path="settings/withdrawal" element={<EmployerWithdrawalPage />} />
+              <Route path="settings/faq" element={<EmployerFaqPage />} />
+              <Route path="settings/terms" element={<EmployerTermsPage />} />
+              <Route path="settings/terms/:termId" element={<EmployerTermDetailPage />} />
               <Route
                 path="settings/account"
                 element={<EmployerAccountSettingsPage />}

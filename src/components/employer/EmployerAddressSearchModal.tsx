@@ -50,11 +50,11 @@ function EmployerAddressSearchModal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[640px] rounded-2xl bg-white px-8 pt-8 pb-7 shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
+      <div className="w-full max-w-[510px] rounded-2xl bg-white p-10 shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
         <div className="flex items-center justify-between">
           <h2
             id="address-search-title"
-            className="text-[22px] font-semibold text-[#171719]"
+            className="text-xl font-semibold text-[#1d1f20]"
           >
             주소 검색
           </h2>
@@ -75,10 +75,6 @@ function EmployerAddressSearchModal({
             </svg>
           </button>
         </div>
-        <p className="mt-1.5 text-sm leading-6 text-[#70737c]">
-          도로명, 건물명 또는 지번으로 검색해 주세요.
-        </p>
-
         <form className="mt-6 flex gap-2" onSubmit={handleSearch}>
           <input
             autoFocus
@@ -87,29 +83,26 @@ function EmployerAddressSearchModal({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="예) 월드컵북로, 상도로 369"
             aria-label="주소 검색어"
-            className="h-[58px] min-w-0 flex-1 rounded-[10px] border border-[rgba(112,115,124,0.22)] bg-white px-4 text-base text-[#171719] outline-none transition-colors placeholder:text-[#8b95a1] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10"
+            className="h-12 min-w-0 flex-1 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base text-[#171719] outline-none transition-colors placeholder:text-[#8b95a1] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10"
           />
           <button
             type="submit"
-            className="h-[58px] w-24 shrink-0 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
+            className="h-12 w-24 shrink-0 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
           >
             검색
           </button>
         </form>
 
-        <div className="mt-5 min-h-[254px] border-t border-[#e1e2e4]">
+        <div className="mt-4 max-h-[320px] overflow-y-auto">
           {filteredAddresses.length > 0 ? (
-            <ul>
+            <ul className="space-y-2">
               {filteredAddresses.map((address) => (
                 <li
                   key={address.id}
-                  className="flex items-center gap-5 border-b border-[#e8eaed] py-4"
+                  className="flex items-center gap-5 rounded-xl border border-[rgba(112,115,124,0.16)] px-4 py-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-[#007a63]">
-                      {address.postalCode}
-                    </p>
-                    <p className="mt-1 text-[15px] font-medium text-[#171719]">
+                    <p className="text-[15px] font-medium text-[#171719]">
                       {address.roadAddress}
                     </p>
                     <p className="mt-1 text-sm text-[#70737c]">
@@ -133,30 +126,6 @@ function EmployerAddressSearchModal({
           )}
         </div>
 
-        <nav
-          aria-label="주소 검색 결과 페이지"
-          className="mt-5 flex items-center justify-center gap-2"
-        >
-          <button
-            type="button"
-            disabled
-            aria-label="이전 페이지"
-            className="flex size-8 items-center justify-center rounded-lg text-[#c7cbd1]"
-          >
-            ‹
-          </button>
-          <span className="flex size-8 items-center justify-center rounded-lg bg-[#e5f8f4] text-sm font-semibold text-[#007a63]">
-            1
-          </span>
-          <button
-            type="button"
-            disabled
-            aria-label="다음 페이지"
-            className="flex size-8 items-center justify-center rounded-lg text-[#c7cbd1]"
-          >
-            ›
-          </button>
-        </nav>
       </div>
     </div>
   );

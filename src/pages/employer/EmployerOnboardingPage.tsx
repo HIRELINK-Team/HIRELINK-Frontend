@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SelectField from '../../components/common/SelectField';
+import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
 import hirelinkLogo from '../../assets/hirelink-logo.svg';
 import { requestPhoneVerification, verifyPhone } from '../../api/auth';
@@ -24,6 +25,7 @@ import {
 } from '../../data/employerProfileData';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
 import type { SelectOption } from '../../components/common/SelectField';
+import { EmployerTermContent } from './EmployerTermsPage';
 import type {
   EmployerOnboardingForm,
   EmployeeCountCode,
@@ -79,7 +81,7 @@ const TERM_AGREEMENTS = [
   {
     field: 'privacy',
     termTypeId: 2,
-    label: '개인정보처리방침에 동의합니다 (선택)',
+    label: '개인정보 수집·이용에 동의합니다 (선택)',
   },
   {
     field: 'marketing',
@@ -218,43 +220,6 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AgreementCheckbox({
-  checked,
-  onChange,
-  ariaLabel,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  ariaLabel: string;
-}) {
-  return (
-    <span className="relative flex size-5 shrink-0 items-center justify-center">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        aria-label={ariaLabel}
-        className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-      />
-      <span className="pointer-events-none absolute inset-0 rounded-[5px] border border-[#c7cbd1] bg-white transition-colors peer-checked:border-[#00b894] peer-checked:bg-[#00b894] peer-focus-visible:ring-2 peer-focus-visible:ring-[#00b894]/20" />
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className="pointer-events-none absolute hidden size-3.5 text-white peer-checked:block"
-        fill="none"
-      >
-        <path
-          d="m3.25 8.25 3 3 6.5-6.5"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  );
-}
-
 function StepProgress({ step }: { step: OnboardingStep }) {
   return (
     <div className="mt-4">
@@ -353,6 +318,8 @@ function EmployerOnboardingPage() {
   const { profile, createProfile, loadProfile, updateProfile } =
     useEmployerProfile();
   const [step, setStep] = useState<OnboardingStep>(getInitialOnboardingStep);
+  const [isComplete, setIsComplete] = useState(false);
+  const [termDetail, setTermDetail] = useState<string | null>(null);
   const [form, setForm] = useState<EmployerOnboardingForm>(INITIAL_FORM);
   const [openSelect, setOpenSelect] = useState<OpenSelect>(null);
   const [isVerificationRequested, setIsVerificationRequested] = useState(false);
@@ -802,19 +769,19 @@ function EmployerOnboardingPage() {
           registrationNumber: response.businessRegistrationNumber,
         },
       });
-      navigate('/employer/dashboard', { replace: true });
+      setIsComplete(true);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#f5f5f5]">
       <header className="h-[86px] px-6 pt-[27px] sm:px-[54px]">
         <img src={hirelinkLogo} alt="HIRELINK" width={183} height={27} />
       </header>
 
-      <main className="mx-auto w-full max-w-[588px] px-6 pt-9 pb-20">
+      {isComplete ? <main className="mx-auto flex w-full max-w-[408px] flex-col items-center px-6 pt-36 text-center"><div aria-hidden="true" className="grid size-[120px] place-items-center rounded-full bg-[#b8ebdd] text-[64px] font-semibold text-[#00b894]">✓</div><h1 className="mt-9 text-[28px] font-medium text-[#1d1f20]">회원 정보 입력이 완료되었어요</h1><p className="mt-3 text-base text-[#55595b]">첫 공고를 등록하고 조건에 맞는 유학생을 만나보세요</p><button type="button" onClick={() => navigate('/employer/dashboard', { replace: true })} className="mt-10 h-12 w-full rounded-xl bg-[#00b894] text-sm font-semibold text-white">대시보드로 가기</button></main> : <main className="mx-auto w-full max-w-[588px] px-6 pt-9 pb-20">
         <h1 className="text-center text-[32px] leading-[45px] font-semibold tracking-[-0.32px] text-[#171719]">
           회원 정보 입력
         </h1>
@@ -1114,20 +1081,24 @@ function EmployerOnboardingPage() {
               </label>
               <div className="mt-1 rounded-[10px] border border-[#e1e2e4] px-4 py-4">
                 {TERM_AGREEMENTS.map(({ field, label }) => (
-                  <label
+                  <div
                     key={field}
-                    className="flex cursor-pointer items-center gap-2.5 py-1 text-sm font-medium text-[#70737c]"
+                    className="flex items-center gap-2.5 py-1 text-sm font-medium text-[#70737c]"
                   >
-                    <AgreementCheckbox
+                    <label className="flex flex-1 cursor-pointer items-center gap-2.5"><AgreementCheckbox
                       checked={form.agreements[field]}
                       ariaLabel={label}
                       onChange={(checked) =>
                         handleAgreementChange(field, checked)
                       }
                     />
-                    {label}
-                  </label>
+                    <span>{label}</span></label>
+                    <button type="button" onClick={() => setTermDetail(field === 'terms' ? 'service' : field === 'privacy' ? 'collection' : 'marketing')} aria-label={`${label} 상세 보기`} className="px-2 text-xl text-[#aeb4bc]">›</button>
+                  </div>
                 ))}
+                <button type="button" onClick={() => setTermDetail('third-party')} className="flex w-full items-center justify-between py-2 text-left text-sm text-[#70737c]">[필수] 개인정보 제3자 제공 동의 <span className="px-2 text-xl text-[#aeb4bc]">›</span></button>
+                <button type="button" onClick={() => setTermDetail('privacy')} className="flex w-full items-center justify-between border-t border-[#f3f4f4] py-2 text-left text-sm text-[#70737c]">개인정보 처리방침 <span className="px-2 text-xl text-[#aeb4bc]">›</span></button>
+                <p className="mt-2 text-xs text-[#707577]">제3자 제공 동의는 현재 저장 기능이 연결되지 않았어요.</p>
               </div>
             </div>
 
@@ -1168,7 +1139,7 @@ function EmployerOnboardingPage() {
             </div>
           </section>
         )}
-      </main>
+      </main>}
 
       {isAddressModalOpen && (
         <EmployerAddressSearchModal
@@ -1180,6 +1151,7 @@ function EmployerOnboardingPage() {
           }}
         />
       )}
+      {termDetail && <div role="dialog" aria-modal="true" aria-label="약관 상세" className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-6"><div className="w-full max-w-[720px] rounded-2xl bg-white p-8 shadow-xl"><div className="max-h-[60vh] overflow-y-auto"><EmployerTermContent termId={termDetail} /></div><div className="mt-6 flex justify-end"><button type="button" onClick={() => setTermDetail(null)} className="h-12 w-40 rounded-xl bg-[#00b894] text-sm font-semibold text-white">확인</button></div></div></div>}
     </div>
   );
 }

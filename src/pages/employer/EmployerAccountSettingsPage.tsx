@@ -17,7 +17,7 @@ type AccountErrorKey = 'name' | 'position';
 type AccountErrors = Partial<Record<AccountErrorKey, string>>;
 
 const inputClassName =
-  'h-[58px] w-full rounded-[10px] border border-[rgba(112,115,124,0.22)] bg-white px-4 text-base text-[#171719] outline-none transition-colors hover:border-[#aeb4bc] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10 aria-invalid:border-[#e11e1e]';
+  'h-12 w-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base text-[#171719] outline-none transition-colors hover:border-[#aeb4bc] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10 aria-invalid:border-[#e11e1e]';
 const disabledInputClassName = `${inputClassName} cursor-not-allowed bg-[#f7f7f8] !text-[#8b95a1] disabled:!text-[#8b95a1] hover:border-[rgba(112,115,124,0.22)]`;
 
 function cloneProfile(profile: EmployerProfile): EmployerProfile {
@@ -174,10 +174,10 @@ function EmployerAccountSettingsPage() {
     <div className="w-full pt-[45px] pb-16">
       <header className="flex items-end justify-between gap-6">
         <div>
-          <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+          <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.56px] text-[#1d1f20]">
             계정 정보 관리
           </h1>
-          <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+          <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
             내 정보를 최신 상태로 유지해보세요
           </p>
         </div>
@@ -338,7 +338,7 @@ function EmployerAccountSettingsPage() {
         </div>
       )}
 
-      {toastMessage && <Toast message={toastMessage} />}
+      {toastMessage && <Toast message={toastMessage} variant="success" />}
     </div>
   );
 }

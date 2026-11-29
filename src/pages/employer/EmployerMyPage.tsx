@@ -20,8 +20,7 @@ import type {
   WorkplaceDetailResponse,
 } from '../../types/workplace';
 
-type ProfileErrorKey =
-  'name' | 'position' | 'businessName' | 'industry' | 'address';
+type ProfileErrorKey = 'name' | 'businessName' | 'industry' | 'address';
 type ProfileErrors = Partial<Record<ProfileErrorKey, string>>;
 
 interface WorkplaceDraft {
@@ -32,7 +31,7 @@ interface WorkplaceDraft {
 }
 
 const inputClassName =
-  'h-[58px] w-full rounded-[10px] border border-[rgba(112,115,124,0.22)] bg-white px-4 text-base text-[#171719] outline-none transition-colors placeholder:text-[#8b95a1] hover:border-[#aeb4bc] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10 aria-invalid:border-[#e11e1e]';
+  'h-12 w-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base text-[#171719] outline-none transition-colors placeholder:text-[#8b95a1] hover:border-[#aeb4bc] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10 aria-invalid:border-[#e11e1e]';
 const disabledInputClassName = `${inputClassName} cursor-not-allowed !text-[#8b95a1] disabled:!text-[#8b95a1] hover:border-[rgba(112,115,124,0.22)]`;
 
 function cloneProfile(profile: EmployerProfile): EmployerProfile {
@@ -63,10 +62,6 @@ function getIndustryLabel(businessTypeName: BusinessTypeName) {
   );
 }
 
-function getEmployeeCountLabel(employeeCountRange: string) {
-  return employeeCountRange === 'UNDER_5' ? '5인 미만' : '5인 이상';
-}
-
 function getSaveErrorMessage(error: unknown) {
   const status = getApiErrorStatus(error);
   const apiError = getApiErrorResponse(error);
@@ -86,7 +81,7 @@ function getSaveErrorMessage(error: unknown) {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-xl leading-normal font-semibold text-[#171719]">
+    <h2 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
       {children}
     </h2>
   );
@@ -101,7 +96,7 @@ function FieldLabel({
 }) {
   return (
     <span
-      className={`mb-1.5 block text-base leading-6 font-semibold ${disabled ? 'text-[#8b95a1]' : 'text-[#171719]'}`}
+      className={`mb-1.5 block text-base leading-5 font-medium ${disabled ? 'text-[#707577]' : 'text-[#1d1f20]'}`}
     >
       {children}
     </span>
@@ -127,7 +122,7 @@ function InfoCard({
       <div className="grid gap-y-3.5 sm:grid-cols-[140px_minmax(0,1fr)]">
         {rows.map((row) => (
           <div key={row.label} className="contents">
-            <dt className="text-base font-medium text-[#70737c]">
+            <dt className="text-base font-normal text-[#55595b]">
               {row.label}
             </dt>
             <dd className="text-base font-medium text-[#171719]">
@@ -240,12 +235,6 @@ function EmployerMyPage() {
     setSubmitError(null);
   };
 
-  const updateProfilePosition = (value: string) => {
-    setDraft((current) => ({ ...current, position: value }));
-    setErrors((current) => ({ ...current, position: undefined }));
-    setSubmitError(null);
-  };
-
   const updateWorkplaceDraft = <K extends keyof WorkplaceDraft>(
     field: K,
     value: WorkplaceDraft[K],
@@ -274,9 +263,6 @@ function EmployerMyPage() {
   const validate = () => {
     const nextErrors: ProfileErrors = {};
     if (!draft.name.trim()) nextErrors.name = '이름을 입력해 주세요.';
-    if ((draft.position?.trim().length ?? 0) > 50) {
-      nextErrors.position = '직책은 50자 이하로 입력해 주세요.';
-    }
     if (workplaceDraft) {
       if (!workplaceDraft.workplaceName.trim())
         nextErrors.businessName = '사업장명을 입력해 주세요.';
@@ -299,11 +285,6 @@ function EmployerMyPage() {
     const name = draft.name.trim();
     if (name !== profile.name) {
       profileRequest.name = name;
-    }
-    const position = draft.position?.trim() || null;
-    const currentPosition = profile.position?.trim() || null;
-    if (position !== currentPosition) {
-      profileRequest.position = position;
     }
     if (Object.keys(profileRequest).length > 0) {
       requests.push(saveProfile(profileRequest));
@@ -402,10 +383,8 @@ function EmployerMyPage() {
             value: primaryWorkplaceDetail.businessRegistrationNumber,
           },
           {
-            label: '직원 수',
-            value: getEmployeeCountLabel(
-              primaryWorkplaceDetail.employeeCountRange,
-            ),
+            label: '대표자명',
+            value: '확인 불가',
           },
         ]}
       />
@@ -416,10 +395,10 @@ function EmployerMyPage() {
     <div className="w-full max-w-[970px] pt-10 pb-16">
       <header className="flex items-start justify-between gap-6">
         <div>
-          <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+          <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.56px] text-[#1d1f20]">
             마이페이지
           </h1>
-          <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+          <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
             내 정보를 최신 상태로 유지해보세요
           </p>
         </div>
@@ -427,7 +406,7 @@ function EmployerMyPage() {
           <button
             type="button"
             onClick={handleStartEditing}
-            className="mt-[39px] h-8 w-24 cursor-pointer rounded-lg border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
+            className="mt-3 h-8 w-24 cursor-pointer rounded-lg border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
           >
             수정
           </button>
@@ -443,7 +422,6 @@ function EmployerMyPage() {
                 { label: '이름', value: profile.name },
                 { label: '전화번호', value: profile.phone },
                 { label: '이메일', value: profile.email },
-                { label: '직책', value: profile.position ?? '미등록' },
               ]}
             />
           </section>
@@ -454,13 +432,13 @@ function EmployerMyPage() {
           </section>
         </div>
       ) : (
-        <form className="mt-10" noValidate onSubmit={handleSave}>
+        <form className="mt-7" noValidate onSubmit={handleSave}>
           <section>
             <SectionTitle>사업자</SectionTitle>
             <div className="mt-3 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-8 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.10),0_1px_2px_rgba(23,23,25,0.06)]">
               <div className="grid grid-cols-1 gap-x-6 gap-y-6 lg:grid-cols-2">
                 <label>
-                  <FieldLabel>이름</FieldLabel>
+                  <FieldLabel>대표자명</FieldLabel>
                   <input
                     type="text"
                     value={draft.name}
@@ -499,20 +477,6 @@ function EmployerMyPage() {
                   />
                 </label>
 
-                <label>
-                  <FieldLabel>직책</FieldLabel>
-                  <input
-                    type="text"
-                    value={draft.position ?? ''}
-                    maxLength={50}
-                    onChange={(event) =>
-                      updateProfilePosition(event.target.value)
-                    }
-                    className={inputClassName}
-                    aria-invalid={Boolean(errors.position)}
-                  />
-                  <FieldError message={errors.position} />
-                </label>
               </div>
             </div>
           </section>
@@ -548,6 +512,7 @@ function EmployerMyPage() {
                   <div>
                     <FieldLabel>업종</FieldLabel>
                     <SelectField
+                      variant="compact"
                       value={workplaceDraft.businessTypeName}
                       options={EMPLOYER_INDUSTRY_OPTIONS}
                       placeholder="업종을 선택해 주세요"
@@ -577,7 +542,7 @@ function EmployerMyPage() {
                           setIsIndustryOpen(false);
                           setIsAddressModalOpen(true);
                         }}
-                        className="h-[58px] w-24 shrink-0 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
+                        className="h-12 w-24 shrink-0 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
                       >
                         검색
                       </button>
@@ -620,18 +585,16 @@ function EmployerMyPage() {
                   </div>
 
                   <label>
-                    <FieldLabel disabled>직원 수</FieldLabel>
+                    <FieldLabel disabled>대표자명</FieldLabel>
                     <input
                       disabled
-                      value={getEmployeeCountLabel(
-                        primaryWorkplaceDetail.employeeCountRange,
-                      )}
+                      value="확인 불가"
                       className={disabledInputClassName}
                     />
                   </label>
                 </div>
                 <p className="mt-2 text-[13px] font-medium text-[#70737c]">
-                  사업자 등록번호와 직원 수는 직접 바꿀 수 없어요
+                  사업자 등록번호와 대표자명은 직접 바꿀 수 없어요
                 </p>
               </div>
             )}
@@ -650,14 +613,14 @@ function EmployerMyPage() {
               type="button"
               onClick={handleCancel}
               disabled={isSubmitting}
-              className="h-[58px] w-40 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-lg font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5] disabled:cursor-not-allowed disabled:text-[#8b95a1]"
+              className="h-12 w-40 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5] disabled:cursor-not-allowed disabled:text-[#8b95a1]"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-[58px] w-40 cursor-pointer rounded-xl bg-[#00b894] text-lg font-semibold text-white transition-colors hover:bg-[#00a886] disabled:cursor-not-allowed disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]"
+              className="h-12 w-40 cursor-pointer rounded-xl bg-[#00b894] text-sm font-semibold text-white transition-colors hover:bg-[#00a886] disabled:cursor-not-allowed disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]"
             >
               {isSubmitting ? '저장 중' : '저장'}
             </button>
@@ -675,7 +638,7 @@ function EmployerMyPage() {
           }}
         />
       )}
-      {toastMessage && <Toast message={toastMessage} />}
+      {toastMessage && <Toast message={toastMessage} variant="success" />}
     </div>
   );
 }
