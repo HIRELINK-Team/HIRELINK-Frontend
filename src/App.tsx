@@ -162,7 +162,10 @@ import StudentMatchingConditionPriorityPage from './pages/student/StudentMatchin
 import StudentMatchingConditionStartDatePage from './pages/student/StudentMatchingConditionStartDatePage';
 import StudentMatchingConditionWorkTimePage from './pages/student/StudentMatchingConditionWorkTimePage';
 import type { StudentNavigationTab } from './types/studentHome';
-import type { StudentApplicationCardModel } from './types/studentApplication';
+import type {
+  AcceptStudentEmploymentOfferResponse,
+  StudentApplicationCardModel,
+} from './types/studentApplication';
 import type { StudentDocument } from './types/studentDocument';
 import type { IndustryId } from './types/industry';
 import type { MatchingPriorityId } from './types/matchingPriority';
@@ -174,7 +177,7 @@ import type {
   StudentNotificationSettings,
 } from './types/studentNotification';
 import type { StudentMyMenuId } from './types/studentMy';
-import type { StudentEmploymentMatchContact } from './types/studentMatch';
+import type { StudentEmploymentMatchResponse } from './types/studentMatch';
 import type {
   StudentProfileCareerInput,
   StudentProfileResponse,
@@ -335,7 +338,7 @@ type StudentApplicationsRouteContext = {
   applications: StudentApplicationCardModel[];
   acceptOffer: (
     offerId: number,
-  ) => Promise<StudentApplicationCardModel[] | null>;
+  ) => Promise<AcceptStudentEmploymentOfferResponse | null>;
   declineOffer: (
     offerId: number,
   ) => Promise<StudentApplicationCardModel[] | null>;
@@ -1579,12 +1582,17 @@ function StudentMatchingRoute() {
               return null;
             }
 
+            if (apiError?.message) window.alert(apiError.message);
+
             await reloadRecommendations();
             navigate('/student/matching');
             return 'recommendation-conflict';
           }
 
-          window.alert('지원에 실패했어요. 잠시 후 다시 시도해주세요.');
+          window.alert(
+            getApiErrorResponse(error)?.message ??
+              '지원에 실패했어요. 잠시 후 다시 시도해주세요.',
+          );
           return null;
         }
       }}
@@ -1592,14 +1600,19 @@ function StudentMatchingRoute() {
       onOfferAction={async (offerId, action) => {
         try {
           if (action === 'accept') {
-            await studentDataSource.acceptEmploymentOffer(offerId);
+            const response =
+              await studentDataSource.acceptEmploymentOffer(offerId);
+            navigate(
+              `/student/applications/hiring-complete/${response.employmentMatchId}`,
+            );
+            return [];
           } else {
             await studentDataSource.rejectEmploymentOffer(offerId);
           }
 
           const [applicationsResponse] = await Promise.all([
             studentDataSource.getApplications(),
-            studentDataSource.getMatches(),
+            studentDataSource.getMatches().catch(() => ({ matches: [] })),
           ]);
 
           return applicationsResponse.applications;
@@ -1665,11 +1678,17 @@ function StudentApplicationsLayout() {
   const fetchApplications = useCallback(async () => {
     const [applicationsResponse, matchesResponse] = await Promise.all([
       studentDataSource.getApplications(),
-      studentDataSource.getMatches(),
+      studentDataSource.getMatches().catch(() => ({ matches: [] })),
     ]);
     const nonHiredApplications = applicationsResponse.applications
       .map(mapStudentApplicationToCardModel)
-      .filter((application) => application.status !== 'HIRED');
+      .filter(
+        (application) =>
+          application.status !== 'HIRED' ||
+          !matchesResponse.matches.some(
+            (match) => match.applicationId === application.applicationId,
+          ),
+      );
 
     return [
       ...nonHiredApplications,
@@ -1680,6 +1699,7 @@ function StudentApplicationsLayout() {
         );
 
         return {
+          ...(application ? mapStudentApplicationToCardModel(application) : {}),
           ...card,
           job: {
             ...card.job,
@@ -1746,9 +1766,28 @@ function StudentApplicationsLayout() {
 
   const acceptOffer = async (offerId: number) => {
     try {
-      await studentDataSource.acceptEmploymentOffer(offerId);
-      return await refreshApplications();
+      const response = await studentDataSource.acceptEmploymentOffer(offerId);
+      // A failed follow-up read must not turn a successful acceptance into a retry.
+      await refreshApplications().catch(() => null);
+      setApplications((currentApplications) =>
+        currentApplications.map((application) =>
+          application.applicationId === response.applicationId
+            ? {
+                ...application,
+                apiStatus: response.applicationStatus,
+                status: 'HIRED',
+                offerId: response.offerId,
+                offerStatus: response.offerStatus,
+                matchId: response.employmentMatchId,
+                respondedAt: response.respondedAt,
+                startedAt: response.completedAt,
+              }
+            : application,
+        ),
+      );
+      return response;
     } catch (error) {
+      await refreshApplications().catch(() => null);
       window.alert(
         getApiErrorResponse(error)?.message ??
           '채용 제안 수락에 실패했어요. 다시 시도해 주세요.',
@@ -1759,9 +1798,14 @@ function StudentApplicationsLayout() {
 
   const declineOffer = async (offerId: number) => {
     try {
-      await studentDataSource.rejectEmploymentOffer(offerId);
-      return await refreshApplications();
+      const response = await studentDataSource.rejectEmploymentOffer(offerId);
+      const remainingApplications = applications.filter(
+        (application) => application.applicationId !== response.applicationId,
+      );
+      setApplications(remainingApplications);
+      return await refreshApplications().catch(() => remainingApplications);
     } catch (error) {
+      await refreshApplications().catch(() => null);
       window.alert(
         getApiErrorResponse(error)?.message ??
           '채용 제안 거절에 실패했어요. 다시 시도해 주세요.',
@@ -1813,12 +1857,9 @@ function StudentApplicationsRoute() {
           return false;
         }
 
-        const nextApplications = await acceptOffer(application.offerId);
-        if (nextApplications === null) return false;
-        const hired = nextApplications.find((item) =>
-          item.status === 'HIRED' && item.offerId === application.offerId,
-        );
-        if (hired?.matchId != null) navigate(`hiring-complete/${hired.matchId}`);
+        const response = await acceptOffer(application.offerId);
+        if (response === null) return false;
+        navigate(`hiring-complete/${response.employmentMatchId}`);
         return true;
       }}
       onBack={() => navigate('/student/home')}
@@ -1909,7 +1950,27 @@ function StudentApplicationDetailRoute() {
           ...mappedApplication,
           job: mapStudentJobPostingToRecommendedJob(mappedApplication.job, jobPosting),
         };
-        setContactPhone(match?.contact.phoneNumber ?? null);
+        if (match) {
+          const matchedApplication = mapStudentEmploymentMatchToCardModel(match);
+          mappedApplication = {
+            ...mappedApplication,
+            ...matchedApplication,
+            job: {
+              ...mappedApplication.job,
+              companyName: matchedApplication.job.companyName,
+              commuteAndWage: matchedApplication.job.commuteAndWage,
+              role: matchedApplication.job.role,
+              detail: {
+                ...mappedApplication.job.detail,
+                locationAndDistance:
+                  matchedApplication.job.detail.locationAndDistance,
+                metrics: matchedApplication.job.detail.metrics,
+                tags: matchedApplication.job.detail.tags,
+              },
+            },
+          };
+        }
+        setContactPhone(match?.contact?.phoneNumber ?? null);
         setApplication(mappedApplication);
       })
       .catch((error) => {
@@ -1972,10 +2033,17 @@ function StudentApplicationDetailRoute() {
     setIsOfferActionPending(true);
 
     try {
-      const nextApplications =
-        action === 'accept'
-          ? await acceptOffer(offerId)
-          : await declineOffer(offerId);
+      if (action === 'accept') {
+        const response = await acceptOffer(offerId);
+        if (response !== null) {
+          navigate(
+            `/student/applications/hiring-complete/${response.employmentMatchId}`,
+          );
+        }
+        return;
+      }
+
+      const nextApplications = await declineOffer(offerId);
 
       if (nextApplications === null) return;
 
@@ -2042,14 +2110,12 @@ function StudentHiringCompleteRoute() {
   const { applications, isApplicationsLoading } =
     useOutletContext<StudentApplicationsRouteContext>();
   const matchId = Number(matchIdParam);
-  const application = applications.find(
+  const cachedApplication = applications.find(
     (candidate) => candidate.matchId === matchId,
   );
   const [loadedMatchId, setLoadedMatchId] = useState<number | null>(null);
-  const [loadedMatchContact, setLoadedMatchContact] = useState<{
-    contact: StudentEmploymentMatchContact;
-    matchId: number;
-  } | null>(null);
+  const [loadedMatch, setLoadedMatch] =
+    useState<StudentEmploymentMatchResponse | null>(null);
   const isMatchDetailLoading =
     Number.isFinite(matchId) && loadedMatchId !== matchId;
 
@@ -2062,7 +2128,7 @@ function StudentHiringCompleteRoute() {
       .getMatch(matchId)
       .then((match) => {
         if (isActive) {
-          setLoadedMatchContact({ contact: match.contact, matchId });
+          setLoadedMatch(match);
         }
       })
       .catch(() => {
@@ -2079,7 +2145,12 @@ function StudentHiringCompleteRoute() {
     };
   }, [matchId]);
 
-  if (isApplicationsLoading) {
+  const match = loadedMatch?.matchId === matchId ? loadedMatch : null;
+  const application =
+    cachedApplication ??
+    (match ? mapStudentEmploymentMatchToCardModel(match) : null);
+
+  if ((isApplicationsLoading || isMatchDetailLoading) && !application) {
     return (
       <main className="mx-auto h-[844px] w-full max-w-[390px] bg-[#F5F5F5]" />
     );
@@ -2089,10 +2160,7 @@ function StudentHiringCompleteRoute() {
     return <Navigate replace to="/student/applications" />;
   }
 
-  const matchContact =
-    loadedMatchContact !== null && loadedMatchContact.matchId === matchId
-      ? loadedMatchContact.contact
-      : null;
+  const matchContact = match?.contact;
 
   return (
     <StudentHiringCompletePage

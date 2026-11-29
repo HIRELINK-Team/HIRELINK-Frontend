@@ -71,9 +71,10 @@ export type CreateStudentApplicationRequest = {
 
 export type CreateStudentApplicationResponse = {
   applicationId: number;
+  recommendationId: number;
   jobPostingId: number;
   desiredStartDate: string;
-  status: 'WAITING_RESPONSE';
+  status: StudentApplicationApiStatus;
   appliedAt: string;
   employerResponseDeadline: string;
 };
@@ -91,7 +92,8 @@ export type AcceptStudentEmploymentOfferResponse = {
   offerStatus: 'ACCEPTED';
   applicationStatus: 'COMPLETED';
   respondedAt: string;
-  matchId: number;
+  employmentMatchId: number;
+  completedAt: string;
 };
 
 export type RejectStudentEmploymentOfferResponse = {

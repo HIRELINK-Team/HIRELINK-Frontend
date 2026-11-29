@@ -58,6 +58,7 @@ export function mapStudentJobPostingToRecommendedJob(
 
   return {
     ...recommendation,
+    workStartDate: jobPosting.workStartDate,
     countdownLabel: deadlineLabel,
     commuteAndWage: `${jobPosting.workplaceAddress} · ${wageLabel}`,
     companyName: jobPosting.workplaceName,
