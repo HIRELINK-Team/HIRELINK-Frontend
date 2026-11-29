@@ -28,23 +28,18 @@ function EmployerNotificationsPage() {
   return (
     <div className="w-full pt-[45px] pb-16">
       <header>
-        <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+        <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.56px] text-[#1d1f20]">
           알림
         </h1>
-        <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+        <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
           새로운 소식과 채용 진행 상황을 확인하세요
         </p>
       </header>
 
-      <div className="mt-8 flex flex-wrap gap-2" role="tablist">
+      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="알림 유형">
         {FILTERS.map((filter) => {
           const isSelected = selectedFilter === filter.value;
-          const count =
-            filter.value === "ALL"
-              ? EMPLOYER_NOTIFICATION_MOCKS.length
-              : EMPLOYER_NOTIFICATION_MOCKS.filter(
-                  (notification) => notification.category === filter.value,
-                ).length;
+          const count = EMPLOYER_NOTIFICATION_MOCKS.length;
 
           return (
             <button
@@ -53,14 +48,14 @@ function EmployerNotificationsPage() {
               role="tab"
               aria-selected={isSelected}
               onClick={() => setSelectedFilter(filter.value)}
-              className={`h-8 cursor-pointer rounded-full px-5 text-[15px] transition-colors ${
+              className={`h-8 cursor-pointer rounded-full px-5 text-base font-medium transition-colors ${
                 isSelected
                   ? "border border-[#006e59] bg-[#e5f8f3] text-[#006e59] shadow-[0_2px_3px_rgba(46,108,90,0.1)]"
                   : "bg-white text-[#242424] shadow-[0_2px_3px_rgba(0,0,0,0.1)] hover:bg-[#f7f7f8]"
               }`}
             >
               {filter.label}
-              {filter.value === "ALL" && (
+              {filter.value === "ALL" && isSelected && (
                 <span className="ml-1 font-semibold">{count}</span>
               )}
             </button>
@@ -74,26 +69,25 @@ function EmployerNotificationsPage() {
             key={notification.id}
             className={`relative flex h-[85px] items-center rounded-xl border border-[rgba(112,115,124,0.16)] px-6 ${
               notification.isRead
-                ? "bg-[#f2f3f5]"
+                ? "bg-[#f2f4f6]"
                 : "bg-white shadow-[0_2px_8px_-2px_rgba(23,23,25,0.10),0_1px_2px_rgba(23,23,25,0.06)]"
             }`}
           >
-            <div className="size-10 shrink-0 rounded-full bg-[#e1e2e4]" />
-            <div className="ml-[13px] min-w-0">
-              <p className="truncate text-base font-semibold text-[#171719]">
-                {notification.message}
-              </p>
-              <p className="mt-0.5 text-[13px] font-medium text-[#70737c]">
+            <div aria-hidden="true" className="size-10 shrink-0 rounded-full bg-[#e6e8e9]" />
+            <div className="ml-3 min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="min-w-0 truncate text-base leading-5 font-medium text-[#1d1f20]">
+                  {notification.message}
+                </p>
+                {!notification.isRead && (
+                  <span aria-label="안 읽음" className="size-2 shrink-0 rounded-full bg-[#00b894]" />
+                )}
+              </div>
+              <p className="mt-0.5 text-sm leading-[1.25] font-normal text-[#707577]">
                 {notification.occurredAt} ·{" "}
                 {notification.isRead ? "읽음" : "안읽음"}
               </p>
             </div>
-            {!notification.isRead && (
-              <span
-                aria-label="안 읽음"
-                className="ml-auto size-2 shrink-0 rounded-full bg-[#00b894]"
-              />
-            )}
           </article>
         ))}
 

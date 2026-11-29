@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
@@ -22,11 +22,28 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 export function EmployerInquiryPage() {
   const navigate = useNavigate();
-  const { profile } = useEmployerProfile();
+  const { loadProfile } = useEmployerProfile();
+  const [accountEmail, setAccountEmail] = useState('');
+  const [replyEmail, setReplyEmail] = useState('');
+  const [isEmailLoading, setIsEmailLoading] = useState(true);
   const [type, setType] = useState('사용 방법');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let isActive = true;
+    void loadProfile()
+      .then((profile) => {
+        if (isActive) setAccountEmail(profile.email?.trim() ?? '');
+      })
+      .catch(() => {
+        if (isActive) setAccountEmail('');
+      })
+      .finally(() => {
+        if (isActive) setIsEmailLoading(false);
+      });
+    return () => { isActive = false; };
+  }, [loadProfile]);
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setUnavailable(true); };
   return <div className="w-full pt-[45px] pb-16">
     <Heading title="개발자에게 문의하기" description="사용 중 궁금한 점이나 바라는 점을 알려주세요" />
@@ -34,7 +51,7 @@ export function EmployerInquiryPage() {
       <div className={`${card} space-y-6`}>
         <div className="grid grid-cols-2 gap-6">
           <Field label="문의 유형"><select value={type} onChange={(event) => setType(event.target.value)} className={input}><option>사용 방법</option><option>오류 신고</option><option>기타 문의</option></select></Field>
-          <Field label="답변 받을 이메일"><input type="email" value={profile.email} readOnly className={`${input} bg-[#f3f4f4] text-[#707577]`} /></Field>
+          <Field label="답변 받을 이메일"><input type="email" value={accountEmail || replyEmail} onChange={(event) => setReplyEmail(event.target.value)} readOnly={Boolean(accountEmail)} disabled={isEmailLoading} required placeholder={isEmailLoading ? '이메일을 확인하고 있어요' : '답변 받을 이메일을 입력해주세요'} className={`${input} ${accountEmail || isEmailLoading ? 'bg-[#f3f4f4] text-[#707577]' : ''}`} /></Field>
         </div>
         <Field label="제목"><input className={input} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required placeholder="문의 제목을 입력해주세요" /></Field>
         <Field label="내용"><textarea className={`${input} h-32 resize-y py-4`} value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} required placeholder="어떤 점이 궁금하거나 불편한지 자세하게 적어주세요" /></Field>
