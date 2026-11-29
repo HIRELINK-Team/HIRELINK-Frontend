@@ -41,6 +41,7 @@ import {
   prepareTemporaryOnboardingDemo,
 } from './api/temporaryOnboardingDemo';
 import { completeStudentOnboarding } from './api/student/onboarding';
+import { getMyStudentApplications } from './api/student/applications';
 import { withdrawStudent } from './api/student/withdrawal';
 import {
   claimStayExpirationNotice,
@@ -89,9 +90,11 @@ import {
   mergeRecommendationApplicationState,
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
+import { resolveRecommendationHistory } from './utils/studentRecommendationHistory';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
+import { StudentApiLoadState } from './components/student/StudentApiLoadState';
 import { studentDataSource } from './services/studentDataSource';
 import AuthProvider from './components/auth/AuthProvider';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -339,6 +342,8 @@ function getStoredDocumentRegistrationDates(): Partial<
 
 type StudentApplicationsRouteContext = {
   applications: StudentApplicationCardModel[];
+  applicationsError: boolean;
+  retryApplications: () => void;
   acceptOffer: (
     offerId: number,
   ) => Promise<AcceptStudentEmploymentOfferResponse | null>;
@@ -454,6 +459,8 @@ function isStudentProfileUpdateResponse(
 
 type StudentMatchingRouteContext = {
   isRecommendationsLoading: boolean;
+  recommendationsError: boolean;
+  historyError: boolean;
   recommendations: RecommendedJob[];
   refreshRecommendations: () => Promise<boolean>;
   reloadRecommendations: () => Promise<boolean>;
@@ -1402,10 +1409,24 @@ function StudentHomeRoute() {
   );
 }
 
+async function getCompleteApplicationHistory() {
+  const [active, ended] = await Promise.all([
+    studentDataSource.getApplications(),
+    IS_DEMO_MODE ? studentDataSource.getApplications() : getMyStudentApplications({ status: 'ENDED' }),
+  ]);
+  const applications = [...active.applications, ...ended.applications];
+  if (!applications.every((item) => Number.isSafeInteger(item.jobPostingId) && Number.isSafeInteger(item.applicationId) && ['WAITING_RESPONSE', 'OFFERED', 'COMPLETED', 'ENDED'].includes(item.status))) {
+    throw new Error('Invalid application history');
+  }
+  return applications;
+}
+
 function StudentMatchingLayout() {
   const [recommendations, setRecommendations] = useState<RecommendedJob[]>([]);
   const [isRecommendationsLoading, setIsRecommendationsLoading] =
     useState(true);
+  const [recommendationsError, setRecommendationsError] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
   const initialRecommendationRequestRef = useRef<Promise<unknown> | null>(null);
 
   const loadRecommendations = useCallback(async () => {
@@ -1416,9 +1437,18 @@ function StudentMatchingLayout() {
       response = await studentDataSource.getRecommendations();
     }
 
-    setRecommendations(
-      response.recommendations.map(mapStudentRecommendationToRecommendedJob),
-    );
+    let jobs = response.recommendations.map(mapStudentRecommendationToRecommendedJob);
+    if (jobs.some((job) => job.applicationStatus === undefined)) {
+      try {
+        const history = await getCompleteApplicationHistory();
+        jobs = jobs.map((job) => resolveRecommendationHistory(job, history));
+        setHistoryError(jobs.some((job) => job.applicationStatus === undefined));
+      } catch {
+        setHistoryError(true);
+      }
+    } else setHistoryError(false);
+    setRecommendations(jobs);
+    setRecommendationsError(false);
   }, []);
 
   useEffect(() => {
@@ -1448,17 +1478,19 @@ function StudentMatchingLayout() {
                 // A 409 can also mean required matching data is incomplete.
               }
             }
-            if (isActive)
+            if (isActive) {
+              setRecommendationsError(true);
               window.alert(
                 getApiErrorResponse(creationError)?.message ??
                   '추천 공고를 불러오지 못했어요. 다시 시도해 주세요.',
               );
+            }
           }
           return;
         }
 
         if (isActive) {
-          setRecommendations([]);
+          setRecommendationsError(true);
           window.alert(
             getApiErrorResponse(error)?.message ??
               '추천 공고를 불러오지 못했어요. 다시 시도해 주세요.',
@@ -1493,11 +1525,24 @@ function StudentMatchingLayout() {
   };
 
   const reloadRecommendations = async () => {
+    setIsRecommendationsLoading(true);
     try {
-      await loadRecommendations();
+      try {
+        await loadRecommendations();
+      } catch (error) {
+        if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
+        try { await studentDataSource.createRecommendations(); }
+        catch (creationError) {
+          if (!axios.isAxiosError(creationError) || creationError.response?.status !== 409) throw creationError;
+        }
+        await loadRecommendations();
+      }
       return true;
     } catch {
+      setRecommendationsError(true);
       return false;
+    } finally {
+      setIsRecommendationsLoading(false);
     }
   };
 
@@ -1506,6 +1551,8 @@ function StudentMatchingLayout() {
       context={
         {
           isRecommendationsLoading,
+          recommendationsError,
+          historyError,
           recommendations,
           refreshRecommendations,
           reloadRecommendations,
@@ -1521,6 +1568,8 @@ function StudentMatchingRoute() {
     useState<StudentProfileResponse | null>(null);
   const {
     isRecommendationsLoading,
+    recommendationsError,
+    historyError,
     recommendations,
     refreshRecommendations,
     reloadRecommendations,
@@ -1550,10 +1599,13 @@ function StudentMatchingRoute() {
   return (
     <StudentMatchingPage
       isRecommendationsLoading={isRecommendationsLoading}
+      recommendationsError={recommendationsError}
+      historyError={historyError}
+      onRetryRecommendations={reloadRecommendations}
       onApplicationSubmit={async (job, desiredStartDate) => {
         if (
           job.recommendationId === undefined ||
-          job.applicationStatus !== null
+          job.applicationStatus !== null || job.applicationId != null
         ) {
           return 'recommendation-conflict';
         }
@@ -1565,7 +1617,7 @@ function StudentMatchingRoute() {
         const latestRecommendationId = latestRecommendation?.recommendationId;
         if (
           latestRecommendationId === undefined ||
-          latestRecommendation?.applicationStatus !== null
+          latestRecommendation?.applicationStatus !== null || latestRecommendation?.applicationId != null
         ) {
           await reloadRecommendations();
           navigate('/student/matching');
@@ -1573,6 +1625,13 @@ function StudentMatchingRoute() {
         }
 
         try {
+          if (latestRecommendation.requiresApplicationHistoryCheck) {
+            const history = await getCompleteApplicationHistory();
+            if (history.some((item) => item.jobPostingId === latestRecommendation.jobPostingId)) {
+              await reloadRecommendations();
+              return 'recommendation-conflict';
+            }
+          }
           return await studentDataSource.createApplication({
             desiredStartDate,
             recommendationId: latestRecommendationId,
@@ -1677,11 +1736,13 @@ function StudentApplicationsLayout() {
     StudentApplicationCardModel[]
   >([]);
   const [isApplicationsLoading, setIsApplicationsLoading] = useState(true);
+  const [applicationsError, setApplicationsError] = useState(false);
+  const [applicationsAttempt, setApplicationsAttempt] = useState(0);
 
   const fetchApplications = useCallback(async () => {
     const [applicationsResponse, matchesResponse] = await Promise.all([
       studentDataSource.getApplications(),
-      studentDataSource.getMatches().catch(() => ({ matches: [] })),
+      studentDataSource.getMatches(),
     ]);
     const nonHiredApplications = applicationsResponse.applications
       .map(mapStudentApplicationToCardModel)
@@ -1717,9 +1778,15 @@ function StudentApplicationsLayout() {
   }, []);
 
   const refreshApplications = useCallback(async () => {
-    const nextApplications = await fetchApplications();
-    setApplications(nextApplications);
-    return nextApplications;
+    try {
+      const nextApplications = await fetchApplications();
+      setApplications(nextApplications);
+      setApplicationsError(false);
+      return nextApplications;
+    } catch (error) {
+      setApplicationsError(true);
+      throw error;
+    }
   }, [fetchApplications]);
 
   useEffect(() => {
@@ -1729,12 +1796,13 @@ function StudentApplicationsLayout() {
       .then((nextApplications) => {
         if (isActive) {
           setApplications(nextApplications);
+          setApplicationsError(false);
           setIsApplicationsLoading(false);
         }
       })
       .catch(() => {
         if (isActive) {
-          setApplications([]);
+          setApplicationsError(true);
           setIsApplicationsLoading(false);
         }
       });
@@ -1742,7 +1810,7 @@ function StudentApplicationsLayout() {
     return () => {
       isActive = false;
     };
-  }, [fetchApplications]);
+  }, [fetchApplications, applicationsAttempt]);
 
   const withdrawApplication = async (
     application: StudentApplicationCardModel,
@@ -1756,7 +1824,8 @@ function StudentApplicationsLayout() {
 
     try {
       await studentDataSource.withdrawApplication(application.applicationId);
-      await refreshApplications();
+      setApplications((current) => current.filter((item) => item.applicationId !== application.applicationId));
+      await refreshApplications().catch(() => null);
       return true;
     } catch (error) {
       window.alert(
@@ -1835,6 +1904,8 @@ function StudentApplicationsLayout() {
       context={{
         acceptOffer,
         applications,
+        applicationsError,
+        retryApplications: () => { setIsApplicationsLoading(true); setApplicationsAttempt((value) => value + 1); },
         declineOffer,
         isApplicationsLoading,
         syncApplicationDetail,
@@ -1847,7 +1918,7 @@ function StudentApplicationsLayout() {
 function StudentApplicationsRoute() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { acceptOffer, applications, declineOffer, isApplicationsLoading } =
+  const { acceptOffer, applications, declineOffer, isApplicationsLoading, applicationsError, retryApplications } =
     useOutletContext<StudentApplicationsRouteContext>();
 
   return (
@@ -1855,6 +1926,8 @@ function StudentApplicationsRoute() {
       initialScenario={location.state?.filter ?? 'reviewing'}
       applications={applications}
       isApplicationsLoading={isApplicationsLoading}
+      hasLoadError={applicationsError}
+      onRetry={retryApplications}
       onAcceptOffer={async (application) => {
         if (application.offerId === null || application.offerId === undefined) {
           return false;
@@ -1894,7 +1967,10 @@ function StudentApplicationDetailRoute() {
   const [application, setApplication] =
     useState<StudentApplicationCardModel | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(true);
+  const [detailError, setDetailError] = useState(false);
+  const [detailAttempt, setDetailAttempt] = useState(0);
   const [contactPhone, setContactPhone] = useState<string | null>(null);
+  const contactApplicationId = useRef<string | undefined>(undefined);
   const [isOfferActionPending, setIsOfferActionPending] = useState(false);
   const [isWithdrawalPending, setIsWithdrawalPending] = useState(false);
   const [currentTime, setCurrentTime] = useState<number | null>(null);
@@ -1917,8 +1993,6 @@ function StudentApplicationDetailRoute() {
 
     let isActive = true;
     setIsDetailLoading(true);
-    setApplication(null);
-    setContactPhone(null);
 
     void studentDataSource
       .getApplication(applicationId)
@@ -1942,10 +2016,11 @@ function StudentApplicationDetailRoute() {
             },
           },
         };
+        let auxiliaryError = false;
         const [jobPosting, match] = await Promise.all([
-          studentDataSource.getJobPosting(response.jobPostingId).catch(() => null),
+          studentDataSource.getJobPosting(response.jobPostingId).catch(() => { auxiliaryError = true; return null; }),
           response.status === 'COMPLETED' && response.matchId != null
-            ? studentDataSource.getMatch(response.matchId).catch(() => null)
+            ? studentDataSource.getMatch(response.matchId).catch(() => { auxiliaryError = true; return null; })
             : Promise.resolve(null),
         ]);
         if (!isActive) return;
@@ -1973,19 +2048,19 @@ function StudentApplicationDetailRoute() {
             },
           };
         }
-        setContactPhone(match?.contact?.phoneNumber ?? null);
-        setApplication(mappedApplication);
-      })
-      .catch((error) => {
-        if (!isActive) return;
-
-        setApplication(null);
-        if (!axios.isAxiosError(error) || error.response?.status !== 404) {
-          window.alert(
-            getApiErrorResponse(error)?.message ??
-              '지원 상세를 불러오지 못했어요. 다시 시도해 주세요.',
-          );
+        if (match) {
+          contactApplicationId.current = applicationId;
+          setContactPhone(match.contact?.phoneNumber ?? null);
+        } else if (!auxiliaryError || contactApplicationId.current !== applicationId) {
+          contactApplicationId.current = applicationId;
+          setContactPhone(null);
         }
+        setApplication((previous) => auxiliaryError && previous?.id === applicationId ? previous : mappedApplication);
+        setDetailError(auxiliaryError);
+      })
+      .catch(() => {
+        if (!isActive) return;
+        setDetailError(true);
       })
       .finally(() => {
         if (isActive) {
@@ -1996,21 +2071,22 @@ function StudentApplicationDetailRoute() {
     return () => {
       isActive = false;
     };
-  }, [applicationId, sourceApplication]);
+  }, [applicationId, sourceApplication, detailAttempt]);
 
-  if (!application && isDetailLoading) {
-    return (
-      <main className="mx-auto h-[844px] w-full max-w-[390px] bg-[#F5F5F5]" />
-    );
-  }
+  const retryDetail = () => { setIsDetailLoading(true); setDetailAttempt((value) => value + 1); };
+  const currentApplication = application?.id === applicationId ? application : null;
+  if (!currentApplication && isDetailLoading) return <StudentApiLoadState loading />;
+  if (!currentApplication && detailError) return <StudentApiLoadState onRetry={retryDetail} />;
 
-  if (!application) {
+  if (!currentApplication) {
     return <Navigate replace to="/student/applications" />;
   }
 
+  if (application !== currentApplication) return null;
+
   const responseDeadline = application.studentResponseDeadline;
   const canRespondToOffer =
-    application.apiStatus === 'OFFERED' &&
+    !detailError && application.apiStatus === 'OFFERED' &&
     application.offerStatus === 'PENDING' &&
     application.offerId !== null &&
     application.offerId !== undefined &&
@@ -2066,7 +2142,7 @@ function StudentApplicationDetailRoute() {
   };
 
   const canWithdraw =
-    application.apiStatus === 'WAITING_RESPONSE' &&
+    !detailError && application.apiStatus === 'WAITING_RESPONSE' &&
     application.applicationId !== undefined;
 
   const handleWithdraw = async () => {
@@ -2086,6 +2162,8 @@ function StudentApplicationDetailRoute() {
   };
 
   return (
+    <>
+    {detailError && <StudentApiLoadState onRetry={retryDetail} />}
     <StudentApplicationDetailPage
       application={application}
       contactPhone={contactPhone}
@@ -2104,6 +2182,7 @@ function StudentApplicationDetailRoute() {
       showWithdrawAction={canWithdraw}
       isWithdrawalPending={isWithdrawalPending}
     />
+    </>
   );
 }
 
@@ -2119,6 +2198,8 @@ function StudentHiringCompleteRoute() {
   const [loadedMatchId, setLoadedMatchId] = useState<number | null>(null);
   const [loadedMatch, setLoadedMatch] =
     useState<StudentEmploymentMatchResponse | null>(null);
+  const [matchError, setMatchError] = useState(false);
+  const [matchAttempt, setMatchAttempt] = useState(0);
   const isMatchDetailLoading =
     Number.isFinite(matchId) && loadedMatchId !== matchId;
 
@@ -2132,10 +2213,11 @@ function StudentHiringCompleteRoute() {
       .then((match) => {
         if (isActive) {
           setLoadedMatch(match);
+          setMatchError(false);
         }
       })
       .catch(() => {
-        // Keep the confirmed application data when match detail cannot load.
+        if (isActive) setMatchError(true);
       })
       .finally(() => {
         if (isActive) {
@@ -2146,7 +2228,7 @@ function StudentHiringCompleteRoute() {
     return () => {
       isActive = false;
     };
-  }, [matchId]);
+  }, [matchId, matchAttempt]);
 
   const match = loadedMatch?.matchId === matchId ? loadedMatch : null;
   const application =
@@ -2155,10 +2237,12 @@ function StudentHiringCompleteRoute() {
 
   if ((isApplicationsLoading || isMatchDetailLoading) && !application) {
     return (
-      <main className="mx-auto h-[844px] w-full max-w-[390px] bg-[#F5F5F5]" />
+      <StudentApiLoadState loading />
     );
   }
 
+  const retryMatch = () => { setLoadedMatchId(null); setMatchAttempt((value) => value + 1); };
+  if (!application && matchError) return <StudentApiLoadState onRetry={retryMatch} />;
   if (!application || application.status !== 'HIRED') {
     return <Navigate replace to="/student/applications" />;
   }
@@ -2166,6 +2250,8 @@ function StudentHiringCompleteRoute() {
   const matchContact = match?.contact;
 
   return (
+    <>
+    {matchError && <StudentApiLoadState onRetry={retryMatch} />}
     <StudentHiringCompletePage
       contactName={matchContact?.name ?? null}
       contactPhone={matchContact?.phoneNumber ?? null}
@@ -2175,6 +2261,7 @@ function StudentHiringCompleteRoute() {
       onDetailClick={() => navigate(`/student/applications/${application.id}`, { state: { filter: 'hired', fromCompletion: true } })}
       onViewApplications={() => navigate('/student/home')}
     />
+    </>
   );
 }
 

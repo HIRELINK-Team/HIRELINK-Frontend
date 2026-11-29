@@ -18,6 +18,8 @@ type StudentApplicationsPageProps = {
   applications?: readonly StudentApplicationCardModel[];
   isBottomNavigationFixed?: boolean;
   isApplicationsLoading?: boolean;
+  hasLoadError?: boolean;
+  onRetry?: () => void;
   initialScenario?: StudentApplicationsScenario;
   onAcceptOffer?: (
     application: StudentApplicationCardModel,
@@ -26,7 +28,10 @@ type StudentApplicationsPageProps = {
   onDeclineOffer?: (
     application: StudentApplicationCardModel,
   ) => boolean | Promise<boolean> | void;
-  onDetailClick?: (application: StudentApplicationCardModel, filter: StudentApplicationsFilter) => void;
+  onDetailClick?: (
+    application: StudentApplicationCardModel,
+    filter: StudentApplicationsFilter,
+  ) => void;
   onTabChange?: (tab: StudentNavigationTab) => void;
 };
 
@@ -70,6 +75,8 @@ export default function StudentApplicationsPage({
   applications: applicationData = STUDENT_APPLICATIONS_MOCK,
   isBottomNavigationFixed = false,
   isApplicationsLoading = false,
+  hasLoadError = false,
+  onRetry,
   initialScenario = 'reviewing',
   onAcceptOffer,
   onBack,
@@ -150,7 +157,19 @@ export default function StudentApplicationsPage({
           />
         </div>
 
+        {isApplicationsLoading && (
+          <p role="status">{t('studentApiStatus.loading')}</p>
+        )}
+        {hasLoadError && (
+          <div role="alert" className="mt-4 rounded-xl bg-white p-4 text-sm">
+            {t('studentApiStatus.loadFailed')}{' '}
+            <button type="button" className="underline" onClick={onRetry}>
+              {t('studentApiStatus.retry')}
+            </button>
+          </div>
+        )}
         {!isApplicationsLoading &&
+        !hasLoadError &&
         (isEmptyScenario || applications.length === 0) ? (
           <StudentApplicationsEmptyState filter={activeFilter} />
         ) : (

@@ -14,6 +14,7 @@ export type RecommendedJobDetail = {
 };
 
 export type RecommendedJob = {
+  requiresApplicationHistoryCheck?: boolean;
   applicationId?: number | null;
   applicationStatus?:
     'WAITING_RESPONSE' | 'OFFERED' | 'COMPLETED' | 'ENDED' | null;

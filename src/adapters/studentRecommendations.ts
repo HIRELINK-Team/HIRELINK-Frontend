@@ -38,7 +38,7 @@ export function mergeRecommendationApplicationState(
     ...detail,
     applicationId,
     applicationStatus,
-    showsApplyButton: applicationStatus === null,
+    showsApplyButton: applicationStatus === null && applicationId == null,
   };
 }
 
@@ -101,6 +101,6 @@ export function mapStudentRecommendationToRecommendedJob(
     rank: recommendation.rank,
     recommendationId: recommendation.recommendationId,
     role: `직무 | ${recommendation.jobTitle}`,
-    showsApplyButton: applicationStatus === null,
+    showsApplyButton: applicationStatus === null && applicationId == null,
   };
 }

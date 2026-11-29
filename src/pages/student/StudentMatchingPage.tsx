@@ -184,6 +184,9 @@ type StudentMatchingPageProps = {
   initialSelectedJob?: RecommendedJob | null;
   initialView?: StudentMatchingView;
   isRecommendationsLoading?: boolean;
+  recommendationsError?: boolean;
+  historyError?: boolean;
+  onRetryRecommendations?: () => Promise<boolean>;
   onBack?: () => void;
   onRecommendationDetailRequest?: (
     job: RecommendedJob,
@@ -213,6 +216,9 @@ export default function StudentMatchingPage({
   initialSelectedJob = null,
   initialView = 'result',
   isRecommendationsLoading = false,
+  recommendationsError = false,
+  historyError = false,
+  onRetryRecommendations,
   onBack,
   onApplicationSubmit,
   onOfferAction,
@@ -249,6 +255,8 @@ export default function StudentMatchingPage({
   const [applications, setApplications] = useState<RecommendationApplication[]>(
     [],
   );
+  const [applicationsError, setApplicationsError] = useState(false);
+  const [applicationsAttempt, setApplicationsAttempt] = useState(0);
   const selectedJobRef = useRef<RecommendedJob | null>(initialSelectedJob);
   const latestRecommendationIdsRef = useRef<Set<number>>(new Set());
   const pendingApplicationIdsRef = useRef<Set<number>>(new Set());
@@ -331,6 +339,7 @@ export default function StudentMatchingPage({
       try {
         const response = await studentDataSource.getApplications();
         if (!isActive) return;
+        setApplicationsError(false);
 
         const pendingOffer = response.applications.find(
           isPendingOfferApplication,
@@ -367,11 +376,7 @@ export default function StudentMatchingPage({
         });
       } catch {
         if (isActive) {
-          setApplications((currentApplications) =>
-            currentApplications.filter((application) =>
-              pendingApplicationIdsRef.current.has(application.applicationId),
-            ),
-          );
+          setApplicationsError(true);
         }
       } finally {
         isApplicationsRequestInFlight = false;
@@ -397,7 +402,7 @@ export default function StudentMatchingPage({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [applicationsAttempt]);
 
   const handleBack = () => {
     onBack?.();
@@ -662,6 +667,9 @@ export default function StudentMatchingPage({
   if (
     matchingView === 'result' &&
     !isRecommendationsLoading &&
+    !recommendationsError &&
+    !historyError &&
+    !applicationsError &&
     displayedJobs.length === 0 &&
     !isResidenceExpired
   ) {
@@ -699,6 +707,24 @@ export default function StudentMatchingPage({
         aria-label={t('matching.recommendationList')}
         className="absolute top-[243px] right-6 left-[23px] flex flex-col gap-[10px]"
       >
+        {isRecommendationsLoading && (
+          <p role="status">{t('studentApiStatus.loading')}</p>
+        )}
+        {(recommendationsError || historyError || applicationsError) && (
+          <div role="alert" className="rounded-xl bg-white p-3 text-sm">
+            {t('studentApiStatus.loadFailed')}{' '}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                setApplicationsAttempt((value) => value + 1);
+                void onRetryRecommendations?.();
+              }}
+            >
+              {t('studentApiStatus.retry')}
+            </button>
+          </div>
+        )}
         {displayedJobs.map((job) => {
           const isOffer = offeredJob?.id === job.id;
           const application = isOffer
