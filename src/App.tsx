@@ -133,6 +133,7 @@ import StudentHomePage from './pages/student/StudentHomePage';
 import StudentMatchingPage, { hasResidenceExpired } from './pages/student/StudentMatchingPage';
 import StudentMatchingConditionManagementPage from './pages/student/StudentMatchingConditionManagementPage';
 import StudentMyPage from './pages/student/StudentMyPage';
+import { useStudentMyDocumentStatus } from './hooks/useStudentMyDocumentStatus';
 import StudentNotificationSettingsPage from './pages/student/StudentNotificationSettingsPage';
 import StudentOnboardingPage, {
   type PhoneVerificationPreview,
@@ -2177,6 +2178,7 @@ function StudentHiringCompleteRoute() {
 
 function StudentMyRoute() {
   const navigate = useNavigate();
+  const documentStatus = useStudentMyDocumentStatus(!IS_DEMO_MODE);
   const [studentProfile, setStudentProfile] =
     useState<StudentProfileResponse | null>(null);
 
@@ -2233,6 +2235,7 @@ function StudentMyRoute() {
       onWorkConditionClick={() => navigate('/student/my/work-condition')}
       onWithdrawalClick={() => navigate('/student/my/withdrawal')}
       studentProfile={studentProfile}
+      documentStatus={IS_DEMO_MODE ? undefined : documentStatus}
     />
   );
 }
