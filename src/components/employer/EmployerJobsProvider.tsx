@@ -153,6 +153,8 @@ function EmployerJobsProvider({ children }: { children: ReactNode }) {
           jobRole: request.jobRole ?? null,
           wageType: request.wageType ?? null,
           wageAmount: request.wageAmount ?? null,
+          convertedHourlyWage:
+            request.wageType === 'HOURLY' ? (request.wageAmount ?? null) : null,
           recruitmentCount: request.recruitmentCount ?? null,
           workStartDate: request.workStartDate ?? null,
           requiredKoreanLevel: request.requiredKoreanLevel ?? null,

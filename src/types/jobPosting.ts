@@ -52,6 +52,7 @@ export interface JobPostingDetailResponse {
   jobRole: string | null;
   wageType: JobPostingWageType | null;
   wageAmount: number | null;
+  convertedHourlyWage: number | null;
   recruitmentCount: number | null;
   workStartDate: string | null;
   requiredKoreanLevel: RequiredKoreanLevel | null;
