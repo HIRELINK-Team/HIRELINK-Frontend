@@ -50,9 +50,4 @@ export interface EmployerOnboardingForm {
     longitude: number | null;
     detailAddress: string;
   };
-  agreements: {
-    terms: boolean;
-    privacy: boolean;
-    marketing: boolean;
-  };
 }

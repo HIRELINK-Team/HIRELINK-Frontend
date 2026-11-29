@@ -10,10 +10,6 @@ import {
 } from '../../api/accessToken';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import {
-  getMyTermAgreements,
-  updateMyTermAgreements,
-} from '../../api/student/termAgreements';
-import {
   completeEmployerOnboarding,
   extractOnboardingBusinessRegistration,
   getEmployerOnboardingStatus,
@@ -30,7 +26,6 @@ import {
   EMPLOYER_INDUSTRY_OPTIONS,
 } from '../../data/employerProfileData';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
-import { getEmployerTermContentId } from '../../utils/employerSocialTerms';
 import type { SelectOption } from '../../components/common/SelectField';
 import type {
   EmployerOnboardingForm,
@@ -41,7 +36,6 @@ import type {
   ReferralSourceCode,
 } from '../../types/employerOnboarding';
 import type { EmployerIndustryCode } from '../../types/employerProfile';
-import type { TermOverview } from '../../types/termAgreement';
 
 type OpenSelect = 'referral' | 'industry' | 'employeeCount' | null;
 
@@ -63,11 +57,6 @@ const INITIAL_FORM: EmployerOnboardingForm = {
     longitude: null,
     detailAddress: '',
   },
-  agreements: {
-    terms: false,
-    privacy: false,
-    marketing: false,
-  },
 };
 
 const inputClassName =
@@ -79,24 +68,6 @@ const ALLOWED_REGISTRATION_FILE_TYPES = new Set([
   'image/png',
 ]);
 const ALLOWED_REGISTRATION_FILE_EXTENSION = /\.(pdf|jpe?g|png)$/i;
-
-const TERM_AGREEMENTS = [
-  {
-    field: 'terms',
-    contentId: 'service',
-    label: '이용약관에 동의합니다 (선택)',
-  },
-  {
-    field: 'privacy',
-    contentId: 'collection',
-    label: '개인정보 수집·이용에 동의합니다 (선택)',
-  },
-  {
-    field: 'marketing',
-    contentId: 'marketing',
-    label: '광고성 정보 수신에 동의합니다 (선택)',
-  },
-] as const;
 
 function formatRemainingTime(seconds: number) {
   const minute = Math.floor(seconds / 60);
@@ -134,19 +105,6 @@ function getPhoneVerificationErrorMessage(error: unknown) {
   if (status && status >= 500)
     return '인증번호를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.';
   return apiError?.message ?? '인증번호 확인을 완료하지 못했어요.';
-}
-
-function getTermAgreementErrorMessage(error: unknown) {
-  const status = getApiErrorStatus(error);
-  const apiError = getApiErrorResponse(error);
-
-  if (status === 400) return apiError?.message ?? '약관 동의를 확인해 주세요.';
-  if (status === 401) return '로그인 정보를 확인하지 못했습니다.';
-  if (status === 403) return '약관 동의를 저장할 권한이 없습니다.';
-  if (status === 404) return '약관 정보를 찾지 못했습니다.';
-  if (status && status >= 500)
-    return '약관 동의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
-  return apiError?.message ?? '약관 동의를 저장하지 못했어요.';
 }
 
 function getOcrErrorMessage(error: unknown) {
@@ -319,7 +277,6 @@ function EmployerOnboardingPage() {
   const ocrRevisionRef = useRef(0);
   const registrationRevisionRef = useRef(0);
   const verifiedRegistrationRef = useRef<string | null>(null);
-  const formalTermsRef = useRef<TermOverview[] | null>(null);
   const [attempt, setAttempt] =
     useState<EmployerOnboardingAttemptResponse | null>(null);
   const [isStartingAttempt, setIsStartingAttempt] = useState(false);
@@ -432,24 +389,6 @@ function EmployerOnboardingPage() {
             navigate('/employer/dashboard', { replace: true });
             return;
           }
-          const { terms } = await getMyTermAgreements();
-          formalTermsRef.current = terms;
-          setForm((current) => ({
-            ...current,
-            agreements: {
-              ...current.agreements,
-              ...Object.fromEntries(
-                terms.flatMap((term) => {
-                  const field = TERM_AGREEMENTS.find(
-                    (item) =>
-                      item.contentId ===
-                      getEmployerTermContentId(term.termTypeName),
-                  )?.field;
-                  return field ? [[field, term.isAgreed]] : [];
-                }),
-              ),
-            },
-          }));
           await beginAttempt();
           setIsPhoneVerified(true);
           setPhoneVerificationMessage(
@@ -857,60 +796,7 @@ function EmployerOnboardingPage() {
     setSubmitError(null);
     try {
       const attemptId = requireAttempt();
-      // 소셜 가입에서 이미 저장한 필수 동의는 보존하고, 화면에서 바꾼 동의만 갱신한다.
-      const terms =
-        formalTermsRef.current ?? (await getMyTermAgreements()).terms;
-      formalTermsRef.current = terms;
-      if (
-        terms.some((term) => {
-          const field = TERM_AGREEMENTS.find(
-            (item) =>
-              item.contentId === getEmployerTermContentId(term.termTypeName),
-          )?.field;
-          return (
-            term.isRequired && !(field ? form.agreements[field] : term.isAgreed)
-          );
-        })
-      )
-        throw new Error('필수 약관에 동의한 후 다시 시도해 주세요.');
-      const agreements = terms.flatMap((term) => {
-        const field = TERM_AGREEMENTS.find(
-          (item) =>
-            item.contentId === getEmployerTermContentId(term.termTypeName),
-        )?.field;
-        if (!field || term.isAgreed === form.agreements[field]) return [];
-        if (!term.currentVersion)
-          throw new Error(
-            '약관 버전을 확인할 수 없어요. 다시 로그인해 주세요.',
-          );
-        return [
-          {
-            termTypeId: term.termTypeId,
-            version: term.currentVersion,
-            isAgreed: form.agreements[field],
-          },
-        ];
-      });
-      if (agreements.length) {
-        try {
-          await updateMyTermAgreements({ agreements });
-        } catch (error: unknown) {
-          setSubmitError(getTermAgreementErrorMessage(error));
-          return;
-        }
-        formalTermsRef.current = terms.map((term) => {
-          const saved = agreements.find(
-            (item) => item.termTypeId === term.termTypeId,
-          );
-          return saved
-            ? {
-                ...term,
-                isAgreed: saved.isAgreed,
-                agreedVersion: saved.version,
-              }
-            : term;
-        });
-      }
+      // 약관은 가입 단계에서 검증·저장한다. 온보딩은 기존 동의 기록을 변경하지 않는다.
       await completeEmployerOnboarding(attemptId, request);
       attemptRef.current = null;
       setAttempt(null);
