@@ -34,7 +34,7 @@ function DocumentRow({
   const isUnavailable =
     isEnrollment &&
     enrollmentLookupStatus !== undefined &&
-    enrollmentLookupStatus !== 'loaded';
+    enrollmentLookupStatus !== 'loaded' && !enrollmentDocument;
   const titleKey = {
     'alien-registration-card': 'alienTitle',
     'enrollment-certificate': 'enrollment',

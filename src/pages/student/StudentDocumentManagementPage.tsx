@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getAuthSessionVersion, subscribeToAccessTokenChange } from '../../api/accessToken';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { studentDataSource } from '../../services/studentDataSource';
 
@@ -132,7 +133,17 @@ type StudentDocumentManagementPageProps = {
   onTabChange?: (tab: StudentNavigationTab) => void;
 };
 
-export default function StudentDocumentManagementPage({
+export default function StudentDocumentManagementPage(props: StudentDocumentManagementPageProps) {
+  const [session, setSession] = useState(getAuthSessionVersion);
+  useEffect(() => {
+    const unsubscribe = subscribeToAccessTokenChange(() => setSession(getAuthSessionVersion()));
+    return () => { unsubscribe(); };
+  }, []);
+  return <StudentDocumentManagementContent key={session} session={session} {...props} />;
+}
+
+function StudentDocumentManagementContent({
+  session,
   alienRegistrationInvalid = false,
   onAlienRegistrationInvalidDismiss,
   documentCompletion,
@@ -145,7 +156,7 @@ export default function StudentDocumentManagementPage({
   onGuideStart,
   onBadgeConfirm,
   onTabChange,
-}: StudentDocumentManagementPageProps) {
+}: StudentDocumentManagementPageProps & { session: number }) {
   const { t } = useTranslation();
   const [view, setView] = useState<StudentDocumentManagementView>(initialView);
   const [serverCompletion, setServerCompletion] =
@@ -157,7 +168,7 @@ export default function StudentDocumentManagementPage({
   const [registrationDateError, setRegistrationDateError] = useState(false);
   const [registrationDateAttempt, setRegistrationDateAttempt] = useState(0);
   useEffect(() => {
-    if (IS_DEMO_MODE) return;
+    if (IS_DEMO_MODE || !serverCompletion?.registrationIncluded) return;
     let active = true;
     void getStudentRegistration()
       .then((registration) => {
@@ -167,77 +178,73 @@ export default function StudentDocumentManagementPage({
           Number.isNaN(Date.parse(registration.registeredAt))
         )
           throw new Error('Invalid registration date');
-        if (active) {
+        if (active && getAuthSessionVersion() === session) {
           setRegistrationDate(registration.registeredAt);
           setRegistrationDateError(false);
         }
       })
       .catch(() => {
-        if (active) {
-          setRegistrationDate(null);
+        if (active && getAuthSessionVersion() === session) {
           setRegistrationDateError(true);
         }
       });
     return () => {
       active = false;
     };
-  }, [registrationDateAttempt]);
+  }, [registrationDateAttempt, serverCompletion, session]);
   useEffect(() => {
     if (IS_DEMO_MODE) return;
     let active = true;
     void getStudentBadge()
       .then((badge) => {
-        if (active) initialBadgeActive.current = badge.active;
+        if (active && getAuthSessionVersion() === session) initialBadgeActive.current = badge.active;
       })
       .catch(() => {
-        if (active) initialBadgeActive.current = null;
+        if (active && getAuthSessionVersion() === session) initialBadgeActive.current = null;
       });
     void getDocumentCompletion()
       .then((result) => {
-        if (active) {
+        if (active && getAuthSessionVersion() === session) {
           setServerCompletion(result);
           setCompletionError(false);
         }
       })
       .catch(() => {
-        if (active) setCompletionError(true);
+        if (active && getAuthSessionVersion() === session) setCompletionError(true);
       });
     return () => {
       active = false;
     };
-  }, [completionAttempt]);
+  }, [completionAttempt, session]);
   const [enrollmentLookup, setEnrollmentLookup] = useState<
-    | { status: 'loading' | 'error'; document: null }
+    | { status: 'loading' | 'error'; document: EnrollmentDocumentResponse | null }
     | { status: 'loaded'; document: EnrollmentDocumentResponse | null }
   >({ status: IS_DEMO_MODE ? 'loaded' : 'loading', document: null });
 
+  const [enrollmentAttempt, setEnrollmentAttempt] = useState(0);
   useEffect(() => {
     if (
-      IS_DEMO_MODE ||
+      IS_DEMO_MODE || !serverCompletion ||
       (initialView !== 'guide' && initialView !== 'registration')
     )
       return;
     let active = true;
     getEnrollmentCertificate()
       .then((document) => {
-        if (active) setEnrollmentLookup({ status: 'loaded', document });
+        if (active && getAuthSessionVersion() === session) setEnrollmentLookup({ status: 'loaded', document });
       })
       .catch((error: unknown) => {
-        if (!active) return;
-        if (getApiErrorStatus(error) === 404) {
+        if (!active || getAuthSessionVersion() !== session) return;
+        if (getApiErrorStatus(error) === 404 && !serverCompletion.enrollmentIncluded) {
           setEnrollmentLookup({ status: 'loaded', document: null });
         } else {
-          setEnrollmentLookup({ status: 'error', document: null });
-          window.alert(
-            getApiErrorResponse(error)?.message ??
-              '재학증명서 정보를 불러오지 못했어요. 다시 시도해주세요.',
-          );
+          setEnrollmentLookup((current) => ({ status: 'error', document: current.document }));
         }
       });
     return () => {
       active = false;
     };
-  }, [initialView]);
+  }, [initialView, serverCompletion, enrollmentAttempt, session]);
   const [enrollmentPreview, setEnrollmentPreview] =
     useState<EnrollmentPreviewResponse | null>(null);
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
@@ -258,7 +265,8 @@ export default function StudentDocumentManagementPage({
     Partial<Record<AcademicKind, AcademicDocument>>
   >({});
   const [academicError, setAcademicError] = useState<string | null>(null);
-  const [academicLookupError, setAcademicLookupError] = useState(false);
+  const [academicLookupError, setAcademicLookupError] = useState<Partial<Record<AcademicKind, boolean>>>({});
+  const [academicLookupAttempt, setAcademicLookupAttempt] = useState(0);
   const [academicBusy, setAcademicBusy] = useState(false);
   const [confirmedAcademic, setConfirmedAcademic] =
     useState<AcademicKind | null>(null);
@@ -284,20 +292,23 @@ export default function StudentDocumentManagementPage({
         .then((data) => {
           if (
             active &&
+            getAuthSessionVersion() === session &&
             request === academicRequest.current &&
             data.documentType === kind.toUpperCase() &&
             data.registeredAt
-          )
+          ) {
             setAcademicDocuments((current) => ({ ...current, [kind]: data }));
+            setAcademicLookupError((current) => ({ ...current, [kind]: false }));
+          }
         })
         .catch(() => {
-          if (active && request === academicRequest.current)
-            setAcademicLookupError(true);
+          if (active && getAuthSessionVersion() === session && request === academicRequest.current)
+            setAcademicLookupError((current) => ({ ...current, [kind]: true }));
         });
     return () => {
       active = false;
     };
-  }, [serverCompletion]);
+  }, [serverCompletion, academicLookupAttempt, session]);
 
   const resetAcademic = (nextView: StudentDocumentManagementView) => {
     academicRequest.current += 1;
@@ -528,7 +539,6 @@ export default function StudentDocumentManagementPage({
         return;
       }
       const result = await confirmRegistrationRenewal(renewalFront.renewalId);
-      setRegistrationDate(null);
       setRegistrationDateError(false);
       setRegistrationDateAttempt((attempt) => attempt + 1);
       if (result.serviceSupported === false)
@@ -1365,11 +1375,15 @@ export default function StudentDocumentManagementPage({
               서류 등록 완성률 {serverCompletion.completionPercentage}%
             </p>
           ) : null}
-          {academicLookupError && (
-            <p role="status">
-              등록된 성적·TOPIK 정보를 불러오지 못했어요. 다시 확인해 주세요.
-            </p>
+          {!IS_DEMO_MODE && registrationDateError && (
+            <p role="alert">{t('my.documents.alienTitle')}: {t('studentApiStatus.loadFailed')} <button type="button" className="underline" onClick={() => { setRegistrationDateError(false); setRegistrationDateAttempt((n) => n + 1); }}>{t('studentApiStatus.retry')}</button></p>
           )}
+          {!IS_DEMO_MODE && enrollmentLookup.status === 'error' && (
+            <p role="alert">{t('my.documents.enrollment')}: {t('studentApiStatus.loadFailed')} <button type="button" className="underline" onClick={() => { setEnrollmentLookup((current) => ({ ...current, status: 'loading' })); setEnrollmentAttempt((n) => n + 1); }}>{t('studentApiStatus.retry')}</button></p>
+          )}
+          {(['transcript', 'topik'] as const).map((kind) => academicLookupError[kind] && (
+            <p role="alert" key={kind}>{t(`my.documents.${kind}`)}: {t('studentApiStatus.loadFailed')} <button type="button" className="underline" onClick={() => { setAcademicLookupError((current) => ({ ...current, [kind]: false })); setAcademicLookupAttempt((n) => n + 1); }}>{t('studentApiStatus.retry')}</button></p>
+          ))}
           <DocumentRegistrationList
             basicDocuments={basicDocuments}
             enrollmentDocument={enrollmentLookup.document}
