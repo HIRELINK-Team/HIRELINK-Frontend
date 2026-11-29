@@ -135,7 +135,8 @@ import StudentDeveloperInquiryPage from './pages/student/StudentDeveloperInquiry
 import StudentDocumentManagementPage from './pages/student/StudentDocumentManagementPage';
 import type { StudentDocumentManagementView } from './pages/student/StudentDocumentManagementPage';
 import StudentHomePage from './pages/student/StudentHomePage';
-import StudentMatchingPage, { hasResidenceExpired } from './pages/student/StudentMatchingPage';
+import StudentMatchingPage from './pages/student/StudentMatchingPage';
+import { hasResidenceExpired } from './utils/studentResidence';
 import StudentMatchingConditionManagementPage from './pages/student/StudentMatchingConditionManagementPage';
 import StudentMyPage from './pages/student/StudentMyPage';
 import { useStudentMyDocumentStatus } from './hooks/useStudentMyDocumentStatus';
@@ -1952,6 +1953,11 @@ function StudentApplicationsRoute() {
   );
 }
 
+function StudentApplicationDetailRouteBoundary() {
+  const { applicationId } = useParams();
+  return <StudentApplicationDetailRoute key={applicationId} />;
+}
+
 function StudentApplicationDetailRoute() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -1992,8 +1998,6 @@ function StudentApplicationDetailRoute() {
     if (!applicationId) return;
 
     let isActive = true;
-    setIsDetailLoading(true);
-
     void studentDataSource
       .getApplication(applicationId)
       .then(async (response) => {
@@ -3423,7 +3427,7 @@ function App() {
               <Route index element={<StudentApplicationsRoute />} />
               <Route
                 path=":applicationId"
-                element={<StudentApplicationDetailRoute />}
+                element={<StudentApplicationDetailRouteBoundary />}
               />
               <Route
                 path="hiring-complete/:matchId"

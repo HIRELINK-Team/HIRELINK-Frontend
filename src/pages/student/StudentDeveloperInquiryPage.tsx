@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import backIcon from '../../assets/icons/student/customer-center-back.svg';
 import chevronIcon from '../../assets/icons/student/customer-center-chevron.svg';
@@ -13,13 +13,10 @@ export default function StudentDeveloperInquiryPage({
   onBack,
 }: StudentDeveloperInquiryPageProps) {
   const [inquiryType, setInquiryType] = useState('usage');
-  const [email, setEmail] = useState(initialEmail);
+  const [editedEmail, setEditedEmail] = useState<string | null>(null);
+  const email = editedEmail ?? initialEmail;
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-
-  useEffect(() => {
-    setEmail((currentEmail) => currentEmail || initialEmail);
-  }, [initialEmail]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,9 +39,15 @@ export default function StudentDeveloperInquiryPage({
         개발자에게 문의하기
       </h1>
 
-      <form className="mt-[39px] flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
+      <form
+        className="mt-[39px] flex min-h-0 flex-1 flex-col"
+        onSubmit={handleSubmit}
+      >
         <div className="flex flex-col gap-[10px]">
-          <label className="block text-[15px] leading-[1.5]" htmlFor="inquiry-type">
+          <label
+            className="block text-[15px] leading-[1.5]"
+            htmlFor="inquiry-type"
+          >
             문의유형
           </label>
           <div className="relative">
@@ -65,7 +68,10 @@ export default function StudentDeveloperInquiryPage({
             />
           </div>
 
-          <label className="block text-[15px] leading-[1.5]" htmlFor="inquiry-email">
+          <label
+            className="block text-[15px] leading-[1.5]"
+            htmlFor="inquiry-email"
+          >
             답변 받을 이메일
           </label>
           <input
@@ -75,10 +81,13 @@ export default function StudentDeveloperInquiryPage({
             required
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => setEditedEmail(event.target.value)}
           />
 
-          <label className="block text-[15px] leading-[1.5]" htmlFor="inquiry-title">
+          <label
+            className="block text-[15px] leading-[1.5]"
+            htmlFor="inquiry-title"
+          >
             제목
           </label>
           <input
@@ -91,7 +100,10 @@ export default function StudentDeveloperInquiryPage({
             onChange={(event) => setTitle(event.target.value)}
           />
 
-          <label className="block text-[15px] leading-[1.5]" htmlFor="inquiry-content">
+          <label
+            className="block text-[15px] leading-[1.5]"
+            htmlFor="inquiry-content"
+          >
             내용
           </label>
           <textarea
