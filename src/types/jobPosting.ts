@@ -6,7 +6,7 @@ export type JobPostingQueryStatus = Extract<
 export type JobPostingWageType = 'HOURLY' | 'MONTHLY';
 export type JobPostingDayOfWeek =
   'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
-export type RequiredKoreanLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
+export type RequiredKoreanLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'NONE';
 export type PreferredExperience =
   'NONE' | 'SIX_MONTHS_OR_MORE' | 'ONE_YEAR_OR_MORE';
 
@@ -97,3 +97,13 @@ export interface CloseJobPostingResponse {
   status: 'CLOSED';
   closedAt: string;
 }
+
+export type CreateJobPostingResponse = Omit<
+  JobPostingDetailResponse,
+  'workplaceAddress' | 'latitude' | 'longitude'
+> & { createdAt: string; convertedHourlyWage: number | null };
+
+export type UpdateJobPostingResponse = Omit<
+  JobPostingDetailResponse,
+  'workplaceAddress' | 'latitude' | 'longitude'
+> & { updatedAt: string; convertedHourlyWage: number | null };

@@ -15,6 +15,7 @@ interface EmployerMatchesContextValue {
     matchId: number,
     force?: boolean,
   ) => Promise<EmployerMatchDetailResponse>;
+  deleteMatches: (jobPostingId: number, matchIds?: number[]) => Promise<void>;
 }
 
 const EmployerMatchesContext =

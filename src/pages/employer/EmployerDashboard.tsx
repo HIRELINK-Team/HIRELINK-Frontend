@@ -239,7 +239,7 @@ function ApplicantList({
               />
             )}
             <strong className="text-base font-medium text-[#171719]">
-              {applicant.applicantName}
+              {applicant.applicantName ?? '유학생 정보 없음'}
             </strong>
             <span className="text-base font-medium text-[#70737c]">
               {applicant.nationality}
@@ -248,13 +248,13 @@ function ApplicantList({
               {applicant.visaType}
             </span>
             <span className="mx-auto rounded-md bg-[#dcece8] px-2 py-1 text-base font-semibold text-[#007c66]">
-              {applicant.matchScore}%
+              {applicant.matchScore === null ? '—' : `${applicant.matchScore}%`}
             </span>
             <div className="text-base font-medium text-[#171719]">
               {deadline ? <CountdownTimer expiresAt={deadline} /> : '-'}
             </div>
             <div className="flex items-center justify-end gap-2">
-              {isReviewing && (
+              {isReviewing && !applicant.studentDataMasked && (
                 <>
                   <OutlineButton
                     onClick={() => onAction('REJECT', dashboardApplicant)}
@@ -664,7 +664,7 @@ function EmployerDashboard() {
       {applicantAction && (
         <ApplicantActionModal
           action={applicantAction.action}
-          applicantName={applicantAction.applicant.application.applicantName}
+          applicantName={applicantAction.applicant.application.applicantName ?? '유학생 정보 없음'}
           isSubmitting={
             isConfirmingAction ||
             mutatingApplicationIds.includes(

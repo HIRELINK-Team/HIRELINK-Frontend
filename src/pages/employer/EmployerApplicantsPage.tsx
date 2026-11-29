@@ -428,7 +428,7 @@ function EmployerApplicantsPage() {
       {pendingAction && (
         <ApplicantActionModal
           action={pendingAction.type}
-          applicantName={pendingAction.applicant.applicantName}
+          applicantName={pendingAction.applicant.applicantName ?? '유학생 정보 없음'}
           isSubmitting={isConfirmingAction}
           onCancel={() => setPendingAction(null)}
           onConfirm={handleConfirmAction}

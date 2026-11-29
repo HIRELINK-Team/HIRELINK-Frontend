@@ -43,7 +43,7 @@ function getMatchErrorMessage(error: unknown) {
 function EmployerHiredStudentsPage() {
   const navigate = useNavigate();
   const { jobs, loadJobs } = useEmployerJobs();
-  const { matches, matchDetails, loadMatches, loadMatchDetail } = useEmployerMatches();
+  const { matches, matchDetails, loadMatches, loadMatchDetail, deleteMatches } = useEmployerMatches();
   const [selectedJobValue, setSelectedJobValue] =
     useState<string>(ALL_JOBS_VALUE);
   const [isJobSelectOpen, setIsJobSelectOpen] = useState(false);
@@ -52,8 +52,10 @@ function EmployerHiredStudentsPage() {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [deletedDemoIds, setDeletedDemoIds] = useState<number[]>(readDemoDeletedIds);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isDeleteSuccess, setIsDeleteSuccess] = useState(false);
   const visibleMatches = useMemo(() => IS_DEMO_MODE ? matches.filter((match) => !deletedDemoIds.includes(match.matchId)) : matches, [matches, deletedDemoIds]);
 
   useEffect(() => {
@@ -122,10 +124,45 @@ function EmployerHiredStudentsPage() {
     const nextIds = [...new Set([...deletedDemoIds, ...selectedIds])];
     try { sessionStorage.setItem(DEMO_DELETED_MATCHES_KEY, JSON.stringify(nextIds)); } catch { /* 세션 저장을 사용할 수 없으면 현재 화면에만 반영합니다. */ }
     setDeletedDemoIds(nextIds);
+    setIsDeleteSuccess(true);
     setToastMessage(`${selectedIds.length}명을 삭제했어요`);
     setSelectedIds([]);
     setSelecting(false);
     setIsDeleteOpen(false);
+  };
+
+  const handleDelete = async () => {
+    if (isDeleting || selectedIds.length === 0) return;
+    if (IS_DEMO_MODE) {
+      handleDemoDelete();
+      return;
+    }
+    setIsDeleting(true);
+    const deletedCount = selectedIds.length;
+    try {
+      const groups = new Map<number, number[]>();
+      for (const match of visibleMatches) {
+        if (!selectedIds.includes(match.matchId)) continue;
+        groups.set(match.jobPostingId, [...(groups.get(match.jobPostingId) ?? []), match.matchId]);
+      }
+      for (const [jobPostingId, ids] of groups) {
+        const deleteAll = !selecting && selectedJobValue !== ALL_JOBS_VALUE;
+        await deleteMatches(jobPostingId, deleteAll ? undefined : ids);
+        setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
+      }
+      setIsDeleteOpen(false);
+      setSelecting(false);
+      setSelectedIds([]);
+      setIsDeleteSuccess(true);
+      setToastMessage(`${deletedCount}명을 삭제했어요`);
+      void loadMatches(selectedJobValue === ALL_JOBS_VALUE ? undefined : Number(selectedJobValue), true)
+        .catch(() => undefined);
+    } catch (error: unknown) {
+      setIsDeleteSuccess(false);
+      setToastMessage(getApiErrorResponse(error)?.message ?? '채용 유학생을 삭제하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -201,8 +238,8 @@ function EmployerHiredStudentsPage() {
           </div>
         )}
       </section>
-      {isDeleteOpen && <ConfirmModal title={`채용 유학생 ${selectedIds.length}명을 ${selecting ? '' : '모두 '}삭제할까요?`} cancelLabel="취소" confirmLabel={selecting ? '삭제' : '모두 삭제'} isConfirmDisabled={!IS_DEMO_MODE} onCancel={() => setIsDeleteOpen(false)} onConfirm={handleDemoDelete}><p className="mt-4 text-sm text-[#707577]">{IS_DEMO_MODE ? '데모 목록에서 삭제됩니다. 실제 데이터에는 영향을 주지 않아요.' : '삭제 API가 연결되지 않아 현재 삭제할 수 없어요.'}</p></ConfirmModal>}
-      {toastMessage && <Toast message={toastMessage} variant="success" />}
+      {isDeleteOpen && <ConfirmModal title={`채용 유학생 ${selectedIds.length}명을 ${selecting ? '' : '모두 '}삭제할까요?`} cancelLabel="취소" confirmLabel={isDeleting ? '삭제 중' : selecting ? '삭제' : '모두 삭제'} isConfirmDisabled={isDeleting || selectedIds.length === 0} isCancelDisabled={isDeleting} onCancel={() => setIsDeleteOpen(false)} onConfirm={() => void handleDelete()}><p className="mt-4 text-sm text-[#707577]">{IS_DEMO_MODE ? '데모 목록에서 삭제됩니다. 실제 데이터에는 영향을 주지 않아요.' : '선택한 채용 정보가 채용 완료 목록과 상세에서 삭제됩니다.'}</p></ConfirmModal>}
+      {toastMessage && <Toast message={toastMessage} variant={isDeleteSuccess ? 'success' : 'default'} />}
     </div>
   );
 }

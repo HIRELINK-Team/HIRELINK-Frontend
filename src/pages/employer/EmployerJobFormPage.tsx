@@ -76,8 +76,6 @@ function buildCreateRequest(
   if (values.salary) request.wageAmount = Number(values.salary);
   if (values.startDate) request.workStartDate = values.startDate;
   if (values.koreanLevel) request.requiredKoreanLevel = values.koreanLevel;
-  if (values.preferredExperience)
-    request.preferredExperience = values.preferredExperience;
   if (values.deadline) request.applicationDeadlineDate = values.deadline;
   request.workTimeNegotiable = values.isScheduleNegotiable;
   if (workTimes.length > 0) request.workTimes = workTimes;
@@ -120,12 +118,6 @@ function buildUpdateRequest(
   }
   if (values.koreanLevel && values.koreanLevel !== initialValues.koreanLevel) {
     request.requiredKoreanLevel = values.koreanLevel;
-  }
-  if (
-    values.preferredExperience &&
-    values.preferredExperience !== initialValues.preferredExperience
-  ) {
-    request.preferredExperience = values.preferredExperience;
   }
   if (values.deadline && values.deadline !== initialValues.deadline) {
     request.applicationDeadlineDate = values.deadline;

@@ -7,14 +7,15 @@ export type EmployerApplicationStatus = EmployerApplicationListStatus | 'ENDED';
 
 export interface EmployerApplicationListItem {
   applicationId: number;
-  status: EmployerApplicationListStatus;
-  applicantName: string;
+  status: EmployerApplicationStatus;
+  studentDataMasked?: boolean;
+  applicantName: string | null;
   profileImageUrl: string | null;
-  nationality: string;
-  visaType: string;
+  nationality: string | null;
+  visaType: string | null;
   topikLevel: number | null;
-  matchScore: number;
-  desiredStartDate: string;
+  matchScore: number | null;
+  desiredStartDate: string | null;
   appliedAt: string;
   employerResponseDeadline: string | null;
   offerId: number | null;
@@ -33,7 +34,7 @@ export interface EmployerApplicationListResponse {
 }
 
 export interface EmployerApplicationListQuery {
-  status?: EmployerApplicationListStatus;
+  status?: EmployerApplicationStatus;
 }
 
 export interface EmployerApplicantCareer {
@@ -53,7 +54,8 @@ export interface EmployerApplicationDetailResponse {
   applicationId: number;
   jobPostingId: number;
   status: EmployerApplicationStatus;
-  desiredStartDate: string;
+  studentDataMasked?: boolean;
+  desiredStartDate: string | null;
   appliedAt: string;
   employerResponseDeadline: string | null;
   applicant: {
@@ -66,7 +68,7 @@ export interface EmployerApplicationDetailResponse {
     topikLevel: number | null;
     careers: EmployerApplicantCareer[];
     availableWorkTimes: EmployerApplicantWorkTime[];
-  };
+  } | null;
   jobRequirements: {
     workTimes: EmployerApplicantWorkTime[];
     wageAmount: number;
@@ -79,7 +81,7 @@ export interface EmployerApplicationDetailResponse {
     locationMatched: boolean;
     wageMatched: boolean;
     koreanLevelMatched: boolean;
-  };
+  } | null;
 }
 
 export interface RejectApplicationResponse {
@@ -92,7 +94,8 @@ export interface RejectApplicationResponse {
 export interface CreateEmploymentOfferResponse {
   offerId: number;
   applicationId: number;
-  status: 'PENDING';
+  offerStatus: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
+  applicationStatus: EmployerApplicationStatus;
   offeredAt: string;
   studentResponseDeadline: string;
 }

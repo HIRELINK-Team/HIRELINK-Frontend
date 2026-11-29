@@ -17,7 +17,8 @@ export interface EmployerMatchListItem {
   workplaceName: string;
   wageType: JobPostingWageType;
   wageAmount: number;
-  desiredStartDate: string;
+  desiredStartDate: string | null;
+  studentDataMasked?: boolean;
   matchedAt: string;
   student: EmployerMatchStudent | null;
 }
@@ -41,11 +42,16 @@ export interface EmployerMatchDetailResponse {
   wageType: JobPostingWageType;
   wageAmount: number;
   workTimes: JobPostingWorkTime[];
-  desiredStartDate: string;
+  desiredStartDate: string | null;
+  studentDataMasked?: boolean;
   matchedAt: string;
   contact: {
     name: string;
     phoneNumber: string;
-  };
+  } | null;
   student: EmployerMatchStudent | null;
+}
+
+export interface DeleteEmployerMatchesRequest {
+  matchIds: number[];
 }

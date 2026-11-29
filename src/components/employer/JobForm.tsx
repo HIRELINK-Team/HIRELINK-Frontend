@@ -135,8 +135,6 @@ function JobForm({
     if (!values.startDate) nextErrors.startDate = '근무 시작일을 선택해주세요.';
     if (!values.koreanLevel)
       nextErrors.koreanLevel = '한국어 수준을 선택해주세요.';
-    if (!values.preferredExperience)
-      nextErrors.preferredExperience = '우대 경력을 선택해주세요.';
     if (!values.deadline) nextErrors.deadline = '모집 마감일을 선택해주세요.';
     if (getWeeklyTotalHours(values.schedule) === 0) {
       nextErrors.schedule = '근무시간을 한 구간 이상 선택해주세요.';

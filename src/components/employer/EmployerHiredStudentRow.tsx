@@ -33,7 +33,8 @@ function EmployerHiredStudentRow({
   onSelect,
   onViewDetails,
 }: EmployerHiredStudentRowProps) {
-  const studentName = match.student?.name ?? detail?.contact.name ?? '유학생 정보 없음';
+  const contact = match.studentDataMasked ? null : detail?.contact;
+  const studentName = match.student?.name ?? contact?.name ?? '유학생 정보 없음';
   const schedule = detail?.workTimes.length
     ? formatApplicationWorkTimes(detail.workTimes).replace(/:00\b/g, '')
     : null;
@@ -56,7 +57,7 @@ function EmployerHiredStudentRow({
 
         <div className="min-w-0">
           <p className="text-xs text-[#70737c]">전화번호</p>
-          <p className="mt-1 text-base font-medium text-[#171719]">{detail?.contact.phoneNumber ? <PhoneNumber value={detail.contact.phoneNumber} /> : '—'}</p>
+          <p className="mt-1 text-base font-medium text-[#171719]">{contact?.phoneNumber ? <PhoneNumber value={contact.phoneNumber} /> : '—'}</p>
         </div>
 
       </div>
