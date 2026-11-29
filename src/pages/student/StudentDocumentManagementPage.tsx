@@ -333,7 +333,7 @@ export default function StudentDocumentManagementPage({
     ) {
       try {
         const document = await getEnrollmentCertificate();
-        enrollmentRegistered = true;
+        enrollmentRegistered = document !== null;
         setEnrollmentLookup({ status: 'loaded', document });
       } catch (error) {
         if (getApiErrorStatus(error) === 404) {
@@ -381,15 +381,21 @@ export default function StudentDocumentManagementPage({
     }));
     onDocumentComplete?.(documentId, registeredAt);
 
-    const nextCompletion = {
+    const previousCompletion = {
       'alien-registration-card': isAlienRegistrationRegistered,
       'enrollment-certificate': enrollmentRegistered,
       transcript: isTranscriptRegistered,
       'topik-transcript': isTopikRegistered,
+    };
+    const nextCompletion = {
+      ...previousCompletion,
       [documentId]: true,
     };
 
-    if (Object.values(nextCompletion).every(Boolean)) {
+    if (
+      !Object.values(previousCompletion).every(Boolean) &&
+      Object.values(nextCompletion).every(Boolean)
+    ) {
       documentCompletionPending.current = false;
       setView('badge-issued');
       return;
