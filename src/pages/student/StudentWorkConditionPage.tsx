@@ -1,9 +1,17 @@
+import { useEffect, useState } from 'react';
+
 import backIcon from '../../assets/icons/student/documents/back.svg';
 import { useTranslation } from 'react-i18next';
 import { mapStudentProfileResponseToValues } from '../../adapters/studentProfile';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
 import type { StudentNavigationTab } from '../../types/studentHome';
 import type { StudentProfileResponse } from '../../types/studentProfile';
+import { getWorkingConditions } from '../../api/student/workingConditions';
+import { getApiErrorResponse } from '../../api/errors';
+import type {
+  WorkingConditions,
+  WorkingPeriodLimit,
+} from '../../types/studentWorkingConditions';
 
 type StudentWorkConditionPageProps = {
   onBack?: () => void;
@@ -16,7 +24,45 @@ export default function StudentWorkConditionPage({
   onTabChange,
   studentProfile = null,
 }: StudentWorkConditionPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [conditions, setConditions] = useState<WorkingConditions | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    void getWorkingConditions()
+      .then((result) => {
+        if (active) setConditions(result);
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setError(
+            getApiErrorResponse(reason)?.message ??
+              (i18n.resolvedLanguage === 'en'
+                ? 'Unable to load working conditions.'
+                : '근무 가능 조건을 불러오지 못했어요.'),
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [i18n.resolvedLanguage]);
+  const formatLimit = (limit: WorkingPeriodLimit) => {
+    if (limit.type === 'NO_TIME_CAP')
+      return i18n.resolvedLanguage === 'en' ? 'No time cap' : '시간 상한 없음';
+    if (limit.type === 'SHARED_WEEKLY_LIMIT') {
+      const hours = conditions?.estimate.combinedWeeklyLimitHours;
+      return hours == null
+        ? '-'
+        : i18n.resolvedLanguage === 'en'
+          ? `${hours} hours/week combined`
+          : `공통 주 ${hours}시간`;
+    }
+    return limit.hours == null
+      ? '-'
+      : i18n.resolvedLanguage === 'en'
+        ? `${limit.hours} hours/week`
+        : `주 ${limit.hours}시간`;
+  };
   const profileValues = studentProfile
     ? mapStudentProfileResponseToValues(studentProfile)
     : undefined;
@@ -51,17 +97,40 @@ export default function StudentWorkConditionPage({
           </div>
         </section>
 
-        <section className="mt-[14px] overflow-hidden rounded-[20px] bg-white px-[30px] pt-[19px] pb-[19px] shadow-[1px_1px_20px_rgba(0,0,0,0.04)]">
-          <h2 className="m-0 text-[15px] leading-[1.5] font-semibold">
-            {t('my.workCondition.hours')}
-          </h2>
-          <InfoRow label={t('my.workCondition.semester')} value={t('my.workCondition.semesterValue')} />
-          <InfoRow label={t('my.workCondition.vacation')} value={t('my.workCondition.conditional')} />
-          <InfoRow label={t('my.workCondition.weekends')} value={t('my.workCondition.conditional')} />
-          <p className="m-0 mt-[12px] text-[12px] leading-[1.5] text-[#8B95A1]">
-            {t('my.workCondition.hoursDisclaimer')}
-          </p>
-        </section>
+        <InfoRow
+  label={t('my.workCondition.semester')}
+  value={
+    conditions ? formatLimit(conditions.estimate.termWeekdays) : '-'
+  }
+/>
+
+<InfoRow
+  label={t('my.workCondition.vacation')}
+  value={
+    conditions ? formatLimit(conditions.estimate.vacations) : '-'
+  }
+/>
+
+<InfoRow
+  label={t('my.workCondition.weekends')}
+  value={
+    conditions
+      ? formatLimit(conditions.estimate.weekendsAndHolidays)
+      : '-'
+  }
+/>
+
+<p className="m-0 mt-[12px] text-[12px] leading-[1.5] text-[#8B95A1]">
+  {conditions?.notice && i18n.resolvedLanguage !== 'en'
+    ? conditions.notice
+    : t('my.workCondition.hoursDisclaimer')}
+</p>
+
+{error ? (
+  <p role="alert" className="mt-2 text-[12px] text-[#D13A3A]">
+    {error}
+  </p>
+) : null}
       </div>
 
       <StudentBottomNavigation

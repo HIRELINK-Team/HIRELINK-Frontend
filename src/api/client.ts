@@ -1,13 +1,14 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 import { API_BASE_URL } from './baseClient';
-import { getAccessToken } from './accessToken';
+import { getAccessToken, getAuthSessionVersion } from './accessToken';
 import { refreshSessionOnce } from './authSession';
 import type { ApiErrorResponse } from '../types/auth';
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _accessToken?: string;
   _retry?: boolean;
+  _sessionVersion?: number;
 }
 
 type AccessTokenRefreshHandler = () => Promise<string>;
@@ -41,6 +42,7 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   const accessToken = getAccessToken();
   const request = config as RetryableRequestConfig;
+  request._sessionVersion ??= getAuthSessionVersion();
 
   if (accessToken) {
     config.headers.set('Authorization', `Bearer ${accessToken}`);
@@ -68,6 +70,9 @@ apiClient.interceptors.response.use(
 
     request._retry = true;
 
+    if (request._sessionVersion !== getAuthSessionVersion())
+      return Promise.reject(error);
+
     try {
       const currentAccessToken = getAccessToken();
 
@@ -85,6 +90,8 @@ apiClient.interceptors.response.use(
         await refreshSessionOnce();
       }
 
+      if (request._sessionVersion !== getAuthSessionVersion())
+        return Promise.reject(error);
       return apiClient.request(request);
     } catch {
       return Promise.reject(error);

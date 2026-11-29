@@ -7,6 +7,9 @@ type TopikReviewProps = {
   onBack: () => void;
   onRetry: () => void;
   onConfirm: () => void;
+  level?: string;
+  isConfirming?: boolean;
+  errorMessage?: string | null;
 };
 
 const REVIEW_FIELDS = [
@@ -21,7 +24,10 @@ export function TopikReview(props: TopikReviewProps) {
   return (
     <DocumentRecognitionReview
       documentTitle={t('my.documents.topik')}
-      fields={REVIEW_FIELDS.map((field) => ({ ...field, label: t('my.documentFlow.topikLevel') }))}
+      fields={(props.level === undefined
+        ? REVIEW_FIELDS
+        : [{ label: '', value: props.level }]
+      ).map((field) => ({ ...field, label: t('my.documentFlow.topikLevel') }))}
       scanIcon={scanIcon}
       {...props}
     />

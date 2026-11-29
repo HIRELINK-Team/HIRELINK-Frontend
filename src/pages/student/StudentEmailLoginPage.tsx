@@ -44,8 +44,17 @@ export default function StudentEmailLoginPage({
         ? error.response?.data.message
         : undefined;
 
+      const isLocalLoginForbidden =
+        axios.isAxiosError<ApiErrorResponse>(error) &&
+        error.response?.status === 403 &&
+        error.response.data?.code === 'FORBIDDEN';
       setErrorMessage(
-        responseMessage ?? '로그인에 실패했어요. 잠시 후 다시 시도해주세요.',
+        isLocalLoginForbidden
+          ? '이메일 로그인은 허용된 계정만 이용할 수 있어요. 소셜 로그인을 이용해 주세요.'
+          : (responseMessage ??
+              (error instanceof Error && !axios.isAxiosError(error)
+                ? error.message
+                : '로그인에 실패했어요. 잠시 후 다시 시도해주세요.')),
       );
     } finally {
       setIsLoading(false);

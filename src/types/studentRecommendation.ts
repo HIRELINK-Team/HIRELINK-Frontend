@@ -7,20 +7,24 @@ export type StudentRecommendationWorkTime = {
   endTime: string;
 };
 
-export type StudentRecommendation = {
-  applicationId: number | null;
-  applicationStatus: 'WAITING_RESPONSE' | 'OFFERED' | null;
+type RecommendationFields = {
   recommendationId: number;
   jobPostingId: number;
   rank: number;
   jobTitle: string;
   workplaceName: string;
   workplaceAddress: string;
-  wageType: SalaryType;
   wageAmount: number;
   workTimes: StudentRecommendationWorkTime[];
   matchScore: number;
   recommendationReasons: string[];
+};
+
+export type StudentRecommendation = RecommendationFields & {
+  applicationId?: number | null;
+  applicationStatus?:
+    'WAITING_RESPONSE' | 'OFFERED' | 'COMPLETED' | 'ENDED' | null;
+  wageType: SalaryType;
 };
 
 export type StudentRecommendationsResponse = {
@@ -43,7 +47,8 @@ export type StudentRecommendationRefreshResponse = {
   refreshed: boolean;
 };
 
-export type StudentRecommendationDetailResponse = StudentRecommendation & {
+export type StudentRecommendationDetailResponse = RecommendationFields & {
   batchId: number;
   generatedAt: string;
+  wageType: string;
 };

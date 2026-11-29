@@ -11,17 +11,49 @@ import {
   useParams,
 } from 'react-router-dom';
 
-import { getAccessToken, setAccessToken } from './api/accessToken';
+import {
+  getAccessToken,
+  getAuthSessionVersion,
+  setAccessToken,
+  subscribeToAccessTokenChange,
+} from './api/accessToken';
+import { apiClient } from './api/client';
+import { getOnboardingStatus } from './api/onboarding';
+import {
+  clearStudentSocialSignup,
+  clearPendingStudentSocialLogin,
+  getSocialAuthResult,
+  getStudentSocialSignupTerms,
+  hasPendingStudentSocialLogin,
+  hasStudentSocialSignup,
+  markStudentSocialSignup,
+  saveStudentSocialSignupTerms,
+  startStudentSocialLogin,
+} from './api/socialAuth';
+import { completeStudentOnboarding } from './api/student/onboarding';
+import {
+  claimStayExpirationNotice,
+  type StayExpirationNotice,
+} from './api/student/studentRegistrationRenewal';
 import LandingPage from './pages/LandingPage';
 import {
-  createStudentProfile,
   loginStudent,
   refreshAccessToken,
   signupStudent,
+  getMyTermAgreements,
   updateMyTermAgreements,
 } from './api/student';
 import { getApiErrorResponse } from './api/errors';
 import {
+  mapStudentSocialTermAgreements,
+  mapStudentSocialTerms,
+} from './adapters/socialTerms';
+import {
+  buildGeneralStudentAgreements,
+  mapGeneralStudentTerms,
+} from './adapters/studentTermAgreements';
+import {
+  hasUnrepresentableWorkTimes,
   mapIndustrySelectionToUpdateRequest,
   mapPriorityOrderToUpdateRequest,
   mapStudentMatchingPreferencesToUiState,
@@ -41,10 +73,14 @@ import {
   mapStudentProfileResponseToValues,
   mapStudentProfileValuesToUpdateRequest,
 } from './adapters/studentProfile';
-import { mapStudentRecommendationToRecommendedJob } from './adapters/studentRecommendations';
+import {
+  mapStudentRecommendationToRecommendedJob,
+  mergeRecommendationApplicationState,
+} from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
+import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
 import { studentDataSource } from './services/studentDataSource';
 import AuthProvider from './components/auth/AuthProvider';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -87,6 +123,7 @@ import StudentNotificationSettingsPage from './pages/student/StudentNotification
 import StudentOnboardingPage, {
   type PhoneVerificationPreview,
 } from './pages/student/StudentOnboardingPage';
+import StudentSocialRegistrationPage from './pages/student/StudentSocialRegistrationPage';
 import StudentProfileManagementPage, {
   type ProfileDetailView,
   type StudentProfileEditField,
@@ -94,8 +131,14 @@ import StudentProfileManagementPage, {
 } from './pages/student/StudentProfileManagementPage';
 import StudentProfileEditPage from './pages/student/StudentProfileEditPage';
 import StudentTermsPrivacyPage, { type TermsItemId } from './pages/student/StudentTermsPrivacyPage';
-import StudentTermsAgreementPage, { StudentTermDetail, type DetailId } from './pages/student/StudentTermsAgreementPage';
+import StudentTermsAgreementPage, {
+  StudentTermDetail,
+  type DetailId,
+  type StudentOnboardingTermAgreements,
+} from './pages/student/StudentTermsAgreementPage';
 import { LocationServiceTermsPage } from './components/student/onboarding/LocationServiceTermsPage';
+import type { SocialSignupTerm } from './types/socialTerms';
+import type { TermOverview } from './types/termAgreement';
 import StudentWorkConditionPage from './pages/student/StudentWorkConditionPage';
 import StudentWithdrawalPage from './pages/student/StudentWithdrawalPage';
 import { formatWorkAvailabilityRanges } from './utils/formatWorkAvailability';
@@ -119,6 +162,7 @@ import type {
 import type { StudentMyMenuId } from './types/studentMy';
 import type { StudentEmploymentMatchContact } from './types/studentMatch';
 import type {
+  StudentProfileCareerInput,
   StudentProfileResponse,
   StudentProfileUpdateResponse,
 } from './types/studentProfile';
@@ -137,6 +181,7 @@ const PUBLIC_STUDENT_ROUTES = new Set([
   '/student/entry',
   '/student/login',
   '/student/signup',
+  '/student/onboarding/terms',
 ]);
 
 const STUDENT_TAB_ROUTES: Record<StudentNavigationTab, string> = {
@@ -294,8 +339,9 @@ type StudentProfileRouteContext = {
   isProfileUnavailable: boolean;
   profileValues: StudentProfileValues;
   preferredLocation: StudentPreferredLocation | null;
-  setCareers: (careers: readonly StudentCareerResponse[]) => void;
-  setPhoneNumber: (phoneNumber: string) => void;
+  saveCareers: (
+    careers: readonly StudentProfileCareerInput[],
+  ) => Promise<readonly StudentCareerResponse[] | null>;
   setPreferredLocation: (location: StudentPreferredLocation) => void;
   saveProfile: (
     view: ProfileDetailView,
@@ -315,7 +361,7 @@ function isStudentProfileResponse(
   return (
     typeof profile.studentId === 'number' &&
     typeof profile.name === 'string' &&
-    typeof profile.email === 'string' &&
+    (typeof profile.email === 'string' || profile.email === null) &&
     typeof profile.phoneNumber === 'string' &&
     typeof profile.birthDate === 'string' &&
     typeof profile.nationality === 'string' &&
@@ -328,6 +374,10 @@ function isStudentProfileResponse(
       profile.enrollmentStartDate === null) &&
     (typeof profile.studyProgramId === 'number' ||
       profile.studyProgramId === null) &&
+    (['ASSOCIATE', 'BACHELOR', 'MASTER', 'DOCTORATE', 'EXCHANGE'].includes(
+      String(profile.studyProgram),
+    ) ||
+      profile.studyProgram === null) &&
     (typeof profile.gradeLevel === 'number' || profile.gradeLevel === null) &&
     (typeof profile.academicState === 'string' ||
       profile.academicState === null) &&
@@ -356,7 +406,7 @@ function isStudentProfileUpdateResponse(
   return (
     typeof profile.studentId === 'number' &&
     typeof profile.name === 'string' &&
-    typeof profile.email === 'string' &&
+    (typeof profile.email === 'string' || profile.email === null) &&
     typeof profile.phoneNumber === 'string' &&
     typeof profile.birthDate === 'string' &&
     typeof profile.nationality === 'string' &&
@@ -367,6 +417,10 @@ function isStudentProfileUpdateResponse(
       profile.universityName === null) &&
     (typeof profile.studyProgramId === 'number' ||
       profile.studyProgramId === null) &&
+    (['ASSOCIATE', 'BACHELOR', 'MASTER', 'DOCTORATE', 'EXCHANGE'].includes(
+      String(profile.studyProgram),
+    ) ||
+      profile.studyProgram === null) &&
     (typeof profile.gradeLevel === 'number' || profile.gradeLevel === null) &&
     (typeof profile.academicState === 'string' ||
       profile.academicState === null) &&
@@ -416,7 +470,6 @@ type MatchingConditionRouteContext = {
   businessTypeFlexible: boolean;
   hasChanges: boolean;
   isMatchingPreferencesLoading: boolean;
-  minimumHourlyWage: number | null;
   otherIndustry: string;
   priorityOrder: MatchingPriorityId[];
   selectedIndustries: IndustryId[];
@@ -509,9 +562,31 @@ function formatMatchingConditionWorkTime(workAvailability: WorkAvailability) {
 
 function StudentSessionBootstrap() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [isSessionRestored, setIsSessionRestored] = useState<boolean | null>(
     () => (IS_DEMO_MODE || getAccessToken() ? true : null),
   );
+
+  useEffect(() => {
+    const interceptorId = apiClient.interceptors.response.use(
+      undefined,
+      (error: unknown) => {
+        if (
+          !location.pathname.startsWith('/student/onboarding') &&
+          axios.isAxiosError(error) &&
+          error.response?.status === 403 &&
+          error.response.data?.code === 'ONBOARDING_REQUIRED' &&
+          error.config?.url === '/students/me/profile'
+        ) {
+          navigate('/student/onboarding', { replace: true });
+        }
+
+        return Promise.reject(error);
+      },
+    );
+
+    return () => apiClient.interceptors.response.eject(interceptorId);
+  }, [location.pathname, navigate]);
 
   useEffect(() => {
     let isActive = true;
@@ -543,7 +618,20 @@ function StudentSessionBootstrap() {
     return null;
   }
 
-  if (!isSessionRestored && !PUBLIC_STUDENT_ROUTES.has(location.pathname)) {
+  const isSocialPhoneStep =
+    hasStudentSocialSignup() &&
+    location.pathname === '/student/onboarding' &&
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'initialStep' in location.state &&
+    (location.state.initialStep === 'phone' ||
+      location.state.initialStep === 'socialRegistration');
+  if (
+    !isSessionRestored &&
+    !getAccessToken() &&
+    !PUBLIC_STUDENT_ROUTES.has(location.pathname) &&
+    !isSocialPhoneStep
+  ) {
     return (
       <Navigate
         replace
@@ -562,17 +650,110 @@ function StudentSplashRoute() {
   return <Navigate replace to="/student/entry" />;
 }
 
+function StudentSocialAuthCallback() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let isActive = true;
+
+    const handleResult = async () => {
+      try {
+        await Promise.resolve();
+        if (!isActive) return;
+        const errorCode = new URLSearchParams(window.location.search).get(
+          'error',
+        );
+        if (errorCode) throw new Error(errorCode);
+        if (!hasPendingStudentSocialLogin())
+          throw new Error('INVALID_SOCIAL_SESSION');
+        const result = await getSocialAuthResult();
+        if (!isActive) return;
+        if (result.role !== 'STUDENT') throw new Error('SOCIAL_ROLE_MISMATCH');
+        if (result.status === 'SIGNUP_REQUIRED') {
+          markStudentSocialSignup();
+          clearPendingStudentSocialLogin();
+          navigate('/student/onboarding/terms', {
+            replace: true,
+            state: { fromStudentEntry: true },
+          });
+        } else if (
+          result.status === 'LOGIN' &&
+          result.login?.role === 'STUDENT' &&
+          result.login.accessToken
+        ) {
+          setAccessToken(result.login.accessToken);
+          const onboarding = await getOnboardingStatus();
+          if (!isActive) return;
+          if (onboarding.role !== 'STUDENT')
+            throw new Error('SOCIAL_ROLE_MISMATCH');
+          if (
+            onboarding.status === 'REQUIRED' &&
+            onboarding.nextStep === 'BASIC_INFORMATION'
+          ) {
+            clearPendingStudentSocialLogin();
+            navigate('/student/onboarding', {
+              replace: true,
+              state: { initialStep: 'birthYear' },
+            });
+          } else if (
+            onboarding.status === 'COMPLETED' &&
+            onboarding.nextStep === 'NONE'
+          ) {
+            clearPendingStudentSocialLogin();
+            navigate('/student/home', { replace: true });
+          } else if (
+            onboarding.status === 'NOT_APPLICABLE' &&
+            onboarding.nextStep === 'EXISTING_FLOW'
+          ) {
+            try {
+              await studentDataSource.getProfile();
+              if (!isActive) return;
+              clearPendingStudentSocialLogin();
+              navigate('/student/home', { replace: true });
+            } catch (error) {
+              if (!axios.isAxiosError(error) || error.response?.status !== 404)
+                throw error;
+              if (!isActive) return;
+              clearPendingStudentSocialLogin();
+              navigate('/student/onboarding', { replace: true });
+            }
+          } else {
+            throw new Error('INVALID_ONBOARDING_STATUS');
+          }
+        } else {
+          throw new Error('INVALID_SOCIAL_AUTH_RESULT');
+        }
+      } catch (error) {
+        if (!isActive) return;
+        clearPendingStudentSocialLogin();
+        const code = error instanceof Error ? error.message : '';
+        window.alert(
+          code === 'SOCIAL_ROLE_MISMATCH'
+            ? '유학생 계정으로 로그인해 주세요.'
+            : code === 'WITHDRAWN_ACCOUNT'
+              ? '탈퇴한 계정으로 로그인할 수 없어요.'
+              : '소셜 로그인에 실패했어요. 다시 시도해 주세요.',
+        );
+        navigate('/student/login', { replace: true });
+      }
+    };
+
+    void handleResult();
+    return () => {
+      isActive = false;
+    };
+  }, [navigate]);
+
+  return <div aria-busy="true" />;
+}
+
 function StudentEntryRoute() {
   const navigate = useNavigate();
 
   return (
     <StudentEntryOnboardingPage
       onEmailLogin={() => navigate('/student/login')}
-      onStart={() =>
-        navigate('/student/onboarding/terms', {
-          state: { fromStudentEntry: true },
-        })
-      }
+      onStart={startStudentSocialLogin}
     />
   );
 }
@@ -584,6 +765,7 @@ function StudentLoginRoute() {
     <StudentEmailLoginPage
       onBack={() => navigate('/student/entry')}
       onLogin={async (request) => {
+        clearStudentSocialSignup();
         if (IS_DEMO_MODE) {
           navigate('/student/home');
           return;
@@ -596,20 +778,35 @@ function StudentLoginRoute() {
 
         setAccessToken(response.accessToken);
 
-        try {
-          await studentDataSource.getProfile();
-          navigate('/student/home');
-        } catch (error) {
-          if (axios.isAxiosError(error) && error.response?.status === 404) {
-            navigate('/student/onboarding');
-            return;
-          }
+        const onboarding = await getOnboardingStatus();
+        if (onboarding.role !== 'STUDENT') {
+          throw new Error('유학생 온보딩 상태를 확인할 수 없습니다.');
+        }
 
-          throw error;
+        if (onboarding.status === 'REQUIRED') {
+          navigate('/student/onboarding');
+        } else if (onboarding.status === 'COMPLETED') {
+          navigate('/student/home');
+        } else if (
+          onboarding.status === 'NOT_APPLICABLE' &&
+          onboarding.nextStep === 'EXISTING_FLOW'
+        ) {
+          try {
+            await studentDataSource.getProfile();
+            navigate('/student/home');
+          } catch (error) {
+            if (axios.isAxiosError(error) && error.response?.status === 404) {
+              navigate('/student/onboarding');
+            } else {
+              throw error;
+            }
+          }
+        } else {
+          throw new Error('유학생 온보딩 상태를 확인할 수 없습니다.');
         }
       }}
       onSignup={() => navigate('/student/signup')}
-      onSocialLogin={() => navigate('/student/onboarding')}
+      onSocialLogin={startStudentSocialLogin}
     />
   );
 }
@@ -621,6 +818,7 @@ function StudentSignupRoute() {
     <StudentEmailSignupPage
       onBack={() => navigate('/student/login')}
       onSignup={async (request) => {
+        clearStudentSocialSignup();
         if (IS_DEMO_MODE) {
           navigate('/student/onboarding/terms');
           return;
@@ -637,6 +835,38 @@ function StudentSignupRoute() {
 function StudentTermsAgreementRoute() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [isSocialSignup] = useState(hasStudentSocialSignup);
+  const [socialTerms, setSocialTerms] = useState<SocialSignupTerm[] | null>(
+    null,
+  );
+  const [generalTerms, setGeneralTerms] = useState<TermOverview[] | null>(null);
+  const [termsLoadError, setTermsLoadError] = useState(false);
+  const [termsLoadAttempt, setTermsLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!isSocialSignup && IS_DEMO_MODE) return;
+    let isActive = true;
+    const request = isSocialSignup
+      ? getStudentSocialSignupTerms()
+      : getMyTermAgreements();
+    void request
+      .then(({ terms }) => {
+        if (isSocialSignup && !mapStudentSocialTerms(terms))
+          throw new Error('Unsupported social terms');
+        if (!isSocialSignup) mapGeneralStudentTerms(terms);
+        if (isActive) {
+          if (isSocialSignup) setSocialTerms(terms);
+          else setGeneralTerms(terms);
+          setTermsLoadError(false);
+        }
+      })
+      .catch(() => {
+        if (isActive) setTermsLoadError(true);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [isSocialSignup, termsLoadAttempt]);
 
   const cameFromStudentEntry =
     typeof location.state === 'object' &&
@@ -644,31 +874,121 @@ function StudentTermsAgreementRoute() {
     'fromStudentEntry' in location.state &&
     location.state.fromStudentEntry === true;
 
+  const mappedSocialTerms = socialTerms
+    ? mapStudentSocialTerms(socialTerms)
+    : null;
+  if (
+    (isSocialSignup && !mappedSocialTerms) ||
+    (!isSocialSignup && !IS_DEMO_MODE && !generalTerms)
+  ) {
+    return termsLoadError ? (
+      <main className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col items-center justify-center gap-4 bg-[#F5F5F5] px-6 text-center">
+        <p>약관을 불러오지 못했어요. 다시 시도해 주세요.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setTermsLoadError(false);
+            setTermsLoadAttempt((attempt) => attempt + 1);
+          }}
+        >
+          다시 시도
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            clearStudentSocialSignup();
+            navigate('/student/entry');
+          }}
+        >
+          처음으로
+        </button>
+      </main>
+    ) : (
+      <div aria-busy="true" />
+    );
+  }
+
+  const mappedGeneralTerms = generalTerms
+    ? mapGeneralStudentTerms(generalTerms)
+    : null;
+  const mappedTerms = mappedSocialTerms ?? mappedGeneralTerms;
+  const initialAgreements: StudentOnboardingTermAgreements | undefined =
+    mappedTerms
+      ? {
+          serviceTerms: false,
+          personalInformationCollection: false,
+          thirdPartyProvision: false,
+          uniqueIdentification: false,
+          marketing: false,
+          ...Object.fromEntries(
+            mappedTerms.map((term) => [term.agreementId, term.isAgreed]),
+          ),
+        }
+      : undefined;
+
   return (
     <StudentTermsAgreementPage
+      availableAgreementIds={mappedTerms?.map((term) => term.agreementId)}
+      requiredAgreementIds={mappedSocialTerms
+        ?.filter((term) => term.isRequired)
+        .map((term) => term.agreementId)}
+      initialAgreements={initialAgreements}
       onBack={() =>
         navigate(cameFromStudentEntry ? '/student/entry' : '/student/signup')
       }
       onContinue={async (agreements) => {
+        if (isSocialSignup && mappedSocialTerms) {
+          try {
+            const saved = await saveStudentSocialSignupTerms(
+              mapStudentSocialTermAgreements(mappedSocialTerms, agreements),
+            );
+            const savedTerms = mapStudentSocialTerms(saved.terms);
+            if (!savedTerms) throw new Error('Unsupported social terms');
+            const requiresRegistration = savedTerms.some(
+              (term) =>
+                term.agreementId === 'uniqueIdentification' && term.isRequired,
+            );
+            navigate('/student/onboarding', {
+              state: {
+                initialStep: requiresRegistration
+                  ? 'socialRegistration'
+                  : 'phone',
+              },
+            });
+            return;
+          } catch (error) {
+            const apiError = getApiErrorResponse(error);
+            if (
+              apiError?.code === 'INVALID_SOCIAL_SESSION' ||
+              apiError?.code === 'SOCIAL_ACCOUNT_ALREADY_REGISTERED'
+            ) {
+              clearStudentSocialSignup();
+              window.alert(
+                apiError.message ||
+                  '가입 정보가 만료되었어요. 다시 로그인해 주세요.',
+              );
+              navigate('/student/login', { replace: true });
+              return;
+            }
+            if (apiError?.code === 'TERM_VERSION_MISMATCH') {
+              throw new Error(
+                '약관 버전이 변경되었어요. 다시 로그인해 약관을 확인해 주세요.',
+                { cause: error },
+              );
+            }
+            throw new Error(
+              apiError?.message ||
+                '약관 동의를 저장하지 못했어요. 잠시 후 다시 시도해주세요.',
+              { cause: error },
+            );
+          }
+        }
         if (!IS_DEMO_MODE) {
-          await updateMyTermAgreements({
-            agreements: [
-              {
-                termTypeId: 1,
-                isAgreed: agreements.serviceTerms,
-              },
-              {
-                termTypeId: 2,
-                isAgreed:
-                  agreements.personalInformationCollection &&
-                  agreements.thirdPartyProvision,
-              },
-              {
-                termTypeId: 3,
-                isAgreed: agreements.marketing,
-              },
-            ],
-          });
+          if (!mappedGeneralTerms)
+            throw new Error('약관 목록을 불러오지 못했어요.');
+          await updateMyTermAgreements(
+            buildGeneralStudentAgreements(mappedGeneralTerms, agreements),
+          );
         }
 
         navigate('/student/onboarding');
@@ -680,6 +1000,8 @@ function StudentTermsAgreementRoute() {
 type StudentOnboardingRouteProps = {
   initialStep?:
     | 'verification'
+    | 'birthYear'
+    | 'phone'
     | 'industrySelection'
     | 'workTimeSelection'
     | 'workLocationSelection'
@@ -694,36 +1016,124 @@ function StudentOnboardingRoute({
   phoneVerificationPreview,
 }: StudentOnboardingRouteProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const requestedInitialStep =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'initialStep' in location.state &&
+    (location.state.initialStep === 'birthYear' ||
+      (hasStudentSocialSignup() && location.state.initialStep === 'phone'))
+      ? location.state.initialStep
+      : undefined;
+  const isSocialRegistration =
+    hasStudentSocialSignup() &&
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'initialStep' in location.state &&
+    location.state.initialStep === 'socialRegistration';
+
+  if (isSocialRegistration) {
+    return (
+      <StudentSocialRegistrationPage
+        onBack={() => navigate('/student/onboarding/terms')}
+        onComplete={() =>
+          navigate('/student/onboarding', {
+            replace: true,
+            state: { initialStep: 'phone' },
+          })
+        }
+        onSessionExpired={() => {
+          clearStudentSocialSignup();
+          navigate('/student/login', { replace: true });
+        }}
+      />
+    );
+  }
 
   return (
     <StudentOnboardingPage
-      enableCareerApi={!IS_DEMO_MODE}
-      initialStep={initialStep}
+      key={initialStep ?? requestedInitialStep ?? 'default'}
+      initialStep={initialStep ?? requestedInitialStep}
       initialWorkRadiusOpen={initialWorkRadiusOpen}
-      onBack={() => navigate('/student/entry')}
-      onComplete={async (requestBody) => {
-        if (IS_DEMO_MODE) {
-          await studentDataSource.updateProfile({ name: requestBody.name });
-          navigate('/student/home', { replace: true });
+      isSocialSignup={
+        hasStudentSocialSignup() && requestedInitialStep === 'phone'
+      }
+      onSocialRegistrationRequired={() =>
+        navigate('/student/onboarding', {
+          replace: true,
+          state: { initialStep: 'socialRegistration' },
+        })
+      }
+      onSocialSignupExpired={() => {
+        clearStudentSocialSignup();
+        navigate('/student/login', { replace: true });
+      }}
+      onSocialSignupComplete={async (response) => {
+        clearStudentSocialSignup();
+        if (response.role !== 'STUDENT' || !response.accessToken) {
+          window.alert(
+            '유학생 계정 정보를 확인하지 못했어요. 다시 로그인해 주세요.',
+          );
+          navigate('/student/login', { replace: true });
           return;
         }
-
+        setAccessToken(response.accessToken);
         try {
-          await createStudentProfile(requestBody);
-        } catch (error) {
-          // An existing student profile must still reflect the values entered again
-          // during onboarding instead of leaving the previous profile unchanged.
-          if (!axios.isAxiosError(error) || error.response?.status !== 409) {
-            throw error;
-          }
-
-          await studentDataSource.updateProfile({ name: requestBody.name });
-
-          const updatedProfile = await studentDataSource.getProfile();
-          if (updatedProfile.name !== requestBody.name) {
-            throw new Error('Student profile name was not updated.', {
-              cause: error,
+          const onboarding = await getOnboardingStatus();
+          if (onboarding.role !== 'STUDENT') throw new Error('Invalid role');
+          if (
+            onboarding.status === 'REQUIRED' &&
+            onboarding.nextStep === 'BASIC_INFORMATION'
+          ) {
+            navigate('/student/onboarding', {
+              replace: true,
+              state: { initialStep: 'birthYear' },
             });
+          } else if (
+            onboarding.status === 'COMPLETED' &&
+            onboarding.nextStep === 'NONE'
+          ) {
+            navigate('/student/home', { replace: true });
+          } else if (
+            onboarding.status === 'NOT_APPLICABLE' &&
+            onboarding.nextStep === 'EXISTING_FLOW'
+          ) {
+            try {
+              await studentDataSource.getProfile();
+              navigate('/student/home', { replace: true });
+            } catch (error) {
+              if (!axios.isAxiosError(error) || error.response?.status !== 404)
+                throw error;
+              navigate('/student/onboarding', { replace: true });
+            }
+          } else {
+            throw new Error('Invalid onboarding status');
+          }
+        } catch {
+          window.alert(
+            '계정은 생성되었지만 온보딩 상태를 확인하지 못했어요. 다시 로그인해 주세요.',
+          );
+          navigate('/student/login', { replace: true });
+        }
+      }}
+      onBack={() =>
+        navigate(
+          hasStudentSocialSignup()
+            ? '/student/onboarding/terms'
+            : '/student/entry',
+        )
+      }
+      onComplete={async (requestBody) => {
+        if (!IS_DEMO_MODE) {
+          try {
+            await completeStudentOnboarding(requestBody);
+          } catch (error) {
+            if (
+              getApiErrorResponse(error)?.code !==
+              'ONBOARDING_ALREADY_COMPLETED'
+            ) {
+              throw error;
+            }
           }
         }
         navigate('/student/home', { replace: true });
@@ -733,9 +1143,82 @@ function StudentOnboardingRoute({
   );
 }
 
+let stayNoticeRequest: {
+  session: number;
+  promise: Promise<StayExpirationNotice>;
+} | null = null;
+let pendingStayNotice: {
+  session: number;
+  notice: StayExpirationNotice;
+} | null = null;
+let completedNoticeSession: number | undefined;
+function getStayNoticeOnce() {
+  const session = getAuthSessionVersion();
+  if (pendingStayNotice?.session === session)
+    return Promise.resolve(pendingStayNotice.notice);
+  pendingStayNotice = null;
+  if (completedNoticeSession === session)
+    return Promise.resolve({ show: false });
+  if (stayNoticeRequest?.session !== session)
+    stayNoticeRequest = {
+      session,
+      promise: claimStayExpirationNotice()
+        .then((notice) => {
+          if (getAuthSessionVersion() === session)
+            completedNoticeSession = session;
+          if (notice.show === true && getAuthSessionVersion() === session)
+            pendingStayNotice = { session, notice };
+          return notice;
+        })
+        .finally(() => {
+          if (stayNoticeRequest?.session === session) stayNoticeRequest = null;
+        }),
+    };
+  return stayNoticeRequest.promise;
+}
+
 function StudentHomeRoute() {
   const navigate = useNavigate();
   const [homeSummary, setHomeSummary] = useState(EMPTY_STUDENT_HOME_SUMMARY);
+  const [stayNotice, setStayNotice] = useState<StayExpirationNotice | null>(
+    null,
+  );
+  const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
+  const [stayNoticeChecked, setStayNoticeChecked] = useState(false);
+
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    let active = true;
+    const session = getAuthSessionVersion();
+    const unsubscribe = subscribeToAccessTokenChange(() => {
+      active = false;
+      pendingStayNotice = null;
+      stayNoticeRequest = null;
+      completedNoticeSession = undefined;
+      setStayNotice(null);
+      setStayNoticeChecked(false);
+      setNoticeSession(getAuthSessionVersion());
+    });
+    if (getAccessToken())
+      void getStayNoticeOnce()
+        .then((notice) => {
+          if (
+            active &&
+            getAuthSessionVersion() === session &&
+            notice.show === true
+          )
+            setStayNotice(notice);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active && getAuthSessionVersion() === session)
+            setStayNoticeChecked(true);
+        });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [noticeSession]);
 
   useEffect(() => {
     let isActive = true;
@@ -743,7 +1226,12 @@ function StudentHomeRoute() {
     void Promise.all([
       studentDataSource.getProfile(),
       studentDataSource.getMatchingPreferences(),
-      studentDataSource.getRecommendations(),
+      studentDataSource.getRecommendations().catch((error: unknown) => {
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          return null;
+        }
+        throw error;
+      }),
       studentDataSource.getApplications(),
     ])
       .then(([profile, matchingPreferences, recommendations, applications]) => {
@@ -772,11 +1260,49 @@ function StudentHomeRoute() {
   };
 
   return (
-    <StudentHomePage
-      homeSummary={homeSummary}
-      onMatchingClick={() => navigate('/student/matching')}
-      onTabChange={handleTabChange}
-    />
+    <>
+      <StudentHomePage
+        homeSummary={homeSummary}
+        onMatchingClick={() => navigate('/student/matching')}
+        onTabChange={handleTabChange}
+      />
+      {!IS_DEMO_MODE && stayNoticeChecked && !stayNotice && (
+        <EmploymentPopups key={noticeSession} session={noticeSession} />
+      )}
+      {stayNotice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="체류기간 만료 안내"
+            className="w-full max-w-[340px] rounded-[20px] bg-[#F5F5F5] p-6 text-center"
+          >
+            <p>{stayNotice.message || '체류기간 정보를 확인해 주세요.'}</p>
+            <button
+              type="button"
+              className="mt-4 h-12 w-full rounded-xl bg-[#00B894] text-white"
+              onClick={() => {
+                pendingStayNotice = null;
+                setStayNotice(null);
+                navigate('/student/my/documents/alien-registration');
+              }}
+            >
+              등록증 갱신
+            </button>
+            <button
+              type="button"
+              className="mt-2 h-12 w-full rounded-xl bg-[#B8EBDD]"
+              onClick={() => {
+                pendingStayNotice = null;
+                setStayNotice(null);
+              }}
+            >
+              닫기
+            </button>
+          </section>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -807,14 +1333,31 @@ function StudentMatchingLayout() {
         await loadRecommendations();
       } catch (error) {
         if (axios.isAxiosError(error) && error.response?.status === 404) {
-          initialRecommendationRequestRef.current ??=
-            studentDataSource.createRecommendations();
-          await initialRecommendationRequestRef.current;
-
-          if (isActive) {
-            await loadRecommendations();
+          try {
+            initialRecommendationRequestRef.current ??=
+              studentDataSource.createRecommendations();
+            await initialRecommendationRequestRef.current;
+            if (isActive) await loadRecommendations();
+          } catch (creationError) {
+            initialRecommendationRequestRef.current = null;
+            if (
+              isActive &&
+              axios.isAxiosError(creationError) &&
+              creationError.response?.status === 409
+            ) {
+              try {
+                await loadRecommendations();
+                return;
+              } catch {
+                // A 409 can also mean required matching data is incomplete.
+              }
+            }
+            if (isActive)
+              window.alert(
+                getApiErrorResponse(creationError)?.message ??
+                  '추천 공고를 불러오지 못했어요. 다시 시도해 주세요.',
+              );
           }
-
           return;
         }
 
@@ -914,8 +1457,7 @@ function StudentMatchingRoute() {
       onApplicationSubmit={async (job, desiredStartDate) => {
         if (
           job.recommendationId === undefined ||
-          job.applicationStatus === 'WAITING_RESPONSE' ||
-          job.applicationStatus === 'OFFERED'
+          job.applicationStatus !== null
         ) {
           return 'recommendation-conflict';
         }
@@ -927,8 +1469,7 @@ function StudentMatchingRoute() {
         const latestRecommendationId = latestRecommendation?.recommendationId;
         if (
           latestRecommendationId === undefined ||
-          latestRecommendation?.applicationStatus === 'WAITING_RESPONSE' ||
-          latestRecommendation?.applicationStatus === 'OFFERED'
+          latestRecommendation?.applicationStatus !== null
         ) {
           await reloadRecommendations();
           navigate('/student/matching');
@@ -996,7 +1537,10 @@ function StudentMatchingRoute() {
 
           if (response.status !== 'RECRUITING') return null;
 
-          return mapStudentJobPostingToRecommendedJob(recommendation, response);
+          return mapStudentJobPostingToRecommendedJob(
+            mergeRecommendationApplicationState(recommendation, job),
+            response,
+          );
         } catch (error) {
           if (axios.isAxiosError(error) && error.response?.status === 409) {
             await refreshRecommendations();
@@ -1639,6 +2183,7 @@ function StudentWithdrawalRoute() {
 }
 
 function StudentProfileLayout() {
+  const navigate = useNavigate();
   const [studentProfile, setStudentProfile] =
     useState<StudentProfileResponse | null>(null);
   const [profileValues, setProfileValues] = useState<StudentProfileValues>({});
@@ -1703,18 +2248,31 @@ function StudentProfileLayout() {
           isProfileUnavailable,
           profileValues,
           preferredLocation,
-          setCareers: (careers) => {
-            setStudentProfile((current) =>
-              current ? { ...current, careers: [...careers] } : current,
-            );
-          },
-          setPhoneNumber: (phoneNumber) => {
-            setStudentProfile((current) => {
-              if (!current) return current;
-              const next = { ...current, phoneNumber };
-              setProfileValues(mapStudentProfileResponseToValues(next));
-              return next;
-            });
+          saveCareers: async (careers) => {
+            try {
+              await studentDataSource.updateProfile({ careers: [...careers] });
+            } catch (error) {
+              window.alert(
+                getApiErrorResponse(error)?.message ??
+                  '경력 저장에 실패했어요. 다시 시도해 주세요.',
+              );
+              return null;
+            }
+            try {
+              const profile = await studentDataSource.getProfile();
+              if (!isStudentProfileResponse(profile))
+                throw new Error('Invalid student profile response.');
+              setStudentProfile(profile);
+              setProfileValues(mapStudentProfileResponseToValues(profile));
+              return profile.careers;
+            } catch {
+              window.alert(
+                '경력은 저장되었지만 변경된 목록을 불러오지 못했어요. 화면을 다시 열어 확인해 주세요.',
+              );
+              setIsProfileUnavailable(true);
+              navigate('/student/my/profile', { replace: true });
+              return null;
+            }
           },
           setPreferredLocation,
           saveProfile: async (view, values) => {
@@ -1731,6 +2289,12 @@ function StudentProfileLayout() {
 
             if (mappingResult.status === 'invalid') {
               window.alert('입력한 프로필 정보를 다시 확인해 주세요.');
+              return false;
+            }
+            if (mappingResult.status === 'unsupported') {
+              window.alert(
+                '이 항목은 이 화면에서 수정할 수 없어요. 관련 서류 인증을 확인해 주세요.',
+              );
               return false;
             }
             if (mappingResult.status === 'unchanged') return true;
@@ -1777,8 +2341,7 @@ function StudentProfileRoute() {
     isProfileUnavailable,
     preferredLocation,
     profileValues,
-  } =
-    useOutletContext<StudentProfileRouteContext>();
+  } = useOutletContext<StudentProfileRouteContext>();
 
   return (
     <StudentProfileManagementPage
@@ -1806,8 +2369,7 @@ function StudentProfileEditRoute({
     profileValues,
     preferredLocation,
     saveProfile,
-    setCareers,
-    setPhoneNumber,
+    saveCareers,
     setPreferredLocation,
   } = useOutletContext<StudentProfileRouteContext>();
 
@@ -1816,8 +2378,7 @@ function StudentProfileEditRoute({
       careers={careers}
       field={field}
       onBack={() => navigate('/student/my/profile')}
-      onCareersChange={setCareers}
-      onPhoneChange={setPhoneNumber}
+      onCareersSave={saveCareers}
       onPreferredLocationChange={setPreferredLocation}
       onProfileSave={async (view, values) =>
         (await saveProfile(view, values)) === true
@@ -1847,9 +2408,8 @@ function StudentProfileDetailRoute({ view }: { view: ProfileDetailView }) {
 
 function StudentMatchingConditionLayout() {
   const [businessTypeFlexible, setBusinessTypeFlexible] = useState(false);
-  const [minimumHourlyWage, setMinimumHourlyWage] = useState<number | null>(
-    null,
-  );
+  const [hasUnrepresentedWorkTime, setHasUnrepresentedWorkTime] =
+    useState(false);
   const [selectedIndustries, setSelectedIndustries] = useState<IndustryId[]>(
     [],
   );
@@ -1871,7 +2431,7 @@ function StudentMatchingConditionLayout() {
   const [baseline, setBaseline] = useState<string | null>(null);
   const [baselinePriority, setBaselinePriority] = useState<string | null>(null);
   const currentValues = JSON.stringify({
-    businessTypeFlexible, minimumHourlyWage, selectedIndustries, otherIndustry,
+    businessTypeFlexible, selectedIndustries, otherIndustry,
     priorityOrder: normalizedPriorityOrder(priorityOrder), workLocation, workAvailability, startDate,
   });
 
@@ -1881,7 +2441,9 @@ function StudentMatchingConditionLayout() {
     const mappedPreferences =
       mapStudentMatchingPreferencesToUiState(preferences);
     setBusinessTypeFlexible(mappedPreferences.businessTypeFlexible);
-    setMinimumHourlyWage(mappedPreferences.minimumHourlyWage);
+    setHasUnrepresentedWorkTime(
+      hasUnrepresentableWorkTimes(preferences.preferredWorkTimes),
+    );
     setSelectedIndustries(mappedPreferences.selectedIndustries);
     setOtherIndustry(mappedPreferences.otherIndustry);
     setPriorityOrder(mappedPreferences.priorityOrder);
@@ -1901,7 +2463,6 @@ function StudentMatchingConditionLayout() {
         const initial = mapStudentMatchingPreferencesToUiState(preferences);
         setBaseline(JSON.stringify({
           businessTypeFlexible: initial.businessTypeFlexible,
-          minimumHourlyWage: initial.minimumHourlyWage,
           selectedIndustries: initial.selectedIndustries,
           otherIndustry: initial.otherIndustry,
           priorityOrder: normalizedPriorityOrder(initial.priorityOrder),
@@ -1920,7 +2481,6 @@ function StudentMatchingConditionLayout() {
       })
       .catch(() => {
         setBusinessTypeFlexible(false);
-        setMinimumHourlyWage(null);
         setSelectedIndustries([]);
         setOtherIndustry('');
         setPriorityOrder([]);
@@ -1968,6 +2528,12 @@ function StudentMatchingConditionLayout() {
   };
 
   const saveWorkAvailability = async (availability: WorkAvailability) => {
+    if (hasUnrepresentedWorkTime) {
+      window.alert(
+        '현재 화면에 표시할 수 없는 기존 근무시간이 있어 수정할 수 없어요.',
+      );
+      return false;
+    }
     try {
       const preferences = await studentDataSource.updateMatchingPreferences(
         mapWorkAvailabilityToUpdateRequest(availability),
@@ -2026,7 +2592,6 @@ function StudentMatchingConditionLayout() {
             setBaseline(currentValues);
             setBaselinePriority(JSON.stringify(normalizedPriorityOrder(priorityOrder)));
           },
-          minimumHourlyWage,
           otherIndustry,
           priorityOrder,
           selectedIndustries,
@@ -2358,8 +2923,10 @@ function App() {
   return (
     <EmployerProfileProvider>
       <EmployerWorkplacesProvider>
+        {/* prettier-ignore */}
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/auth/social/callback" element={<StudentSocialAuthCallback />} />
           <Route element={<EmployerAuthRoute />}>
             <Route path="/employer/entry" element={<EmployerLoginPage />} />
             <Route

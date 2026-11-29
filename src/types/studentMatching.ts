@@ -15,7 +15,8 @@ export type RecommendedJobDetail = {
 
 export type RecommendedJob = {
   applicationId?: number | null;
-  applicationStatus?: 'WAITING_RESPONSE' | 'OFFERED' | null;
+  applicationStatus?:
+    'WAITING_RESPONSE' | 'OFFERED' | 'COMPLETED' | 'ENDED' | null;
   countdownLabel: string;
   commuteAndWage: string;
   companyName: string;
