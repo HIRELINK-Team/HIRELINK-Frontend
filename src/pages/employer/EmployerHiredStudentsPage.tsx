@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SelectField from '../../components/common/SelectField';
+import ConfirmModal from '../../components/common/ConfirmModal';
 import EmployerHiredStudentRow from '../../components/employer/EmployerHiredStudentRow';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
@@ -29,12 +30,15 @@ function getMatchErrorMessage(error: unknown) {
 function EmployerHiredStudentsPage() {
   const navigate = useNavigate();
   const { jobs, loadJobs } = useEmployerJobs();
-  const { matches, loadMatches } = useEmployerMatches();
+  const { matches, matchDetails, loadMatches, loadMatchDetail } = useEmployerMatches();
   const [selectedJobValue, setSelectedJobValue] =
     useState<string>(ALL_JOBS_VALUE);
   const [isJobSelectOpen, setIsJobSelectOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   const selectableJobs = useMemo(
     () => jobs.filter((job) => job.status !== 'DRAFT'),
@@ -76,24 +80,34 @@ function EmployerHiredStudentsPage() {
     };
   }, [loadMatches, selectedJobValue]);
 
+  useEffect(() => {
+    if (isLoading || loadError) return;
+    for (const match of matches) {
+      void loadMatchDetail(match.matchId).catch(() => undefined);
+    }
+  }, [isLoading, loadError, loadMatchDetail, matches]);
+
   const handleJobChange = (value: string) => {
     setIsLoading(true);
     setLoadError(null);
+    setSelectedIds([]);
+    setSelecting(false);
     setSelectedJobValue(value);
   };
 
   return (
-    <div className="w-full max-w-[970px] pt-10 pb-16">
+    <div className="w-full max-w-[970px] pt-[46px] pb-16">
       <header>
-        <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+        <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#1d1f20]">
           채용 유학생
         </h1>
-        <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+        <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
           최종 매칭된 유학생과 채용 정보를 확인합니다
         </p>
       </header>
 
-      <div className="mt-7 w-[430px] max-w-full">
+      <div className="mt-4 flex items-end justify-between gap-4">
+      <div className="w-[360px] max-w-full">
         <SelectField
           value={selectedJobValue}
           options={jobOptions}
@@ -103,7 +117,19 @@ function EmployerHiredStudentsPage() {
           onOpenChange={setIsJobSelectOpen}
           onChange={handleJobChange}
           variant="compact"
+          truncateText
         />
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {selecting ? <>
+          <button type="button" onClick={() => setSelectedIds(selectedIds.length === matches.length ? [] : matches.map((match) => match.matchId))} disabled={matches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">{matches.length > 0 && selectedIds.length === matches.length ? '전체 해제' : '전체 선택'}</button>
+          <button type="button" onClick={() => { setSelecting(false); setSelectedIds([]); }} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm">취소</button>
+          <button type="button" disabled={selectedIds.length === 0} onClick={() => setIsDeleteOpen(true)} className="h-8 rounded-lg bg-[#00b894] px-4 text-sm font-medium text-white disabled:opacity-50">선택 삭제({selectedIds.length})</button>
+        </> : <>
+          <button type="button" onClick={() => setSelecting(true)} disabled={matches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">선택</button>
+          <button type="button" onClick={() => { setSelectedIds(matches.map((match) => match.matchId)); setIsDeleteOpen(true); }} disabled={matches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">전체 삭제</button>
+        </>}
+      </div>
       </div>
 
       <section className="mt-4 space-y-3" aria-label="채용 유학생 목록">
@@ -113,6 +139,10 @@ function EmployerHiredStudentsPage() {
             <EmployerHiredStudentRow
               key={match.matchId}
               match={match}
+              detail={matchDetails[match.matchId]}
+              selecting={selecting}
+              selected={selectedIds.includes(match.matchId)}
+              onSelect={(id) => setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}
               onViewDetails={(matchId) =>
                 navigate(`/employer/hired/${matchId}`)
               }
@@ -138,6 +168,7 @@ function EmployerHiredStudentsPage() {
           </div>
         )}
       </section>
+      {isDeleteOpen && <ConfirmModal title={`채용 유학생 ${selectedIds.length}명을 삭제할까요?`} cancelLabel="취소" confirmLabel="삭제" isConfirmDisabled onCancel={() => setIsDeleteOpen(false)} onConfirm={() => undefined}><p className="mt-4 text-sm text-[#707577]">삭제 기능은 아직 연결되지 않아 현재 삭제할 수 없어요.</p></ConfirmModal>}
     </div>
   );
 }

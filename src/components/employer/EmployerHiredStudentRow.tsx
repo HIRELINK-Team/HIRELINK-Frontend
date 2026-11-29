@@ -1,12 +1,14 @@
-import type { EmployerMatchListItem } from '../../types/match';
-import {
-  formatApplicationDate,
-  formatApplicationDateTime,
-} from '../../utils/application';
+import type { EmployerMatchDetailResponse, EmployerMatchListItem } from '../../types/match';
+import PhoneNumber from './PhoneNumber';
+import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
 
 interface EmployerHiredStudentRowProps {
   match: EmployerMatchListItem;
+  detail?: EmployerMatchDetailResponse;
+  selecting?: boolean;
+  selected?: boolean;
+  onSelect?: (matchId: number) => void;
   onViewDetails: (matchId: number) => void;
 }
 
@@ -25,63 +27,39 @@ function ProfileImage({ match }: { match: EmployerMatchListItem }) {
 
 function EmployerHiredStudentRow({
   match,
+  detail,
+  selecting = false,
+  selected = false,
+  onSelect,
   onViewDetails,
 }: EmployerHiredStudentRowProps) {
-  const studentName = match.student?.name ?? '유학생 정보 없음';
-  const studentSummary = match.student
-    ? [
-        match.student.nationality,
-        match.student.visaType,
-        match.student.topikLevel === null
-          ? null
-          : `TOPIK ${match.student.topikLevel}급`,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '-';
+  const studentName = match.student?.name ?? detail?.contact.name ?? '유학생 정보 없음';
+  const schedule = detail?.workTimes.length
+    ? formatApplicationWorkTimes(detail.workTimes).replace(/:00\b/g, '')
+    : null;
+  const handleCardAction = () => selecting ? onSelect?.(match.matchId) : onViewDetails(match.matchId);
 
   return (
-    <article className="flex min-h-28 w-full flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-4 shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)]">
-      <div className="grid min-w-[628px] flex-1 basis-[628px] grid-cols-[48px_minmax(180px,1.3fr)_minmax(180px,1fr)_160px] items-center gap-5">
+    <article role="button" tabIndex={0} aria-label={`${studentName} ${selecting ? '선택' : '상세보기'}`} onClick={(event) => { if (!(event.target as HTMLElement).closest('button, input, a')) handleCardAction(); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleCardAction(); } }} className={`flex min-h-24 w-full cursor-pointer flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-white px-6 py-4 shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)] focus-visible:outline-2 focus-visible:outline-[#00b894] ${selected ? 'border-[#00b894]' : 'border-[rgba(112,115,124,0.16)]'}`}>
+      {selecting && <input type="checkbox" aria-label={`${studentName} 선택`} checked={selected} onChange={() => onSelect?.(match.matchId)} className="size-5 shrink-0 cursor-pointer accent-[#00b894]" />}
+      <div className="grid min-w-0 flex-1 grid-cols-[48px_minmax(180px,1fr)_minmax(180px,1.5fr)] items-center gap-5">
         <ProfileImage match={match} />
 
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-semibold text-[#171719]">
+          <h2 className="truncate text-base font-medium text-[#171719]">
             {studentName}
           </h2>
           <p className="mt-1 truncate text-sm font-medium text-[#70737c]">
-            {studentSummary}
+            {formatWage(match.wageType, match.wageAmount)}{schedule ? ` · ${schedule}` : ''}
           </p>
         </div>
 
         <div className="min-w-0">
-          <p className="truncate text-base font-semibold text-[#171719]">
-            {match.jobTitle}
-          </p>
-          <p className="mt-1 truncate text-sm font-medium text-[#70737c]">
-            {match.workplaceName} ·{' '}
-            {formatWage(match.wageType, match.wageAmount)}
-          </p>
+          <p className="text-xs text-[#70737c]">전화번호</p>
+          <p className="mt-1 text-base font-medium text-[#171719]">{detail?.contact.phoneNumber ? <PhoneNumber value={detail.contact.phoneNumber} /> : '—'}</p>
         </div>
 
-        <div className="min-w-0">
-          <p className="text-[13px] text-[#70737c]">희망 근무 시작일</p>
-          <p className="mt-0.5 text-sm font-semibold text-[#171719]">
-            {formatApplicationDate(match.desiredStartDate)}
-          </p>
-          <p className="mt-1 truncate text-xs text-[#8b95a1]">
-            채용 완료 {formatApplicationDateTime(match.matchedAt)}
-          </p>
-        </div>
       </div>
-
-      <button
-        type="button"
-        onClick={() => onViewDetails(match.matchId)}
-        className="ml-auto flex h-8 w-[104px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium whitespace-nowrap text-[#171719] transition-colors hover:bg-[#f4f4f5]"
-      >
-        유학생 상세
-      </button>
     </article>
   );
 }
