@@ -10,7 +10,7 @@ type AlienRegistrationValidationModalProps = {
 
 export function AlienRegistrationValidationModal({
   onUploadPdf,
-  expirationDate = '2026.08.31',
+  expirationDate = '-',
   type,
   onRetry,
   onClose,

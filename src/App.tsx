@@ -39,6 +39,7 @@ import {
   isTemporaryOnboardingDemoAvailable,
   markTemporaryOnboardingDemo,
   prepareTemporaryOnboardingDemo,
+  type TemporaryRegistrationDemoResponse,
 } from './api/temporaryOnboardingDemo';
 import { completeStudentOnboarding } from './api/student/onboarding';
 import { getMyStudentApplications } from './api/student/applications';
@@ -994,12 +995,11 @@ function StudentTermsAgreementRoute() {
               (term) =>
                 term.agreementId === 'uniqueIdentification' && term.isRequired,
             );
-            let demoPrepared = false;
+            let demoRegistration: TemporaryRegistrationDemoResponse | undefined;
             if (hasTemporaryOnboardingDemo()) {
               try {
                 if (await isTemporaryOnboardingDemoAvailable()) {
-                  await prepareTemporaryOnboardingDemo();
-                  demoPrepared = true;
+                  demoRegistration = await prepareTemporaryOnboardingDemo();
                 }
                 clearTemporaryOnboardingDemo();
               } catch (error) {
@@ -1013,9 +1013,10 @@ function StudentTermsAgreementRoute() {
             navigate('/student/onboarding', {
               state: {
                 initialStep:
-                  requiresRegistration && !demoPrepared
+                  demoRegistration ? 'demoRegistration' : requiresRegistration
                     ? 'socialRegistration'
                     : 'phone',
+                demoRegistration,
               },
             });
             return;
@@ -1123,11 +1124,15 @@ function StudentOnboardingRoute({
     typeof location.state === 'object' &&
     location.state !== null &&
     'initialStep' in location.state &&
-    location.state.initialStep === 'socialRegistration';
+    (location.state.initialStep === 'socialRegistration' || location.state.initialStep === 'demoRegistration');
+  const demoRegistration = isSocialRegistration && location.state.initialStep === 'demoRegistration'
+    ? location.state.demoRegistration as TemporaryRegistrationDemoResponse | undefined
+    : undefined;
 
   if (isSocialRegistration) {
     return (
       <StudentSocialRegistrationPage
+        demoResponse={demoRegistration}
         onBack={() => navigate('/student/onboarding/terms')}
         onComplete={() =>
           navigate('/student/onboarding', {

@@ -178,22 +178,12 @@ const INITIAL_INFO: BasicInfo = {
 };
 
 const INITIAL_ALIEN_REGISTRATION_VALUES: AlienRegistrationFormValues = {
-  name: 'LIN MAI',
-  nationality: '베트남',
-  residenceQualification: 'D-2',
-  registrationNumber: '*******-********',
-  issueDate: '인식된 날짜',
-  serialNumber: '인식된 번호',
-  expiryDate: '2027.09.23',
+  name: '-', nationality: '-', residenceQualification: '-', registrationNumber: '-', issueDate: '-', serialNumber: '-', expiryDate: '-',
 };
 
-const INITIAL_ALIEN_REGISTRATION_BACK_VALUES: AlienRegistrationBackInfoValues =
-  {
-    permissionDate: '2022.05.25',
-    expirationDate: '2023.05.11',
-    reportDate: '2021.04.23',
-    serialNumber: '인식된 일련번호',
-  };
+const INITIAL_ALIEN_REGISTRATION_BACK_VALUES: AlienRegistrationBackInfoValues = {
+  permissionDate: '-', expirationDate: '-', reportDate: '-', serialNumber: '-',
+};
 
 type AlienRegistrationValidationResult = 'expired' | 'invalid' | 'valid';
 
@@ -552,6 +542,10 @@ export default function StudentOnboardingPage({
   };
 
   const handleBackInfoConfirm = () => {
+    if (IS_DEMO_MODE) {
+      setStep('alienRegistrationFrontComplete');
+      return;
+    }
     const validationResult = getAlienRegistrationValidationResult(
       alienRegistrationBackValues,
     );
@@ -1005,6 +999,7 @@ export default function StudentOnboardingPage({
             isExpired ? () => setStep('alienRegistrationBUpload') : undefined
           }
           type={isExpired ? 'expired' : 'invalid'}
+          expirationDate={alienRegistrationBackValues.expirationDate}
           onRetry={() =>
             setStep(
               isExpired
