@@ -27,9 +27,17 @@ import {
   hasPendingStudentSocialLogin,
   hasStudentSocialSignup,
   markStudentSocialSignup,
+  prepareStudentSocialLogin,
   saveStudentSocialSignupTerms,
   startStudentSocialLogin,
 } from './api/socialAuth';
+import {
+  clearTemporaryOnboardingDemo,
+  hasTemporaryOnboardingDemo,
+  isTemporaryOnboardingDemoAvailable,
+  markTemporaryOnboardingDemo,
+  prepareTemporaryOnboardingDemo,
+} from './api/temporaryOnboardingDemo';
 import { completeStudentOnboarding } from './api/student/onboarding';
 import {
   claimStayExpirationNotice,
@@ -605,6 +613,25 @@ function StudentSplashRoute() {
   return <Navigate replace to="/student/entry" />;
 }
 
+function TemporaryStudentDemoRoute() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[390px] flex-col items-center justify-center gap-6 bg-[#F5F5F5] px-6">
+      <p>Student onboarding demo</p>
+      <button
+        className="rounded-[15px] bg-[#00B894] px-6 py-4 text-white"
+        type="button"
+        onClick={() => {
+          prepareStudentSocialLogin();
+          markTemporaryOnboardingDemo();
+          window.location.assign('/api/auth/social/demo/google');
+        }}
+      >
+        Start Google demo
+      </button>
+    </main>
+  );
+}
+
 function StudentSocialAuthCallback() {
   const navigate = useNavigate();
 
@@ -636,6 +663,7 @@ function StudentSocialAuthCallback() {
           result.login?.role === 'STUDENT' &&
           result.login.accessToken
         ) {
+          clearTemporaryOnboardingDemo();
           setAccessToken(result.login.accessToken);
           const onboarding = await getOnboardingStatus();
           if (!isActive) return;
@@ -681,6 +709,7 @@ function StudentSocialAuthCallback() {
       } catch (error) {
         if (!isActive) return;
         clearPendingStudentSocialLogin();
+        clearTemporaryOnboardingDemo();
         const code = error instanceof Error ? error.message : '';
         window.alert(
           code === 'SOCIAL_ROLE_MISMATCH'
@@ -903,11 +932,28 @@ function StudentTermsAgreementRoute() {
               (term) =>
                 term.agreementId === 'uniqueIdentification' && term.isRequired,
             );
+            let demoPrepared = false;
+            if (hasTemporaryOnboardingDemo()) {
+              try {
+                if (await isTemporaryOnboardingDemoAvailable()) {
+                  await prepareTemporaryOnboardingDemo();
+                  demoPrepared = true;
+                }
+                clearTemporaryOnboardingDemo();
+              } catch (error) {
+                if (getApiErrorResponse(error)?.code === 'DEMO_NOT_ALLOWED') {
+                  clearTemporaryOnboardingDemo();
+                } else {
+                  throw error;
+                }
+              }
+            }
             navigate('/student/onboarding', {
               state: {
-                initialStep: requiresRegistration
-                  ? 'socialRegistration'
-                  : 'phone',
+                initialStep:
+                  requiresRegistration && !demoPrepared
+                    ? 'socialRegistration'
+                    : 'phone',
               },
             });
             return;
@@ -918,12 +964,42 @@ function StudentTermsAgreementRoute() {
               apiError?.code === 'SOCIAL_ACCOUNT_ALREADY_REGISTERED'
             ) {
               clearStudentSocialSignup();
+              clearTemporaryOnboardingDemo();
               window.alert(
                 apiError.message ||
                   '가입 정보가 만료되었어요. 다시 로그인해 주세요.',
               );
               navigate('/student/login', { replace: true });
               return;
+            }
+            if (apiError?.code === 'DEMO_GOOGLE_REAUTH_REQUIRED') {
+              clearTemporaryOnboardingDemo();
+              throw new Error(
+                'Please restart Google sign-in from the demo page.',
+                {
+                  cause: error,
+                },
+              );
+            }
+            if (apiError?.code === 'REQUIRED_TERMS_NOT_AGREED') {
+              throw new Error(
+                'Please agree to all required terms and try again.',
+                { cause: error },
+              );
+            }
+            if (apiError?.code === 'INVALID_CSRF_TOKEN') {
+              throw new Error(
+                'Security verification failed. Please try again.',
+                { cause: error },
+              );
+            }
+            if (apiError?.code === 'REGISTRATION_VERIFICATION_UNAVAILABLE') {
+              throw new Error(
+                'Demo registration is unavailable. Please try again later.',
+                {
+                  cause: error,
+                },
+              );
             }
             if (apiError?.code === 'TERM_VERSION_MISMATCH') {
               throw new Error(
@@ -2775,6 +2851,7 @@ function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth/social/callback" element={<StudentSocialAuthCallback />} />
+          <Route path="/student/demo/onboarding" element={<TemporaryStudentDemoRoute />} />
           <Route element={<EmployerAuthRoute />}>
             <Route path="/employer/entry" element={<EmployerLoginPage />} />
             <Route
