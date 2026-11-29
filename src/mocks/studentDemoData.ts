@@ -478,7 +478,8 @@ export async function acceptDemoStudentEmploymentOffer(
   return {
     applicationId: application.applicationId,
     applicationStatus: 'COMPLETED' as const,
-    matchId,
+    employmentMatchId: matchId,
+    completedAt: respondedAt,
     offerId: numericOfferId,
     offerStatus: 'ACCEPTED' as const,
     respondedAt,

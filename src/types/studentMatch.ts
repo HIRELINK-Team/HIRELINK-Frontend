@@ -11,7 +11,7 @@ export type StudentEmploymentMatchStudent = {
 
 export type StudentEmploymentMatchListItem = {
   applicationId: number;
-  desiredStartDate: string;
+  desiredStartDate: string | null;
   jobPostingId: number;
   jobTitle: string;
   matchId: number;
@@ -39,7 +39,7 @@ export type StudentEmploymentMatchWorkTime = {
 };
 
 export type StudentEmploymentMatchResponse = StudentEmploymentMatchListItem & {
-  contact: StudentEmploymentMatchContact;
+  contact: StudentEmploymentMatchContact | null;
   workTimes: StudentEmploymentMatchWorkTime[];
   workplaceAddress: string;
 };

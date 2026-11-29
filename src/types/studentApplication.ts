@@ -92,7 +92,8 @@ export type AcceptStudentEmploymentOfferResponse = {
   offerStatus: 'ACCEPTED';
   applicationStatus: 'COMPLETED';
   respondedAt: string;
-  matchId: number;
+  employmentMatchId: number;
+  completedAt: string;
 };
 
 export type RejectStudentEmploymentOfferResponse = {

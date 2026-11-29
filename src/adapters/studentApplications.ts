@@ -4,7 +4,10 @@ import type {
   StudentApplicationDetail,
   StudentApplicationStatus,
 } from '../types/studentApplication';
-import type { StudentEmploymentMatchListItem } from '../types/studentMatch';
+import type {
+  StudentEmploymentMatchListItem,
+  StudentEmploymentMatchResponse,
+} from '../types/studentMatch';
 
 const WAGE_TYPE_LABELS: Record<StudentApplication['wageType'], string> = {
   HOURLY: '시급',
@@ -116,18 +119,28 @@ export function mapStudentApplicationToCardModel(
 }
 
 export function mapStudentEmploymentMatchToCardModel(
-  match: StudentEmploymentMatchListItem,
+  match: StudentEmploymentMatchListItem | StudentEmploymentMatchResponse,
 ): StudentApplicationCardModel {
   const wageLabel = `${WAGE_TYPE_LABELS[match.wageType]} ${match.wageAmount.toLocaleString('ko-KR')}원`;
+  const workTimeLabels =
+    'workTimes' in match
+      ? match.workTimes.map(
+          ({ dayOfWeek, startTime, endTime }) =>
+            `${DAY_LABELS[dayOfWeek]} ${startTime}-${endTime}`,
+        )
+      : [];
   const employerPhoneNumber =
-    'employerPhoneNumber' in match &&
-    typeof match.employerPhoneNumber === 'string'
-      ? match.employerPhoneNumber
-      : undefined;
+    'contact' in match
+      ? match.contact?.phoneNumber
+      : 'employerPhoneNumber' in match &&
+          typeof match.employerPhoneNumber === 'string'
+        ? match.employerPhoneNumber
+        : undefined;
 
   return {
+    apiStatus: 'COMPLETED',
     applicationId: match.applicationId,
-    desiredStartDate: match.desiredStartDate,
+    desiredStartDate: match.desiredStartDate ?? undefined,
     employerPhoneNumber,
     id: String(match.applicationId),
     job: {
@@ -137,10 +150,20 @@ export function mapStudentEmploymentMatchToCardModel(
       detail: {
         announcement: null,
         comparisonTags: [],
-        locationAndDistance: '',
+        locationAndDistance:
+          'workplaceAddress' in match ? match.workplaceAddress : '',
         matchRate: 0,
-        metrics: [{ label: '급여', value: wageLabel }],
-        tags: [],
+        metrics: [
+          { label: '급여', value: wageLabel },
+          ...(match.desiredStartDate
+            ? [{ label: '시작일', value: match.desiredStartDate }]
+            : []),
+          ...workTimeLabels.map((value, index) => ({
+            label: `근무${index + 1}`,
+            value,
+          })),
+        ],
+        tags: workTimeLabels,
       },
       id: String(match.jobPostingId),
       isCountdownActive: false,
