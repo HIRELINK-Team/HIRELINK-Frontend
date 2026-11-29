@@ -15,7 +15,17 @@ type DocumentCapturePageProps = {
   errorMessage?: string | null;
 };
 
-export function DocumentCapturePage({
+export function DocumentCapturePage(props: DocumentCapturePageProps) {
+  const { i18n } = useTranslation();
+  return (
+    <DocumentCaptureSession
+      key={`${props.captureFile ?? false}:${i18n.resolvedLanguage}`}
+      {...props}
+    />
+  );
+}
+
+function DocumentCaptureSession({
   cornersIcon,
   fileIcon,
   scanIcon,
@@ -38,9 +48,6 @@ export function DocumentCapturePage({
     let stream: MediaStream | null = null;
     let active = true;
     activeRef.current = true;
-    setCameraReady(false);
-    setCameraError('');
-
     const startCamera = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(t('my.documents.cameraError'));
@@ -81,12 +88,19 @@ export function DocumentCapturePage({
       return;
     }
     const video = videoRef.current;
-    if (!video || !video.videoWidth || !video.videoHeight || isCapturing) return;
+    if (!video || !video.videoWidth || !video.videoHeight || isCapturing)
+      return;
     const canvas = document.createElement('canvas');
     const targetRatio = 227 / 290;
     const videoRatio = video.videoWidth / video.videoHeight;
-    const width = videoRatio > targetRatio ? video.videoHeight * targetRatio : video.videoWidth;
-    const height = videoRatio > targetRatio ? video.videoHeight : video.videoWidth / targetRatio;
+    const width =
+      videoRatio > targetRatio
+        ? video.videoHeight * targetRatio
+        : video.videoWidth;
+    const height =
+      videoRatio > targetRatio
+        ? video.videoHeight
+        : video.videoWidth / targetRatio;
     canvas.width = Math.round(width);
     canvas.height = Math.round(height);
     const context = canvas.getContext('2d');
@@ -94,17 +108,35 @@ export function DocumentCapturePage({
       setCameraError(t('my.documents.captureError'));
       return;
     }
-    context.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, canvas.width, canvas.height);
+    context.drawImage(
+      video,
+      (video.videoWidth - width) / 2,
+      (video.videoHeight - height) / 2,
+      width,
+      height,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
     setIsCapturing(true);
-    canvas.toBlob((blob) => {
-      if (!activeRef.current) return;
-      setIsCapturing(false);
-      if (!blob) {
-        setCameraError(t('my.documents.captureError'));
-        return;
-      }
-      onFileUpload?.(new File([blob], 'enrollment-certificate.jpg', { type: 'image/jpeg' }));
-    }, 'image/jpeg', 0.92);
+    canvas.toBlob(
+      (blob) => {
+        if (!activeRef.current) return;
+        setIsCapturing(false);
+        if (!blob) {
+          setCameraError(t('my.documents.captureError'));
+          return;
+        }
+        onFileUpload?.(
+          new File([blob], 'enrollment-certificate.jpg', {
+            type: 'image/jpeg',
+          }),
+        );
+      },
+      'image/jpeg',
+      0.92,
+    );
   };
 
   return (
@@ -130,9 +162,23 @@ export function DocumentCapturePage({
         </p>
         <div className="relative mx-auto mt-[clamp(8px,5.25dvh,44px)] aspect-[227/290] min-h-0 max-h-[290px] w-auto max-w-full flex-1 overflow-hidden rounded-[10px] border border-[#F5F5F5]">
           {captureFile && (
-            <video ref={videoRef} autoPlay muted playsInline onCanPlay={() => setCameraReady(true)} className="h-full w-full object-cover" />
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              onCanPlay={() => setCameraReady(true)}
+              className="h-full w-full object-cover"
+            />
           )}
-          {cameraError && <p role="alert" className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm">{cameraError}</p>}
+          {cameraError && (
+            <p
+              role="alert"
+              className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm"
+            >
+              {cameraError}
+            </p>
+          )}
         </div>
         <section
           aria-label={t('my.captureGuide')}
@@ -188,7 +234,11 @@ export function DocumentCapturePage({
               : 'application/pdf,image/*'
           }
           isFileUploadDisabled={isUploading}
-          isTakePhotoDisabled={isUploading || (captureFile && (!cameraReady || isCapturing || Boolean(cameraError)))}
+          isTakePhotoDisabled={
+            isUploading ||
+            (captureFile &&
+              (!cameraReady || isCapturing || Boolean(cameraError)))
+          }
           className="mt-[clamp(8px,4dvh,34px)] shrink-0"
           onFileUpload={onFileUpload ?? onCapture}
           onTakePhoto={handleTakePhoto}

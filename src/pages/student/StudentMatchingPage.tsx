@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { hasResidenceExpired } from '../../utils/studentResidence';
 
 import { studentDataSource } from '../../services/studentDataSource';
 import { IS_DEMO_MODE } from '../../config/demoMode';
@@ -160,22 +161,6 @@ function mapOfferApplicationToRecommendedJob(
     role: `직무 | ${application.jobTitle}`,
     showsApplyButton: false,
   };
-}
-
-export function hasResidenceExpired(expirationDate: string | null | undefined) {
-  if (!expirationDate) return false;
-
-  const expiration = new Date(`${expirationDate}T00:00:00`);
-  if (Number.isNaN(expiration.getTime())) return false;
-
-  const today = new Date();
-  const todayStart = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
-
-  return expiration < todayStart;
 }
 
 type StudentMatchingPageProps = {
