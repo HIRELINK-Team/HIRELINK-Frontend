@@ -99,7 +99,11 @@ export function AlienRegistrationFrontInfo({
                 {t(`my.alienFlow.frontFields.${index}`)}
               </dt>
               <dd className="m-0 min-w-0 truncate text-[13px] leading-[1.5] font-medium text-[#1D1F20]">
-                {values[field]}
+                {field === 'issueDate'
+                  ? /^\d{4}[-.]\d{2}[-.]\d{2}$/.test(values.issueDate)
+                    ? values.issueDate.replaceAll('-', '.')
+                    : '-'
+                  : values[field]}
               </dd>
             </div>
           ))}
