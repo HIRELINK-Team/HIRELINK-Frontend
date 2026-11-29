@@ -8,6 +8,20 @@ export async function getEnrollmentCertificate() {
   const { data } = await apiClient.get<EnrollmentDocumentResponse>(
     '/students/me/documents/enrollment',
   );
+  if (
+    !data ||
+    typeof data.universityName !== 'string' ||
+    !data.universityName.trim() ||
+    !(data.campusName === null || typeof data.campusName === 'string') ||
+    !Number.isInteger(data.gradeLevel) ||
+    data.gradeLevel < 1 ||
+    data.gradeLevel > 4 ||
+    typeof data.registeredAt !== 'string' ||
+    !data.registeredAt.trim() ||
+    Number.isNaN(Date.parse(data.registeredAt))
+  ) {
+    throw new Error('Invalid enrollment document response');
+  }
   return data;
 }
 

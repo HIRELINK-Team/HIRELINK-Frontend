@@ -18,6 +18,46 @@ export async function getAcademicDocument(
   const { data } = await apiClient.get<AcademicDocument>(
     `/students/me/documents/${kind}`,
   );
+  const extracted = data?.extracted;
+  if (
+    !data ||
+    data.documentType !== kind.toUpperCase() ||
+    data.draftId !== null ||
+    typeof data.registeredAt !== 'string' ||
+    !data.registeredAt.trim() ||
+    Number.isNaN(Date.parse(data.registeredAt)) ||
+    !extracted ||
+    typeof extracted !== 'object' ||
+    !(
+      extracted.academicYear === null ||
+      Number.isInteger(extracted.academicYear)
+    ) ||
+    !(
+      extracted.semester === null ||
+      ['FIRST', 'SUMMER', 'SECOND', 'WINTER'].includes(extracted.semester ?? '')
+    ) ||
+    !(
+      extracted.averageGpa === null ||
+      (typeof extracted.averageGpa === 'number' &&
+        Number.isFinite(extracted.averageGpa))
+    ) ||
+    !(
+      extracted.topikLevel === null ||
+      (Number.isInteger(extracted.topikLevel) &&
+        extracted.topikLevel! >= 1 &&
+        extracted.topikLevel! <= 6)
+    ) ||
+    (kind === 'transcript' &&
+      (typeof extracted.averageGpa !== 'number' ||
+        extracted.topikLevel !== null)) ||
+    (kind === 'topik' &&
+      (typeof extracted.topikLevel !== 'number' ||
+        extracted.academicYear !== null ||
+        extracted.semester !== null ||
+        extracted.averageGpa !== null))
+  ) {
+    throw new Error('Invalid academic document response');
+  }
   return data;
 }
 export async function previewAcademicDocument(
