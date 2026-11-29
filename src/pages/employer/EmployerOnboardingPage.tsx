@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import SelectField from '../../components/common/SelectField';
-import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
 import hirelinkLogo from '../../assets/hirelink-logo.svg';
 import { requestPhoneVerification, verifyPhone } from '../../api/auth';
@@ -22,20 +21,17 @@ import {
   verifyOnboardingBusinessRegistration,
 } from '../../api/employerOnboarding';
 import {
-  BETA_DEFAULT_WORKPLACE_COORDINATES,
   EMPLOYEE_COUNT_OPTIONS,
   EMPLOYEE_COUNT_RANGE_BY_CODE,
   MAX_REGISTRATION_FILE_SIZE,
   REFERRAL_SOURCE_OPTIONS,
 } from '../../data/employerOnboardingData';
 import {
-  EMPLOYER_ADDRESS_MOCKS,
   EMPLOYER_INDUSTRY_OPTIONS,
 } from '../../data/employerProfileData';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
 import { getEmployerTermContentId } from '../../utils/employerSocialTerms';
 import type { SelectOption } from '../../components/common/SelectField';
-import { EmployerTermContent } from './EmployerTermsPage';
 import type {
   EmployerOnboardingForm,
   EmployerOnboardingAttemptResponse,
@@ -63,6 +59,8 @@ const INITIAL_FORM: EmployerOnboardingForm = {
     industry: '',
     employeeCount: '',
     address: '',
+    latitude: null,
+    longitude: null,
     detailAddress: '',
   },
   agreements: {
@@ -223,9 +221,10 @@ function StepProgress({ step }: { step: OnboardingStep }) {
   return (
     <div className="mt-4">
       <p className="text-sm font-medium text-[#70737c]">
-        {step}/2 {step === 1 ? '담당자 정보' : '사업장 정보'}
+        {step + 1}/3 {step === 1 ? '담당자 정보' : '사업장 정보'}
       </p>
-      <div className="mt-2 flex gap-2.5">
+      <div className="mt-2 flex gap-2">
+        <span className="h-[7px] flex-1 rounded-[3px] bg-[#00b894]" />
         <span className="h-[7px] flex-1 rounded-[3px] bg-[#00b894]" />
         <span
           className={`h-[7px] flex-1 rounded-[3px] ${step === 2 ? 'bg-[#00b894]' : 'bg-[#e1e2e4]'}`}
@@ -325,7 +324,6 @@ function EmployerOnboardingPage() {
     useState<EmployerOnboardingAttemptResponse | null>(null);
   const [isStartingAttempt, setIsStartingAttempt] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [termDetail, setTermDetail] = useState<string | null>(null);
   const [form, setForm] = useState<EmployerOnboardingForm>(() => ({
     ...INITIAL_FORM,
     manager: {
@@ -502,7 +500,9 @@ function EmployerOnboardingPage() {
     isOcrComplete &&
     form.business.industry &&
     form.business.employeeCount &&
-    form.business.address.trim(),
+    form.business.address.trim() &&
+    form.business.latitude !== null &&
+    form.business.longitude !== null,
   );
 
   const updateManager = <K extends keyof EmployerOnboardingForm['manager']>(
@@ -648,9 +648,13 @@ function EmployerOnboardingPage() {
   const applyBusinessAutofill = ({
     registrationNumber,
     address,
+    latitude,
+    longitude,
   }: {
     registrationNumber?: string;
     address?: string;
+    latitude?: number;
+    longitude?: number;
   }) => {
     const fields: Partial<EmployerOnboardingForm['business']> = {};
 
@@ -668,6 +672,8 @@ function EmployerOnboardingPage() {
 
     if (address !== undefined) {
       fields.address = address;
+      fields.latitude = latitude ?? null;
+      fields.longitude = longitude ?? null;
     }
 
     updateBusinessFields(fields);
@@ -791,16 +797,6 @@ function EmployerOnboardingPage() {
     }
   };
 
-  const handleAgreementChange = (
-    field: keyof EmployerOnboardingForm['agreements'],
-    checked: boolean,
-  ) => {
-    setForm((current) => ({
-      ...current,
-      agreements: { ...current.agreements, [field]: checked },
-    }));
-  };
-
   const handleNextStep = async () => {
     if (!isStepOneComplete || isStartingAttempt) return;
     setSubmitError(null);
@@ -836,6 +832,10 @@ function EmployerOnboardingPage() {
       setSubmitError('현재 사업자등록번호를 다시 확인해 주세요.');
       return;
     }
+    if (form.business.latitude === null || form.business.longitude === null) {
+      setSubmitError('주소 검색에서 사업장 주소를 선택해 주세요.');
+      return;
+    }
     const request: EmployerOnboardingRequest = {
       profile: {
         name: form.manager.name.trim(),
@@ -849,7 +849,8 @@ function EmployerOnboardingPage() {
           EMPLOYEE_COUNT_RANGE_BY_CODE[form.business.employeeCount],
         workplaceAddress: form.business.address.trim(),
         workplaceAddressDetail: form.business.detailAddress.trim(),
-        ...BETA_DEFAULT_WORKPLACE_COORDINATES,
+        latitude: form.business.latitude,
+        longitude: form.business.longitude,
       },
     };
     setIsSubmitting(true);
@@ -1209,48 +1210,6 @@ function EmployerOnboardingPage() {
               />
             </div>
 
-            <div className="mt-8">
-              <FieldLabel>약관을 확인해주세요</FieldLabel>
-              <label className="flex h-[58px] cursor-pointer items-center gap-2.5 rounded-[10px] border border-[rgba(112,115,124,0.16)] px-4 text-base font-medium text-[#171719]">
-                <AgreementCheckbox
-                  checked={Object.values(form.agreements).every(Boolean)}
-                  ariaLabel="모든 약관 동의"
-                  onChange={(checked) => {
-                    setForm((current) => ({
-                      ...current,
-                      agreements: {
-                        terms: checked,
-                        privacy: checked,
-                        marketing: checked,
-                      },
-                    }));
-                  }}
-                />
-                모든 약관에 동의합니다
-              </label>
-              <div className="mt-1 rounded-[10px] border border-[#e1e2e4] px-4 py-4">
-                {TERM_AGREEMENTS.map(({ field, label }) => (
-                  <div
-                    key={field}
-                    className="flex items-center gap-2.5 py-1 text-sm font-medium text-[#70737c]"
-                  >
-                    <label className="flex flex-1 cursor-pointer items-center gap-2.5"><AgreementCheckbox
-                      checked={form.agreements[field]}
-                      ariaLabel={label}
-                      onChange={(checked) =>
-                        handleAgreementChange(field, checked)
-                      }
-                    />
-                    <span>{label}</span></label>
-                    <button type="button" onClick={() => setTermDetail(field === 'terms' ? 'service' : field === 'privacy' ? 'collection' : 'marketing')} aria-label={`${label} 상세 보기`} className="px-2 text-xl text-[#aeb4bc]">›</button>
-                  </div>
-                ))}
-                <button type="button" onClick={() => setTermDetail('third-party')} className="flex w-full items-center justify-between py-2 text-left text-sm text-[#70737c]">[필수] 개인정보 제3자 제공 동의 <span className="px-2 text-xl text-[#aeb4bc]">›</span></button>
-                <button type="button" onClick={() => setTermDetail('privacy')} className="flex w-full items-center justify-between border-t border-[#f3f4f4] py-2 text-left text-sm text-[#70737c]">개인정보 처리방침 <span className="px-2 text-xl text-[#aeb4bc]">›</span></button>
-                <p className="mt-2 text-xs text-[#707577]">제3자 제공 동의는 현재 저장 기능이 연결되지 않았어요.</p>
-              </div>
-            </div>
-
             {submitError && (
               <p
                 role="alert"
@@ -1292,15 +1251,17 @@ function EmployerOnboardingPage() {
 
       {isAddressModalOpen && (
         <EmployerAddressSearchModal
-          addresses={EMPLOYER_ADDRESS_MOCKS}
           onClose={() => setIsAddressModalOpen(false)}
           onSelect={(address) => {
-            applyBusinessAutofill({ address: address.roadAddress });
+            applyBusinessAutofill({
+              address: address.roadAddress,
+              latitude: address.latitude,
+              longitude: address.longitude,
+            });
             setIsAddressModalOpen(false);
           }}
         />
       )}
-      {termDetail && <div role="dialog" aria-modal="true" aria-label="약관 상세" className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-6"><div className="w-full max-w-[720px] rounded-2xl bg-white p-8 shadow-xl"><div className="max-h-[60vh] overflow-y-auto"><EmployerTermContent termId={termDetail} /></div><div className="mt-6 flex justify-end"><button type="button" onClick={() => setTermDetail(null)} className="h-12 w-40 rounded-xl bg-[#00b894] text-sm font-semibold text-white">확인</button></div></div></div>}
     </div>
   );
 }

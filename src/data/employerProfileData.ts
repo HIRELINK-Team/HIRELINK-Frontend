@@ -40,18 +40,24 @@ export const EMPLOYER_INDUSTRY_OPTIONS: Array<
 export const EMPLOYER_ADDRESS_MOCKS: EmployerAddressMock[] = [
   {
     id: 'address-001',
+    latitude: 37.5665,
+    longitude: 126.9018,
     postalCode: '03925',
     roadAddress: '서울 마포구 월드컵북로 00',
     lotAddress: '서울 마포구 성산동 000-0',
   },
   {
     id: 'address-002',
+    latitude: 37.4963,
+    longitude: 126.9571,
     postalCode: '06978',
     roadAddress: '서울 동작구 상도로 369',
     lotAddress: '서울 동작구 상도동 511',
   },
   {
     id: 'address-003',
+    latitude: 37.5478,
+    longitude: 126.9425,
     postalCode: '04157',
     roadAddress: '서울 마포구 독막로 00',
     lotAddress: '서울 마포구 대흥동 000-0',

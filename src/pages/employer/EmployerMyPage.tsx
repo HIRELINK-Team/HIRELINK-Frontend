@@ -3,12 +3,7 @@ import SelectField from '../../components/common/SelectField';
 import Toast from '../../components/common/Toast';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
-import { IS_DEMO_MODE } from '../../config/demoMode';
-import { BETA_DEFAULT_WORKPLACE_COORDINATES } from '../../data/employerOnboardingData';
-import {
-  EMPLOYER_ADDRESS_MOCKS,
-  EMPLOYER_INDUSTRY_OPTIONS,
-} from '../../data/employerProfileData';
+import { EMPLOYER_INDUSTRY_OPTIONS } from '../../data/employerProfileData';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
 import { useEmployerWorkplaces } from '../../hooks/useEmployerWorkplaces';
 import type {
@@ -28,6 +23,8 @@ interface WorkplaceDraft {
   workplaceName: string;
   businessTypeName: BusinessTypeName;
   workplaceAddress: string;
+  latitude: number;
+  longitude: number;
   detailAddress: string;
 }
 
@@ -46,6 +43,8 @@ function createWorkplaceDraft(
     workplaceName: workplace.workplaceName,
     businessTypeName: workplace.businessTypeName,
     workplaceAddress: workplace.workplaceAddress,
+    latitude: workplace.latitude,
+    longitude: workplace.longitude,
     detailAddress: workplace.workplaceAddressDetail ?? '',
   };
 }
@@ -323,18 +322,14 @@ function EmployerMyPage() {
 
       const workplaceAddress = workplaceDraft.workplaceAddress.trim();
       const workplaceAddressDetail = workplaceDraft.detailAddress.trim();
-      if (workplaceAddress !== primaryWorkplaceDetail.workplaceAddress) {
-        // 주소 검색은 아직 mock이므로 실제 사업장에 임의 좌표를 저장하지 않는다.
-        if (!IS_DEMO_MODE) {
-          setErrors((current) => ({
-            ...current,
-            address:
-              '기본 주소를 변경하려면 실제 주소 검색과 좌표 조회 연결이 필요해요.',
-          }));
-          return;
-        }
+      if (
+        workplaceAddress !== primaryWorkplaceDetail.workplaceAddress ||
+        workplaceDraft.latitude !== primaryWorkplaceDetail.latitude ||
+        workplaceDraft.longitude !== primaryWorkplaceDetail.longitude
+      ) {
         workplaceRequest.workplaceAddress = workplaceAddress;
-        Object.assign(workplaceRequest, BETA_DEFAULT_WORKPLACE_COORDINATES);
+        workplaceRequest.latitude = workplaceDraft.latitude;
+        workplaceRequest.longitude = workplaceDraft.longitude;
       }
       if (
         workplaceAddressDetail !==
@@ -572,14 +567,6 @@ function EmployerMyPage() {
                         type="button"
                         onClick={() => {
                           setIsIndustryOpen(false);
-                          if (!IS_DEMO_MODE) {
-                            setErrors((current) => ({
-                              ...current,
-                              address:
-                                '실제 주소 검색과 좌표 조회가 아직 연결되지 않아 기본 주소를 바꿀 수 없어요. 상세 주소는 수정할 수 있어요.',
-                            }));
-                            return;
-                          }
                           setIsAddressModalOpen(true);
                         }}
                         className="h-12 w-24 shrink-0 cursor-pointer rounded-xl border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
@@ -670,10 +657,20 @@ function EmployerMyPage() {
 
       {isAddressModalOpen && workplaceDraft && (
         <EmployerAddressSearchModal
-          addresses={EMPLOYER_ADDRESS_MOCKS}
           onClose={() => setIsAddressModalOpen(false)}
           onSelect={(address) => {
-            updateWorkplaceDraft('workplaceAddress', address.roadAddress);
+            setWorkplaceDraft((current) =>
+              current
+                ? {
+                    ...current,
+                    workplaceAddress: address.roadAddress,
+                    latitude: address.latitude,
+                    longitude: address.longitude,
+                  }
+                : current,
+            );
+            setErrors((current) => ({ ...current, address: undefined }));
+            setSubmitError(null);
             setIsAddressModalOpen(false);
           }}
         />

@@ -46,6 +46,8 @@ export interface EmployerOnboardingForm {
     industry: EmployerIndustryCode | '';
     employeeCount: EmployeeCountCode | '';
     address: string;
+    latitude: number | null;
+    longitude: number | null;
     detailAddress: string;
   };
   agreements: {

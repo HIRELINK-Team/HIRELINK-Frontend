@@ -46,10 +46,14 @@ export interface UpdateEmployerProfileRequest {
   position?: string | null;
 }
 
-/** 실제 주소 검색 API 연결 전 화면 interaction을 위한 Frontend mock 모델입니다. */
-export interface EmployerAddressMock {
+export interface EmployerAddress {
   id: string;
   postalCode: string;
   roadAddress: string;
   lotAddress: string;
+  latitude: number;
+  longitude: number;
 }
+
+/** Demo Mode에서만 사용하는 주소 결과입니다. */
+export type EmployerAddressMock = EmployerAddress;
