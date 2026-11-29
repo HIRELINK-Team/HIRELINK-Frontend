@@ -17,7 +17,7 @@ function ToggleSwitch({ checked, onChange, ariaLabel }: ToggleSwitchProps) {
       }`}
     >
       <span
-        className={`absolute top-[3px] size-[18px] rounded-full bg-white shadow-sm transition-transform ${
+        className={`absolute top-[3px] left-0 size-[18px] rounded-full bg-white shadow-sm transition-transform ${
           checked ? "translate-x-[23px]" : "translate-x-[3px]"
         }`}
       />
