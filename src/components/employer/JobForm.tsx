@@ -13,6 +13,7 @@ import type {
 import type { JobPostingStatus } from '../../types/jobPosting';
 import { getSeoulTodayIsoDate } from '../../utils/jobPosting';
 import { getWeeklyTotalHours } from '../../utils/workSchedule';
+import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
 
 type JobFormMode = 'CREATE' | 'EDIT';
 type OpenControl =
@@ -52,11 +53,11 @@ const PREFERRED_EXPERIENCE_OPTIONS: SelectOption<PreferredExperienceCode>[] = [
 ];
 
 const fieldClassName =
-  'h-[58px] w-full rounded-[10px] border border-[rgba(112,115,124,0.22)] bg-white px-4 text-base text-[#171719] outline-none transition-colors placeholder:text-[#8b95a1] hover:border-[#aeb4bc] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10';
+  'h-12 w-full rounded-[10px] border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base text-[#171719] outline-none transition-colors placeholder:text-[#8b95a1] hover:border-[#aeb4bc] focus:border-[#00b894] focus:ring-2 focus:ring-[#00b894]/10';
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <span className="mb-1.5 block text-base leading-6 font-semibold text-[#171719]">
+    <span className="mb-1.5 block text-sm leading-5 font-medium text-[#171719]">
       {children}
     </span>
   );
@@ -166,10 +167,10 @@ function JobForm({
       : null;
 
   return (
-    <form className="pb-12 pt-10" noValidate onSubmit={handleSubmit}>
+    <form className="pb-12 pt-[46px]" noValidate onSubmit={handleSubmit}>
       <header className="flex items-start justify-between gap-6">
         <div>
-          <h1 className="text-[32px] leading-[43px] font-semibold tracking-[-0.7px] text-[#171719]">
+          <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#171719]">
             새로운 동료를 찾아요
           </h1>
           <p className="mt-0.5 text-base leading-6 text-[#70737c]">
@@ -214,7 +215,8 @@ function JobForm({
       </header>
 
       <div className="mt-9 rounded-xl border border-[rgba(112,115,124,0.18)] bg-white p-8 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.10),0_1px_2px_rgba(23,23,25,0.06)]">
-        <div>
+        <div className="grid grid-cols-1 gap-x-6 gap-y-7 lg:grid-cols-2">
+        <div className="lg:order-1">
           <label>
             <FieldLabel>직무</FieldLabel>
             <input
@@ -231,8 +233,7 @@ function JobForm({
           <FieldError message={errors.jobTitle} />
         </div>
 
-        <div className="mt-7 grid grid-cols-1 gap-x-6 gap-y-7 lg:grid-cols-2">
-          <div>
+          <div className="lg:order-3">
             <FieldLabel>사업장</FieldLabel>
             {mode === 'EDIT' ? (
               <input
@@ -242,6 +243,7 @@ function JobForm({
               />
             ) : (
               <SelectField
+                variant="compact"
                 value={
                   values.workplaceId === null ? '' : String(values.workplaceId)
                 }
@@ -258,9 +260,10 @@ function JobForm({
             <FieldError message={errors.workplace} />
           </div>
 
-          <div>
+          <div className="lg:order-4">
             <FieldLabel>업종</FieldLabel>
             <SelectField
+              variant="compact"
               value={values.industry}
               options={INDUSTRY_OPTIONS}
               placeholder="업종을 선택해주세요"
@@ -272,7 +275,7 @@ function JobForm({
             <FieldError message={errors.industry} />
           </div>
 
-          <div>
+          <div className="lg:order-2">
             <label>
               <FieldLabel>채용 인원</FieldLabel>
               <div className="relative">
@@ -298,7 +301,7 @@ function JobForm({
             <FieldError message={errors.headcount} />
           </div>
 
-          <div>
+          <div className="lg:order-5">
             <div className="mb-1.5 flex h-6 items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-base font-semibold text-[#171719]">
@@ -355,9 +358,10 @@ function JobForm({
             <FieldError message={errors.salary} />
           </div>
 
-          <div>
+          <div className="lg:order-7">
             <FieldLabel>근무 시작일</FieldLabel>
             <DateField
+              compact
               value={values.startDate}
               placeholder="근무 시작일을 선택해주세요"
               ariaLabel="근무 시작일"
@@ -368,9 +372,10 @@ function JobForm({
             <FieldError message={errors.startDate} />
           </div>
 
-          <div>
+          <div className="lg:order-6">
             <FieldLabel>한국어 수준</FieldLabel>
             <SelectField
+              variant="compact"
               value={values.koreanLevel}
               options={KOREAN_LEVEL_OPTIONS}
               placeholder="한국어 수준을 선택해주세요"
@@ -384,9 +389,10 @@ function JobForm({
             <FieldError message={errors.koreanLevel} />
           </div>
 
-          <div>
+          <div className="lg:order-9">
             <FieldLabel>우대 경력</FieldLabel>
             <SelectField
+              variant="compact"
               value={values.preferredExperience}
               options={PREFERRED_EXPERIENCE_OPTIONS}
               placeholder="우대 경력을 선택해주세요"
@@ -402,9 +408,10 @@ function JobForm({
             <FieldError message={errors.preferredExperience} />
           </div>
 
-          <div>
+          <div className="lg:order-8">
             <FieldLabel>모집 마감일</FieldLabel>
             <DateField
+              compact
               value={values.deadline}
               placeholder="모집 마감일을 선택해주세요"
               ariaLabel="모집 마감일"
@@ -422,6 +429,7 @@ function JobForm({
           <WorkTimeGrid
             value={values.schedule}
             onChange={(schedule) => handleFieldChange('schedule', schedule)}
+            initialViewMode={DAY_OF_WEEK_VALUES.some((day) => values.schedule[day].some((range) => range.startMinutes >= 1320 || range.endMinutes > 1440)) && !DAY_OF_WEEK_VALUES.some((day) => values.schedule[day].some((range) => range.startMinutes >= 360 && range.startMinutes < 1320)) ? 'NIGHT' : 'DAY'}
           />
         </div>
         <FieldError message={errors.schedule} />

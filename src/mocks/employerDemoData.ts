@@ -236,9 +236,9 @@ function createApplicationDetail(
         },
       ],
       availableWorkTimes: [
-        { dayOfWeek: 'MON', startTime: '16:00', endTime: '22:00' },
-        { dayOfWeek: 'WED', startTime: '16:00', endTime: '22:00' },
-        { dayOfWeek: 'FRI', startTime: '16:00', endTime: '22:00' },
+        { dayOfWeek: 'MON', startTime: '16:00', endTime: applicationId === DEMO_WAITING_APPLICATION_ID ? '21:00' : '22:00' },
+        { dayOfWeek: 'WED', startTime: '16:00', endTime: applicationId === DEMO_WAITING_APPLICATION_ID ? '21:00' : '22:00' },
+        { dayOfWeek: 'FRI', startTime: '16:00', endTime: applicationId === DEMO_WAITING_APPLICATION_ID ? '21:00' : '22:00' },
       ],
     },
     jobRequirements: {
@@ -248,7 +248,7 @@ function createApplicationDetail(
     },
     matchResult: {
       matchScore,
-      workTimeMatched: true,
+      workTimeMatched: applicationId !== DEMO_WAITING_APPLICATION_ID,
       experienceMatched: true,
       locationMatched: true,
       wageMatched: true,

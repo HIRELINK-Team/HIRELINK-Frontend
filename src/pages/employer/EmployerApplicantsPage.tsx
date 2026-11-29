@@ -15,6 +15,7 @@ import EmployerApplicantRow, {
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
+import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import type {
   EmployerApplicationListItem,
   EmployerApplicationListStatus,
@@ -58,12 +59,12 @@ function getApplicationErrorMessage(error: unknown) {
 
 function ApplicantTableHeader({ isCompleted }: { isCompleted: boolean }) {
   const labels = isCompleted
-    ? ['', '이름', '국적', '비자', '희망 시작일', '상태', '관리']
+    ? ['', '이름', '국적', '비자', '채용완료일', '전화번호', '관리']
     : ['', '이름', '국적', '비자', '공고 일치율', '남은 시간', '관리'];
 
   return (
     <div
-      className={`grid h-8 w-full items-center rounded-lg bg-[#f7f7f8] px-[23px] text-center text-sm font-semibold text-[#171719] ${isCompleted ? HIRED_APPLICANT_ROW_GRID : APPLICANT_ROW_GRID}`}
+      className={`grid h-8 w-full items-center rounded-lg bg-[#e6e8e9] px-[23px] text-center text-sm font-medium text-[#171719] ${isCompleted ? HIRED_APPLICANT_ROW_GRID : APPLICANT_ROW_GRID}`}
       role="row"
     >
       {labels.map((label, index) => (
@@ -82,6 +83,7 @@ function EmployerApplicantsPage() {
   const navigate = useNavigate();
   const { jobId } = useParams();
   const { jobs, loadJobs } = useEmployerJobs();
+  const { matchDetails, loadMatchDetail } = useEmployerMatches();
   const {
     applicationLists,
     mutatingApplicationIds,
@@ -103,6 +105,7 @@ function EmployerApplicantsPage() {
   );
   const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastSuccess, setToastSuccess] = useState(false);
   const isApplicantMutationPending =
     isConfirmingAction || mutatingApplicationIds.length > 0;
   const isApplicantMutationPendingRef = useRef(isApplicantMutationPending);
@@ -225,11 +228,19 @@ function EmployerApplicantsPage() {
       ? applications.filter((application) => application.status === status)
       : applications;
   }, [applicationList, selectedFilter]);
+  useEffect(() => {
+    if (selectedFilter !== 'HIRED' && selectedFilter !== 'ALL') return;
+    for (const applicant of filteredApplicants) {
+      if (applicant.status === 'COMPLETED' && applicant.matchId !== null) {
+        void loadMatchDetail(applicant.matchId).catch(() => undefined);
+      }
+    }
+  }, [filteredApplicants, loadMatchDetail, selectedFilter]);
   const isReviewCapacityVisible =
     selectedFilter === 'ALL' || selectedFilter === 'REVIEWING';
   const isReviewCapacityFull = Boolean(
     applicationList &&
-    applicationList.occupiedCount >= applicationList.capacity,
+    applicationList.capacity > 0 && applicationList.occupiedCount >= applicationList.capacity,
   );
   const selectedJob = selectableJobs.find(
     (job) => job.jobPostingId === selectedJobId,
@@ -253,15 +264,18 @@ function EmployerApplicantsPage() {
     try {
       if (type === 'OFFER') {
         await offerApplication(applicant.applicationId, selectedJobId);
+        setToastSuccess(true);
         setToastMessage(
           `${applicant.applicantName}님에게 채용제안을 보냈어요. 24시간 안에 응답을 기다려요`,
         );
       } else {
         await rejectApplication(applicant.applicationId, selectedJobId);
+        setToastSuccess(true);
         setToastMessage(`${applicant.applicantName}님의 지원을 거절했어요.`);
       }
       setPendingAction(null);
     } catch (error: unknown) {
+      setToastSuccess(false);
       setToastMessage(getApplicationErrorMessage(error));
     } finally {
       setIsConfirmingAction(false);
@@ -269,17 +283,17 @@ function EmployerApplicantsPage() {
   };
 
   return (
-    <div className="w-full max-w-[970px] pt-10 pb-12">
+    <div className="w-full max-w-[970px] pt-[46px] pb-12">
       <header>
-        <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+        <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#1d1f20]">
           지원자 관리
         </h1>
-        <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+        <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
           우리 공고와 지원자의 조건을 함께 살펴보세요
         </p>
       </header>
 
-      <div className="relative mt-7 w-[430px] max-w-full">
+      <div className="relative mt-4 w-[360px] max-w-full">
         <SelectField
           value={selectedJobId === null ? '' : String(selectedJobId)}
           options={selectableJobs.map((job) => ({
@@ -344,6 +358,7 @@ function EmployerApplicantsPage() {
             <EmployerApplicantRow
               key={applicant.applicationId}
               applicant={applicant}
+              matchDetail={applicant.matchId === null ? undefined : matchDetails[applicant.matchId]}
               isMutating={mutatingApplicationIds.includes(
                 applicant.applicationId,
               )}
@@ -406,7 +421,7 @@ function EmployerApplicantsPage() {
       )}
       {selectedFilter === 'HIRED' && (
         <p className="mt-4 text-xs leading-[18px] text-[#8b95a1]">
-          연락처는 추후 채용 매칭 상세에서 확인할 수 있어요.
+          채용완료는 실제 고용 확정과 별개예요. 공개된 연락처로 직접 연락해 면접 일정을 정해보세요.
         </p>
       )}
 
@@ -420,7 +435,7 @@ function EmployerApplicantsPage() {
         />
       )}
 
-      {toastMessage && <Toast message={toastMessage} />}
+      {toastMessage && <Toast message={toastMessage} variant={toastSuccess ? 'success' : 'default'} />}
     </div>
   );
 }

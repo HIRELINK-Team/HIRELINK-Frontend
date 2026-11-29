@@ -7,14 +7,24 @@ import Toast from '../../components/common/Toast';
 import ApplicantActionModal, {
   type ApplicantAction,
 } from '../../components/employer/ApplicantActionModal';
+import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
+import { IS_DEMO_MODE } from '../../config/demoMode';
+import { DAY_LABELS } from '../../utils/workSchedule';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import {
   formatApplicationDate,
-  formatApplicationStatus,
-  formatKoreanLevel,
+  formatApplicationWorkTimes,
 } from '../../utils/application';
+import { formatWage } from '../../utils/jobPosting';
+
+const DEMO_DOCUMENTS = [
+  { id: 'alien', name: '외국인등록증', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+  { id: 'enrollment', name: '재학증명서', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+  { id: 'transcript', name: '성적증명서', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+  { id: 'topik', name: 'TOPIK 성적증명서', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+];
 
 function DetailActionButton({
   children,
@@ -79,6 +89,7 @@ function EmployerApplicantDetailPage() {
     null,
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastSuccess, setToastSuccess] = useState(false);
 
   const applicant = Number.isInteger(numericApplicationId)
     ? applicationDetails[numericApplicationId]
@@ -137,41 +148,43 @@ function EmployerApplicantDetailPage() {
   const matchItems = useMemo(() => {
     if (!applicant) return [];
     const { matchResult } = applicant;
+    const jobTimes = applicant.jobRequirements.workTimes;
+    const availableTimes = applicant.applicant.availableWorkTimes;
+    const days = (times: typeof jobTimes) => [...new Set(times.map((time) => DAY_LABELS[time.dayOfWeek]))].join('·');
+    const shortTime = (time: string) => time.slice(0, 5).replace(/:00$/, '');
+    const hours = (times: typeof jobTimes) => [...new Set(times.map((time) => `${shortTime(time.startTime)}-${shortTime(time.endTime)}`))].join(', ');
     return [
       {
-        id: 'work-time',
-        label: '근무 시간',
-        matched: matchResult.workTimeMatched,
+        id: 'work-day', label: '근무 요일', matched: matchResult.workTimeMatched ? true : null,
+        requirement: days(jobTimes), actual: days(availableTimes),
       },
       {
-        id: 'experience',
-        label: '경력',
-        matched: matchResult.experienceMatched,
+        id: 'work-time', label: '근무 시간', matched: matchResult.workTimeMatched ? true : null,
+        requirement: hours(jobTimes), actual: hours(availableTimes),
       },
       {
         id: 'location',
         label: '근무 지역',
         matched: matchResult.locationMatched,
+        requirement: '',
+        actual: '',
       },
       {
-        id: 'wage',
-        label: '급여',
-        matched: matchResult.wageMatched,
-      },
-      {
-        id: 'korean-level',
-        label: '한국어',
-        matched: matchResult.koreanLevelMatched,
+        id: 'experience', label: '업무', matched: matchResult.experienceMatched,
+        requirement: selectedJob?.jobRole ?? '',
+        actual: applicant.applicant.careers.map((career) => career.careerName).join(', '),
       },
     ];
-  }, [applicant]);
-  const matchedCount = matchItems.filter((item) => item.matched).length;
+  }, [applicant, selectedJob]);
+  const matchedCount = matchItems.filter((item) => item.matched === true).length;
+  const unknownCount = matchItems.filter((item) => item.matched === null).length;
 
   const handleConfirmAction = async () => {
     if (!pendingAction || !applicant || isMutating) return;
     try {
       if (pendingAction === 'OFFER') {
         await offerApplication(applicant.applicationId, applicant.jobPostingId);
+        setToastSuccess(true);
         setToastMessage(
           `${applicant.applicant.name}님에게 채용제안을 보냈어요. 24시간 안에 응답을 기다려요`,
         );
@@ -180,10 +193,12 @@ function EmployerApplicantDetailPage() {
           applicant.applicationId,
           applicant.jobPostingId,
         );
+        setToastSuccess(true);
         setToastMessage(`${applicant.applicant.name}님의 지원을 거절했어요.`);
       }
       setPendingAction(null);
     } catch (error: unknown) {
+      setToastSuccess(false);
       setToastMessage(getApplicationErrorMessage(error));
     }
   };
@@ -219,13 +234,13 @@ function EmployerApplicantDetailPage() {
   const isWaitingResponse = applicant.status === 'WAITING_RESPONSE';
 
   return (
-    <div className="w-full max-w-[970px] pt-10 pb-16">
+    <div className="w-full max-w-[970px] pt-[46px] pb-16">
       <header className="flex items-end justify-between gap-6">
         <div>
-          <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+          <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#1d1f20]">
             지원자 상세
           </h1>
-          <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+          <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
             공고 조건과 지원자 조건을 비교하고 채용을 제안하세요
           </p>
         </div>
@@ -268,45 +283,34 @@ function EmployerApplicantDetailPage() {
             <h2 className="text-2xl font-semibold text-[#171719]">
               {applicant.applicant.name}
             </h2>
-            <span className="rounded-full bg-[#e8f7f3] px-2.5 py-1 text-xs font-semibold text-[#007a63]">
-              {formatApplicationStatus(applicant.status)}
-            </span>
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
+          <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm lg:flex-nowrap lg:whitespace-nowrap">
             <div>
-              <dt className="text-[#8b95a1]">국적</dt>
+              <dt className="text-[#55595b]">국적</dt>
               <dd className="mt-0.5 text-[#171719]">
                 {applicant.applicant.nationality}
               </dd>
             </div>
             <div>
-              <dt className="text-[#8b95a1]">비자</dt>
+              <dt className="text-[#55595b]">비자</dt>
               <dd className="mt-0.5 text-[#171719]">
-                {applicant.applicant.visaType}
+                {applicant.applicant.visaType.replace(/^([A-Za-z])-?(\d+)(?:-\d+)*$/, '$1$2')}
               </dd>
             </div>
             <div>
-              <dt className="text-[#8b95a1]">TOPIK</dt>
+              <dt className="text-[#55595b]">TOPIK</dt>
               <dd className="mt-0.5 text-[#171719]">
                 {applicant.applicant.topikLevel === null
                   ? '-'
                   : `${applicant.applicant.topikLevel}급`}
               </dd>
             </div>
-            <div className="xl:col-span-2">
-              <dt className="text-[#8b95a1]">체류기간 만료일</dt>
-              <dd className="mt-0.5 text-[#171719]">
-                {formatApplicationDate(applicant.applicant.visaExpirationDate)}
-              </dd>
+            <div>
+              <dt className="text-[#55595b]">생년월일</dt>
+              <dd className="mt-0.5 text-[#171719]">-</dd>
             </div>
             <div>
-              <dt className="text-[#8b95a1]">한국어</dt>
-              <dd className="mt-0.5 text-[#171719]">
-                {formatKoreanLevel(applicant.applicant.koreanLevel)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[#8b95a1]">희망 근무 시작일</dt>
+              <dt className="text-[#55595b]">근무 시작 가능 날짜</dt>
               <dd className="mt-0.5 text-[#171719]">
                 {formatApplicationDate(applicant.desiredStartDate)}
               </dd>
@@ -316,14 +320,14 @@ function EmployerApplicantDetailPage() {
             <span className="shrink-0 text-[#70737c]">지원 공고</span>
             <span className="truncate text-[#006e59]">
               {selectedJob
-                ? `${selectedJob.jobRole ?? '직무 미입력'} · ${selectedJob.workplaceName}`
+                ? `${selectedJob.jobRole ?? '직무 미입력'} · ${selectedJob.wageType && selectedJob.wageAmount !== null ? formatWage(selectedJob.wageType, selectedJob.wageAmount) : '급여 미입력'} · ${formatApplicationWorkTimes(selectedJob.workTimes).replace(/:00\b/g, '')}`
                 : `공고 #${applicant.jobPostingId}`}
             </span>
           </div>
         </div>
 
         {deadline && (
-          <div className="min-w-[150px] text-left md:col-start-2 lg:col-start-auto lg:text-center">
+          <div className="min-w-[150px] text-left md:col-start-2 lg:col-start-auto lg:text-center [&_span]:!text-[#e32920]">
             <p className="text-base font-medium text-[#70737c]">
               {applicant.status === 'OFFERED'
                 ? '유학생 응답까지 남은 시간'
@@ -332,7 +336,7 @@ function EmployerApplicantDetailPage() {
             <CountdownTimer
               expiresAt={deadline}
               urgentThresholdHours={24}
-              sizeClassName="text-[32px]"
+              sizeClassName="text-[28px]"
               className="font-semibold"
             />
           </div>
@@ -341,13 +345,15 @@ function EmployerApplicantDetailPage() {
 
       <div className="mt-9 grid items-stretch gap-6 lg:grid-cols-2">
         <section className="flex flex-col">
-          <h2 className="text-xl font-semibold text-[#171719]">
+          <div className="flex items-center justify-between"><h2 className="text-xl font-semibold text-[#171719]">
             증빙 서류 상태
-          </h2>
-          <div className="mt-2 flex min-h-[340px] flex-1 items-center justify-center rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 py-7 text-center shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+          </h2>{IS_DEMO_MODE && <span className="text-sm text-[#70737c]">4개 중 4개 등록 · 데모</span>}</div>
+          <div className={`mt-2 flex-1 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-5 py-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)] ${IS_DEMO_MODE ? '' : 'flex items-center justify-center text-center'}`}>
+            {IS_DEMO_MODE ? <ApplicantDocumentList documents={DEMO_DOCUMENTS} spacious /> : (
             <p className="text-sm leading-6 text-[#70737c]">
               등록된 증빙 서류 정보를 확인할 수 없습니다.
             </p>
+            )}
           </div>
         </section>
 
@@ -356,11 +362,9 @@ function EmployerApplicantDetailPage() {
             <h2 className="text-xl font-semibold text-[#171719]">
               공고 일치율
             </h2>
-            <span className="text-sm font-medium text-[#70737c]">
-              {matchedCount}/{matchItems.length} 일치
-            </span>
+            <span className="text-sm font-medium text-[#70737c]">{matchedCount}/{matchItems.length} 일치{unknownCount > 0 ? ` · ${unknownCount}개 미확인` : ''}</span>
           </div>
-          <div className="mt-2 min-h-[340px] flex-1 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 py-7 shadow-[0_2px_8px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+          <div className="mt-2 flex-1 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 py-5 shadow-[0_2px_8px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
             <div className="flex items-center gap-4">
               <div className="h-3 flex-1 overflow-hidden rounded-full bg-[#f2f3f5]">
                 <div
@@ -377,20 +381,17 @@ function EmployerApplicantDetailPage() {
               {matchItems.map((item) => (
                 <li
                   key={item.id}
-                  className="grid min-h-[46px] grid-cols-[20px_minmax(0,1fr)_64px] items-center gap-3 border-b border-[#f2f3f5] last:border-b-0"
+                  className="grid min-h-[54px] grid-cols-[20px_80px_minmax(0,1fr)_64px] items-center gap-3 border-b border-[#f2f3f5] last:border-b-0"
                 >
-                  <img
-                    src={item.matched ? matchCheckIcon : matchNegotiableIcon}
-                    alt=""
-                    className="size-5"
-                  />
-                  <strong className="text-base font-bold text-[#171719]">
+                  {item.matched === null && !(item.id === 'work-time' && selectedJob?.workTimeNegotiable) ? <span aria-hidden="true" className="flex size-5 items-center justify-center rounded-full border border-[#aeb4bc] text-[#8b95a1]">−</span> : <img src={item.matched ? matchCheckIcon : matchNegotiableIcon} alt="" className="size-5" />}
+                  <strong className="text-base font-medium text-[#171719]">
                     {item.label}
                   </strong>
+                  <span className="min-w-0 break-words text-base text-[#707577]">{item.requirement && item.actual ? `${item.requirement} → ${item.actual}` : item.requirement || item.actual || '상세 정보 없음'}</span>
                   <span
-                    className={`text-right text-sm font-semibold ${item.matched ? 'text-[#007a63]' : 'text-[#c26a00]'}`}
+                    className={`text-right text-sm font-semibold ${item.id === 'work-time' && item.matched === null && selectedJob?.workTimeNegotiable ? 'rounded-md bg-[#fff2df] px-1 py-1 text-[#c26a00]' : item.matched === null ? 'text-[#8b95a1]' : item.matched ? 'text-[#007a63]' : 'text-[#c26a00]'}`}
                   >
-                    {item.matched ? '일치' : '불일치'}
+                    {item.id === 'work-time' && item.matched === null && selectedJob?.workTimeNegotiable ? '협의 가능' : item.matched === null ? '—' : item.matched ? '' : '불일치'}
                   </span>
                 </li>
               ))}
@@ -409,7 +410,7 @@ function EmployerApplicantDetailPage() {
         />
       )}
 
-      {toastMessage && <Toast message={toastMessage} />}
+      {toastMessage && <Toast message={toastMessage} variant={toastSuccess ? 'success' : 'default'} />}
     </div>
   );
 }
