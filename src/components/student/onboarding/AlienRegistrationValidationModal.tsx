@@ -4,18 +4,23 @@ type AlienRegistrationValidationModalProps = {
   onUploadPdf?: () => void;
   type: 'expired' | 'invalid';
   onRetry: () => void;
+  onClose?: () => void;
 };
 
 export function AlienRegistrationValidationModal({
   onUploadPdf,
   type,
   onRetry,
+  onClose,
 }: AlienRegistrationValidationModalProps) {
   const isExpired = type === 'expired';
 
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/50 px-6" role="dialog" aria-modal="true">
-      <section className={`w-full max-w-[313px] rounded-[20px] bg-[#F5F5F5] px-[19px] text-center ${isExpired ? 'py-[42px]' : 'py-6'}`}>
+      <section className={`relative w-full max-w-[313px] rounded-[20px] bg-[#F5F5F5] px-[19px] text-center ${isExpired ? 'py-[42px]' : 'py-6'}`}>
+        {onClose && (
+          <button aria-label="닫기" className="absolute top-4 right-4 grid size-8 place-items-center border-0 bg-transparent text-[24px] leading-none text-[#55595B]" type="button" onClick={onClose}>×</button>
+        )}
         <img alt="" className="mx-auto size-[38px]" src={warningIcon} />
         <h2 className="mt-6 whitespace-pre-line text-[20px] leading-[1.5] font-semibold text-[#1D1F20]">
           {isExpired ? '만료일을 다시 확인해주세요.' : '유효하지 않은\n외국인 등록증입니다'}

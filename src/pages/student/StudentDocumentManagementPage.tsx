@@ -30,6 +30,7 @@ import {
 import { AlienRegistrationBackGuide } from '../../components/student/onboarding/AlienRegistrationBackGuide';
 import { AlienRegistrationFrontComplete } from '../../components/student/onboarding/AlienRegistrationFrontComplete';
 import { AlienRegistrationFrontInfo } from '../../components/student/onboarding/AlienRegistrationFrontInfo';
+import { AlienRegistrationValidationModal } from '../../components/student/onboarding/AlienRegistrationValidationModal';
 import type { AlienRegistrationFormValues } from '../../components/student/onboarding/AlienRegistrationEdit';
 import {
   STUDENT_ALIEN_REGISTRATION_DETAILS,
@@ -91,6 +92,8 @@ const ALIEN_REGISTRATION_BACK_VALUES: AlienRegistrationBackInfoValues = {
 };
 
 type StudentDocumentManagementPageProps = {
+  alienRegistrationInvalid?: boolean;
+  onAlienRegistrationInvalidDismiss?: () => void;
   documentCompletion?: Partial<Record<StudentDocument['id'], boolean>>;
   documentRegistrationDates?: Partial<Record<StudentDocument['id'], string>>;
   initialView?: StudentDocumentManagementView;
@@ -107,6 +110,8 @@ type StudentDocumentManagementPageProps = {
 };
 
 export default function StudentDocumentManagementPage({
+  alienRegistrationInvalid = false,
+  onAlienRegistrationInvalidDismiss,
   documentCompletion,
   documentRegistrationDates: externalDocumentRegistrationDates,
   initialView = 'guide',
@@ -575,13 +580,25 @@ export default function StudentDocumentManagementPage({
 
   if (view === 'alien-back-info') {
     return (
-      <AlienRegistrationBackInfo
-        onBack={() => setView('alien-back-camera')}
-        onConfirm={() => setView('alien-complete')}
-        onRetry={() => setView('alien-back-camera')}
-        progressLabel="1/6"
-        values={ALIEN_REGISTRATION_BACK_VALUES}
-      />
+      <>
+        <AlienRegistrationBackInfo
+          onBack={() => setView('alien-back-camera')}
+          onConfirm={() => setView('alien-complete')}
+          onRetry={() => setView('alien-back-camera')}
+          progressLabel="1/6"
+          values={ALIEN_REGISTRATION_BACK_VALUES}
+        />
+        {alienRegistrationInvalid && (
+          <AlienRegistrationValidationModal
+            type="invalid"
+            onClose={onAlienRegistrationInvalidDismiss}
+            onRetry={() => {
+              onAlienRegistrationInvalidDismiss?.();
+              setView('alien-back-camera');
+            }}
+          />
+        )}
+      </>
     );
   }
 

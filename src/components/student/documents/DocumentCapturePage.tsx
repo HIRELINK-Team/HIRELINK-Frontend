@@ -1,4 +1,5 @@
 import backIcon from '../../../assets/icons/student/documents/alien-registration/camera-back.svg';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DocumentCaptureActions } from './DocumentCaptureActions';
 
@@ -26,6 +27,86 @@ export function DocumentCapturePage({
   errorMessage,
 }: DocumentCapturePageProps) {
   const { t } = useTranslation();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const activeRef = useRef(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [isCapturing, setIsCapturing] = useState(false);
+
+  useEffect(() => {
+    if (!captureFile) return;
+    let stream: MediaStream | null = null;
+    let active = true;
+    activeRef.current = true;
+    setCameraReady(false);
+    setCameraError('');
+
+    const startCamera = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError(t('my.documents.cameraError'));
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (!active) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      } catch (error) {
+        if (!active) return;
+        setCameraError(
+          error instanceof DOMException &&
+            (error.name === 'NotAllowedError' || error.name === 'SecurityError')
+            ? t('my.documents.cameraDenied')
+            : t('my.documents.cameraAccessError'),
+        );
+      }
+    };
+
+    void startCamera();
+    return () => {
+      active = false;
+      activeRef.current = false;
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [captureFile, t]);
+
+  const handleTakePhoto = () => {
+    if (!captureFile) {
+      onCapture();
+      return;
+    }
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight || isCapturing) return;
+    const canvas = document.createElement('canvas');
+    const targetRatio = 227 / 290;
+    const videoRatio = video.videoWidth / video.videoHeight;
+    const width = videoRatio > targetRatio ? video.videoHeight * targetRatio : video.videoWidth;
+    const height = videoRatio > targetRatio ? video.videoHeight : video.videoWidth / targetRatio;
+    canvas.width = Math.round(width);
+    canvas.height = Math.round(height);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      setCameraError(t('my.documents.captureError'));
+      return;
+    }
+    context.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, canvas.width, canvas.height);
+    setIsCapturing(true);
+    canvas.toBlob((blob) => {
+      if (!activeRef.current) return;
+      setIsCapturing(false);
+      if (!blob) {
+        setCameraError(t('my.documents.captureError'));
+        return;
+      }
+      onFileUpload?.(new File([blob], 'enrollment-certificate.jpg', { type: 'image/jpeg' }));
+    }, 'image/jpeg', 0.92);
+  };
+
   return (
     <main className="mx-auto h-[min(844px,100dvh)] w-full max-w-[390px] overflow-hidden bg-[#3F3F3F] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#F5F5F5]">
       <div className="flex h-full min-h-0 flex-col px-6 pt-[clamp(8px,7.23dvh,61px)] pb-[clamp(8px,11dvh,93px)]">
@@ -47,7 +128,12 @@ export function DocumentCapturePage({
               </span>
             ))}
         </p>
-        <div className="mx-auto mt-[clamp(8px,5.25dvh,44px)] aspect-[227/290] min-h-0 max-h-[290px] w-auto max-w-full flex-1 rounded-[10px] border border-[#F5F5F5]" />
+        <div className="relative mx-auto mt-[clamp(8px,5.25dvh,44px)] aspect-[227/290] min-h-0 max-h-[290px] w-auto max-w-full flex-1 overflow-hidden rounded-[10px] border border-[#F5F5F5]">
+          {captureFile && (
+            <video ref={videoRef} autoPlay muted playsInline onCanPlay={() => setCameraReady(true)} className="h-full w-full object-cover" />
+          )}
+          {cameraError && <p role="alert" className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm">{cameraError}</p>}
+        </div>
         <section
           aria-label={t('my.captureGuide')}
           className="mt-[clamp(8px,5.7dvh,48px)] grid shrink-0 grid-cols-3"
@@ -101,12 +187,11 @@ export function DocumentCapturePage({
               ? 'application/pdf,image/jpeg,image/png'
               : 'application/pdf,image/*'
           }
-          captureFile={captureFile}
           isFileUploadDisabled={isUploading}
-          isTakePhotoDisabled={isUploading}
+          isTakePhotoDisabled={isUploading || (captureFile && (!cameraReady || isCapturing || Boolean(cameraError)))}
           className="mt-[clamp(8px,4dvh,34px)] shrink-0"
           onFileUpload={onFileUpload ?? onCapture}
-          onTakePhoto={onCapture}
+          onTakePhoto={handleTakePhoto}
         />
       </div>
     </main>
