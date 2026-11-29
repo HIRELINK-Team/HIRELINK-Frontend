@@ -16,7 +16,6 @@ import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import {
   formatApplicationDate,
   formatApplicationWorkTimes,
-  formatKoreanLevel,
 } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
 
