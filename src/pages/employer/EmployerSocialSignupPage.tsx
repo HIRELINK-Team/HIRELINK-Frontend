@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
-import ConfirmModal from '../../components/common/ConfirmModal';
 import EmployerAuthLayout from '../../components/employer/EmployerAuthLayout';
-import { EmployerTermContent } from './EmployerTermsPage';
+import EmployerTermDetailModal from '../../components/employer/EmployerTermDetailModal';
 import {
   confirmSocialPhoneVerification,
   getStudentSocialSignupTerms as getSocialSignupTerms,
@@ -151,12 +150,13 @@ function EmployerSocialSignupPage() {
   return (
     <EmployerAuthLayout
       title={termsSaved ? '휴대전화 인증' : '약관 동의'}
-      description="HIRELINK 사업주 회원가입을 진행해주세요"
+      description={termsSaved ? 'HIRELINK 사업주 회원가입을 진행해주세요' : '서비스 이용을 위해 아래 약관을 확인하고 동의해주세요'}
+      termsStep={!termsSaved}
     >
       {!termsSaved ? (
-        <div className="space-y-4">
+        <div>
           {terms && (
-            <label className="flex items-center gap-3 border-b border-[#e6e8e9] pb-4">
+            <label className="flex h-12 items-center gap-2 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-4 text-base font-medium">
               <AgreementCheckbox
                 checked={
                   terms.length > 0 && terms.every((term) => term.isAgreed)
@@ -167,11 +167,12 @@ function EmployerSocialSignupPage() {
                   )
                 }
               />
-              전체 동의
+              모든 약관에 동의합니다
             </label>
           )}
+          <div className="mt-1 space-y-3 rounded-xl border border-[#e6e8e9] bg-white px-4 pt-5 pb-4">
           {terms?.map((term) => (
-            <div key={term.termTypeId} className="flex items-center gap-3">
+            <div key={term.termTypeId} className="flex items-center gap-2 text-sm text-[#707577]">
               <label className="flex flex-1 items-center gap-3">
                 <AgreementCheckbox
                   checked={term.isAgreed}
@@ -201,6 +202,8 @@ function EmployerSocialSignupPage() {
               </button>
             </div>
           ))}
+          <button type="button" onClick={() => setTermDetail('privacy')} className="flex w-full items-center justify-between border-t border-[#f3f4f4] pt-3 text-left text-xs text-[#707577]">개인정보 처리방침 <span aria-hidden="true">›</span></button>
+          </div>
           {!terms && error && (
             <button
               type="button"
@@ -211,7 +214,7 @@ function EmployerSocialSignupPage() {
           )}
           <button
             type="button"
-            className={`${button} w-full`}
+            className={`${button} mt-6 ml-auto block w-40`}
             disabled={
               !terms?.length ||
               terms.some((term) => term.isRequired && !term.isAgreed) ||
@@ -296,16 +299,7 @@ function EmployerSocialSignupPage() {
         처음으로
       </button>
       {termDetail && (
-        <ConfirmModal
-          title="약관 상세"
-          confirmLabel="확인"
-          onCancel={() => setTermDetail(null)}
-          onConfirm={() => setTermDetail(null)}
-        >
-          <div className="mt-4 max-h-[60vh] overflow-y-auto">
-            <EmployerTermContent termId={termDetail} />
-          </div>
-        </ConfirmModal>
+        <EmployerTermDetailModal termId={termDetail} onClose={() => setTermDetail(null)} />
       )}
     </EmployerAuthLayout>
   );

@@ -1,4 +1,10 @@
-export type KakaoAddressResult = { address_name: string; x: string; y: string };
+export type KakaoAddressResult = {
+  address_name: string;
+  x: string;
+  y: string;
+  address?: { address_name: string } | null;
+  road_address?: { address_name: string; zone_no?: string } | null;
+};
 type KakaoMaps = {
   load: (callback: () => void) => void;
   services: {
@@ -29,32 +35,51 @@ declare global {
 }
 let sdkPromise: Promise<KakaoMaps> | undefined;
 export function loadKakaoMapsSdk(): Promise<KakaoMaps> {
+  if (window.kakao?.maps.services?.Geocoder) {
+    return Promise.resolve(window.kakao.maps);
+  }
   if (sdkPromise) return sdkPromise;
-  const key = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY as string | undefined;
+  const key = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY?.trim();
   if (!key) return Promise.reject(new Error('주소 검색 설정이 필요합니다.'));
   sdkPromise = new Promise<KakaoMaps>((resolve, reject) => {
-    const script = document.createElement('script');
-    const timeout = window.setTimeout(
-      () => reject(new Error('주소 검색을 불러오지 못했어요.')),
-      10000,
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src*="dapi.kakao.com/v2/maps/sdk.js"]',
     );
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`;
-    script.onload = () => {
-      if (!window.kakao?.maps) {
-        window.clearTimeout(timeout);
-        reject(new Error('주소 검색을 불러오지 못했어요.'));
-        return;
-      }
-      window.kakao.maps.load(() => {
-        window.clearTimeout(timeout);
-        resolve(window.kakao!.maps);
-      });
-    };
-    script.onerror = () => {
+    const script = existing ?? document.createElement('script');
+    const cleanup = () => {
       window.clearTimeout(timeout);
+      script.removeEventListener('load', handleLoad);
+      script.removeEventListener('error', handleError);
+    };
+    const handleError = () => {
+      cleanup();
+      if (!existing) script.remove();
       reject(new Error('주소 검색을 불러오지 못했어요.'));
     };
-    document.head.appendChild(script);
+    const handleLoad = () => {
+      const maps = window.kakao?.maps;
+      if (!maps?.load) {
+        handleError();
+        return;
+      }
+      maps.load(() => {
+        if (!maps.services?.Geocoder) {
+          handleError();
+          return;
+        }
+        cleanup();
+        resolve(maps);
+      });
+    };
+    const timeout = window.setTimeout(handleError, 10000);
+    script.addEventListener('load', handleLoad);
+    script.addEventListener('error', handleError);
+    if (window.kakao?.maps.load) {
+      handleLoad();
+    } else if (!existing) {
+      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=services`;
+      document.head.appendChild(script);
+    }
   }).catch((error: unknown) => {
     sdkPromise = undefined;
     throw error;
