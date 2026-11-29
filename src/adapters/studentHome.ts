@@ -70,26 +70,31 @@ export function mapStudentHomeSummary({
   profile,
   recommendations,
 }: {
-  applications: StudentApplication[];
-  matchingPreferences: StudentMatchingPreferencesResponse;
-  profile: StudentProfileResponse;
+  applications: StudentApplication[] | null;
+  matchingPreferences: StudentMatchingPreferencesResponse | null;
+  profile: StudentProfileResponse | null;
   recommendations: StudentRecommendationsResponse | null;
 }): StudentHomeSummary {
   return {
-    applications: summarizeApplications(applications),
-    conditions: [
-      { label: '근무시간', value: summarizeWorkTimes(matchingPreferences) },
-      {
-        label: '거리',
-        value: matchingPreferences.preferredLocation?.locationName ?? '미입력',
-      },
-      {
-        label: '급여',
-        value: '미입력',
-      },
-      { label: '직종', value: summarizeJobs(matchingPreferences) },
-    ],
-    greetingName: profile.name,
+    applications: applications
+      ? summarizeApplications(applications)
+      : EMPTY_STUDENT_HOME_SUMMARY.applications,
+    conditions: matchingPreferences
+      ? [
+          { label: '근무시간', value: summarizeWorkTimes(matchingPreferences) },
+          {
+            label: '거리',
+            value:
+              matchingPreferences.preferredLocation?.locationName ?? '미입력',
+          },
+          {
+            label: '급여',
+            value: '미입력',
+          },
+          { label: '직종', value: summarizeJobs(matchingPreferences) },
+        ]
+      : [],
+    greetingName: profile?.name ?? EMPTY_STUDENT_HOME_SUMMARY.greetingName,
     recommendedJobCount: recommendations?.recommendations.length ?? 0,
   };
 }
