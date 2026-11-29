@@ -1,5 +1,6 @@
 import { publicApiClient } from './baseClient';
 import { getAuthCsrfToken } from './student/auth';
+import { clearTemporaryOnboardingDemo } from './temporaryOnboardingDemo';
 
 import type {
   PhoneVerificationConfirmRequest,
@@ -22,9 +23,14 @@ const SOCIAL_AUTH_PENDING_KEY = 'student.socialAuthPending';
 const SOCIAL_SIGNUP_KEY = 'student.socialSignup';
 let socialResultPromise: Promise<SocialAuthResponse> | null = null;
 
-export function startStudentSocialLogin(provider: SocialProvider) {
+export function prepareStudentSocialLogin() {
   sessionStorage.removeItem(SOCIAL_SIGNUP_KEY);
   sessionStorage.setItem(SOCIAL_AUTH_PENDING_KEY, 'true');
+}
+
+export function startStudentSocialLogin(provider: SocialProvider) {
+  clearTemporaryOnboardingDemo();
+  prepareStudentSocialLogin();
   window.location.assign(`/api/auth/social/${provider}?role=STUDENT`);
 }
 
