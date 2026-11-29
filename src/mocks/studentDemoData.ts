@@ -424,6 +424,7 @@ export async function createDemoStudentApplication(
     desiredStartDate: request.desiredStartDate,
     employerResponseDeadline,
     jobPostingId: recommendation.jobPostingId,
+    recommendationId: recommendation.recommendationId,
     status: 'WAITING_RESPONSE',
   };
 }

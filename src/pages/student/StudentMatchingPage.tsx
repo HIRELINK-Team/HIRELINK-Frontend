@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { studentDataSource } from '../../services/studentDataSource';
+import { IS_DEMO_MODE } from '../../config/demoMode';
 import backIcon from '../../assets/icons/student/matching/back.svg';
 import { MatchingEmptyState } from '../../components/student/matching/MatchingEmptyState';
 import { RecommendedJobDetail } from '../../components/student/matching/RecommendedJobDetail';
@@ -27,6 +28,14 @@ import { formatMatchingSummary } from '../../utils/studentMatchingDisplay';
 
 const MAX_RECOMMENDED_JOBS = 3;
 const APPLICATIONS_POLLING_INTERVAL_MS = 10_000;
+
+function getInitialWorkStartDate(workStartDate?: string | null) {
+  if (IS_DEMO_MODE) return '2027-03-14';
+  const nextDay = new Date();
+  nextDay.setDate(nextDay.getDate() + 1);
+  const tomorrow = `${nextDay.getFullYear()}-${String(nextDay.getMonth() + 1).padStart(2, '0')}-${String(nextDay.getDate()).padStart(2, '0')}`;
+  return workStartDate && workStartDate > tomorrow ? workStartDate : tomorrow;
+}
 
 type ApplicationSubmissionResult =
   CreateStudentApplicationResponse | 'recommendation-conflict' | null;
@@ -227,7 +236,9 @@ export default function StudentMatchingPage({
   const [detailBackView, setDetailBackView] = useState<'complete' | 'result'>(
     'result',
   );
-  const [workStartDate, setWorkStartDate] = useState('2027-03-14');
+  const [workStartDate, setWorkStartDate] = useState(() =>
+    getInitialWorkStartDate(initialSelectedJob?.workStartDate),
+  );
   const [isRefreshPopupOpen, setIsRefreshPopupOpen] = useState(
     initialRefreshPopupOpen,
   );
@@ -242,6 +253,7 @@ export default function StudentMatchingPage({
   const latestRecommendationIdsRef = useRef<Set<number>>(new Set());
   const pendingApplicationIdsRef = useRef<Set<number>>(new Set());
   const isOfferActionSubmittingRef = useRef(false);
+  const isApplicationPreparingRef = useRef(false);
   const recommendedJobs = recommendations.slice(0, MAX_RECOMMENDED_JOBS);
   const offeredApplication = applications.find(isPendingOfferApplication);
   const offeredJob = offeredApplication
@@ -437,10 +449,28 @@ export default function StudentMatchingPage({
     setMatchingView(detailBackView);
   };
 
-  const handleApply = (job: RecommendedJob) => {
-    setSelectedJob(job);
-    setMatchingView('startDate');
-    onViewChange?.('startDate', job);
+  const handleApply = async (job: RecommendedJob) => {
+    if (isApplicationPreparingRef.current) return;
+    isApplicationPreparingRef.current = true;
+    try {
+      // 목록에는 근무 시작일이 없으므로 바로 지원하는 경우에도 기존 상세 조회를 재사용한다.
+      const detailedJob =
+        job.workStartDate === undefined && onRecommendationDetailRequest
+          ? await onRecommendationDetailRequest(job)
+          : job;
+      if (
+        !detailedJob ||
+        (detailedJob.recommendationId !== undefined &&
+          !latestRecommendationIdsRef.current.has(detailedJob.recommendationId))
+      )
+        return;
+      setSelectedJob(detailedJob);
+      setWorkStartDate(getInitialWorkStartDate(detailedJob.workStartDate));
+      setMatchingView('startDate');
+      onViewChange?.('startDate', detailedJob);
+    } finally {
+      isApplicationPreparingRef.current = false;
+    }
   };
 
   const handleStartDateBack = () => {

@@ -1579,12 +1579,17 @@ function StudentMatchingRoute() {
               return null;
             }
 
+            if (apiError?.message) window.alert(apiError.message);
+
             await reloadRecommendations();
             navigate('/student/matching');
             return 'recommendation-conflict';
           }
 
-          window.alert('지원에 실패했어요. 잠시 후 다시 시도해주세요.');
+          window.alert(
+            getApiErrorResponse(error)?.message ??
+              '지원에 실패했어요. 잠시 후 다시 시도해주세요.',
+          );
           return null;
         }
       }}
@@ -1665,11 +1670,17 @@ function StudentApplicationsLayout() {
   const fetchApplications = useCallback(async () => {
     const [applicationsResponse, matchesResponse] = await Promise.all([
       studentDataSource.getApplications(),
-      studentDataSource.getMatches(),
+      studentDataSource.getMatches().catch(() => ({ matches: [] })),
     ]);
     const nonHiredApplications = applicationsResponse.applications
       .map(mapStudentApplicationToCardModel)
-      .filter((application) => application.status !== 'HIRED');
+      .filter(
+        (application) =>
+          application.status !== 'HIRED' ||
+          !matchesResponse.matches.some(
+            (match) => match.applicationId === application.applicationId,
+          ),
+      );
 
     return [
       ...nonHiredApplications,
@@ -1680,6 +1691,7 @@ function StudentApplicationsLayout() {
         );
 
         return {
+          ...(application ? mapStudentApplicationToCardModel(application) : {}),
           ...card,
           job: {
             ...card.job,
