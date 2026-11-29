@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import {
   Navigate,
   Outlet,
@@ -25,6 +26,7 @@ import {
   clearStudentSocialSignup,
   clearPendingStudentSocialLogin,
   getSocialAuthResult,
+  getPendingStudentSocialProvider,
   getStudentSocialSignupTerms,
   hasPendingStudentSocialLogin,
   hasStudentSocialSignup,
@@ -684,7 +686,7 @@ function TemporaryStudentDemoRoute() {
         className="rounded-[15px] bg-[#00B894] px-6 py-4 text-white"
         type="button"
         onClick={() => {
-          prepareStudentSocialLogin();
+          prepareStudentSocialLogin('google');
           markTemporaryOnboardingDemo();
           window.location.assign('/api/auth/social/demo/google');
         }}
@@ -697,9 +699,12 @@ function TemporaryStudentDemoRoute() {
 
 function StudentSocialAuthCallback() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   useEffect(() => {
     let isActive = true;
+    let tokenSetByCallback = false;
+    const isDemoAttempt = hasTemporaryOnboardingDemo();
 
     const handleResult = async () => {
       try {
@@ -713,7 +718,7 @@ function StudentSocialAuthCallback() {
           throw new Error('INVALID_SOCIAL_SESSION');
         const result = await getSocialAuthResult();
         if (!isActive) return;
-        if (result.role !== 'STUDENT') throw new Error('SOCIAL_ROLE_MISMATCH');
+        if (result.role !== 'STUDENT' || (result.status === 'LOGIN' && result.login && result.login.role !== 'STUDENT')) throw new Error('SOCIAL_ROLE_MISMATCH');
         if (result.status === 'SIGNUP_REQUIRED') {
           markStudentSocialSignup();
           clearPendingStudentSocialLogin();
@@ -728,6 +733,7 @@ function StudentSocialAuthCallback() {
         ) {
           clearTemporaryOnboardingDemo();
           setAccessToken(result.login.accessToken);
+          tokenSetByCallback = true;
           const onboarding = await getOnboardingStatus();
           if (!isActive) return;
           if (onboarding.role !== 'STUDENT')
@@ -771,17 +777,23 @@ function StudentSocialAuthCallback() {
         }
       } catch (error) {
         if (!isActive) return;
+        const provider = getPendingStudentSocialProvider();
+        const wasDemo = isDemoAttempt;
+        const apiCode = getApiErrorResponse(error)?.code;
+        const rawCode = axios.isAxiosError(error) && typeof error.response?.data?.code === 'string'
+          ? error.response.data.code : undefined;
+        const code = apiCode ?? rawCode ?? (error instanceof Error ? error.message : '');
+        if (code === 'SOCIAL_ROLE_MISMATCH' && tokenSetByCallback) invalidateAuthSession();
         clearPendingStudentSocialLogin();
         clearTemporaryOnboardingDemo();
-        const code = error instanceof Error ? error.message : '';
         window.alert(
           code === 'SOCIAL_ROLE_MISMATCH'
-            ? '유학생 계정으로 로그인해 주세요.'
+            ? t(provider === 'google' || wasDemo ? 'studentSocialAuth.googleRoleMismatch' : 'studentSocialAuth.roleMismatch')
             : code === 'WITHDRAWN_ACCOUNT'
-              ? '탈퇴한 계정으로 로그인할 수 없어요.'
-              : '소셜 로그인에 실패했어요. 다시 시도해 주세요.',
+              ? t('studentSocialAuth.withdrawn')
+              : t('studentSocialAuth.failed'),
         );
-        navigate('/student/login', { replace: true });
+        navigate(wasDemo ? '/student/demo/onboarding' : '/student/login', { replace: true });
       }
     };
 
@@ -789,7 +801,7 @@ function StudentSocialAuthCallback() {
     return () => {
       isActive = false;
     };
-  }, [navigate]);
+  }, [navigate, t]);
 
   return <div aria-busy="true" />;
 }

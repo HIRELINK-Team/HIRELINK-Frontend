@@ -20,17 +20,20 @@ import type {
 } from '../types/socialRegistration';
 
 const SOCIAL_AUTH_PENDING_KEY = 'student.socialAuthPending';
+const SOCIAL_AUTH_PROVIDER_KEY = 'student.socialAuthProvider';
 const SOCIAL_SIGNUP_KEY = 'student.socialSignup';
 let socialResultPromise: Promise<SocialAuthResponse> | null = null;
 
-export function prepareStudentSocialLogin() {
+export function prepareStudentSocialLogin(provider?: SocialProvider) {
   sessionStorage.removeItem(SOCIAL_SIGNUP_KEY);
   sessionStorage.setItem(SOCIAL_AUTH_PENDING_KEY, 'true');
+  if (provider) sessionStorage.setItem(SOCIAL_AUTH_PROVIDER_KEY, provider);
+  else sessionStorage.removeItem(SOCIAL_AUTH_PROVIDER_KEY);
 }
 
 export function startStudentSocialLogin(provider: SocialProvider) {
   clearTemporaryOnboardingDemo();
-  prepareStudentSocialLogin();
+  prepareStudentSocialLogin(provider);
   window.location.assign(`/api/auth/social/${provider}?role=STUDENT`);
 }
 
@@ -130,8 +133,14 @@ export function hasPendingStudentSocialLogin() {
   return sessionStorage.getItem(SOCIAL_AUTH_PENDING_KEY) === 'true';
 }
 
+export function getPendingStudentSocialProvider(): SocialProvider | null {
+  const provider = sessionStorage.getItem(SOCIAL_AUTH_PROVIDER_KEY);
+  return provider === 'google' || provider === 'kakao' ? provider : null;
+}
+
 export function clearPendingStudentSocialLogin() {
   sessionStorage.removeItem(SOCIAL_AUTH_PENDING_KEY);
+  sessionStorage.removeItem(SOCIAL_AUTH_PROVIDER_KEY);
   socialResultPromise = null;
 }
 
