@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SelectField from '../../components/common/SelectField';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
 import hirelinkLogo from '../../assets/hirelink-logo.svg';
 import { requestPhoneVerification, verifyPhone } from '../../api/auth';
-import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
-import { updateTermAgreements } from '../../api/termAgreements';
 import {
-  createWorkplace,
-  extractBusinessRegistration,
-  verifyBusinessRegistration,
-} from '../../api/workplaces';
+  getAuthSessionVersion,
+  subscribeToAuthInvalidation,
+} from '../../api/accessToken';
+import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
+import {
+  getMyTermAgreements,
+  updateMyTermAgreements,
+} from '../../api/student/termAgreements';
+import {
+  completeEmployerOnboarding,
+  extractOnboardingBusinessRegistration,
+  getEmployerOnboardingStatus,
+  restartEmployerOnboarding,
+  verifyOnboardingBusinessRegistration,
+} from '../../api/employerOnboarding';
 import {
   BETA_DEFAULT_WORKPLACE_COORDINATES,
   EMPLOYEE_COUNT_OPTIONS,
@@ -24,22 +33,19 @@ import {
   EMPLOYER_INDUSTRY_OPTIONS,
 } from '../../data/employerProfileData';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
+import { getEmployerTermContentId } from '../../utils/employerSocialTerms';
 import type { SelectOption } from '../../components/common/SelectField';
 import { EmployerTermContent } from './EmployerTermsPage';
 import type {
   EmployerOnboardingForm,
+  EmployerOnboardingAttemptResponse,
+  EmployerOnboardingRequest,
   EmployeeCountCode,
   OnboardingStep,
   ReferralSourceCode,
 } from '../../types/employerOnboarding';
-import type {
-  EmployerIndustryCode,
-  EmployerProfileResponse,
-} from '../../types/employerProfile';
-import type {
-  CreateWorkplaceRequest,
-  CreateWorkplaceResponse,
-} from '../../types/workplace';
+import type { EmployerIndustryCode } from '../../types/employerProfile';
+import type { TermOverview } from '../../types/termAgreement';
 
 type OpenSelect = 'referral' | 'industry' | 'employeeCount' | null;
 
@@ -77,15 +83,19 @@ const ALLOWED_REGISTRATION_FILE_TYPES = new Set([
 const ALLOWED_REGISTRATION_FILE_EXTENSION = /\.(pdf|jpe?g|png)$/i;
 
 const TERM_AGREEMENTS = [
-  { field: 'terms', termTypeId: 1, label: '이용약관에 동의합니다 (선택)' },
+  {
+    field: 'terms',
+    contentId: 'service',
+    label: '이용약관에 동의합니다 (선택)',
+  },
   {
     field: 'privacy',
-    termTypeId: 2,
+    contentId: 'collection',
     label: '개인정보 수집·이용에 동의합니다 (선택)',
   },
   {
     field: 'marketing',
-    termTypeId: 3,
+    contentId: 'marketing',
     label: '광고성 정보 수신에 동의합니다 (선택)',
   },
 ] as const;
@@ -141,26 +151,11 @@ function getTermAgreementErrorMessage(error: unknown) {
   return apiError?.message ?? '약관 동의를 저장하지 못했어요.';
 }
 
-function getProfileCreationErrorMessage(error: unknown) {
-  const status = getApiErrorStatus(error);
-  const apiError = getApiErrorResponse(error);
-
-  if (status === 400)
-    return apiError?.message ?? '담당자 정보를 다시 확인해 주세요.';
-  if (status === 401) return '로그인 정보를 확인하지 못했습니다.';
-  if (status === 403) return '사업주 프로필을 등록할 권한이 없습니다.';
-  if (status === 409 && apiError?.code === 'PHONE_NOT_VERIFIED')
-    return '휴대전화 인증을 완료한 후 다시 시도해 주세요.';
-  if (status === 409 && apiError?.code === 'DUPLICATE_EMPLOYER_PROFILE')
-    return '이미 등록된 사업주 프로필이에요.';
-  if (status && status >= 500)
-    return '사업주 프로필을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.';
-  return apiError?.message ?? '사업주 프로필을 등록하지 못했어요.';
-}
-
 function getOcrErrorMessage(error: unknown) {
   const status = getApiErrorStatus(error);
   const apiError = getApiErrorResponse(error);
+  if (apiError?.message) return apiError.message;
+  if (!status && error instanceof Error) return error.message;
 
   if (status === 400) return apiError?.message ?? '파일을 다시 확인해 주세요.';
   if (status === 401) return '로그인 정보를 확인하지 못했습니다.';
@@ -180,6 +175,8 @@ function getOcrErrorMessage(error: unknown) {
 function getVerificationErrorMessage(error: unknown) {
   const status = getApiErrorStatus(error);
   const apiError = getApiErrorResponse(error);
+  if (apiError?.message) return apiError.message;
+  if (!status && error instanceof Error) return error.message;
 
   if (status === 400)
     return apiError?.message ?? '사업자등록번호를 다시 확인해 주세요.';
@@ -196,6 +193,8 @@ function getVerificationErrorMessage(error: unknown) {
 function getWorkplaceCreationErrorMessage(error: unknown) {
   const status = getApiErrorStatus(error);
   const apiError = getApiErrorResponse(error);
+  if (apiError?.message) return apiError.message;
+  if (!status && error instanceof Error) return error.message;
 
   if (status === 400)
     return apiError?.message ?? '사업장 정보를 다시 확인해 주세요.';
@@ -304,23 +303,42 @@ function FormSelect<T extends string>({
   );
 }
 
-function getInitialOnboardingStep(): OnboardingStep {
-  if (!import.meta.env.DEV) return 1;
-
-  const requestedStep = new URLSearchParams(window.location.search).get('step');
-  return requestedStep === '2' ? 2 : 1;
-}
-
 function EmployerOnboardingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const verifiedPhoneNumber =
+    (location.state as { verifiedPhoneNumber?: string } | null)
+      ?.verifiedPhoneNumber ?? '';
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const serverProfileRef = useRef<EmployerProfileResponse | null>(null);
-  const { profile, createProfile, loadProfile, updateProfile } =
-    useEmployerProfile();
-  const [step, setStep] = useState<OnboardingStep>(getInitialOnboardingStep);
+  const { loadProfile } = useEmployerProfile();
+  const [step, setStep] = useState<OnboardingStep>(1);
+  const attemptRef = useRef<EmployerOnboardingAttemptResponse | null>(null);
+  const attemptRequestRef =
+    useRef<Promise<EmployerOnboardingAttemptResponse> | null>(null);
+  const initializationRef = useRef<Promise<void> | null>(null);
+  const sessionVersionRef = useRef(getAuthSessionVersion());
+  const ocrRevisionRef = useRef(0);
+  const registrationRevisionRef = useRef(0);
+  const verifiedRegistrationRef = useRef<string | null>(null);
+  const formalTermsRef = useRef<TermOverview[] | null>(null);
+  const [attempt, setAttempt] =
+    useState<EmployerOnboardingAttemptResponse | null>(null);
+  const [isStartingAttempt, setIsStartingAttempt] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [termDetail, setTermDetail] = useState<string | null>(null);
-  const [form, setForm] = useState<EmployerOnboardingForm>(INITIAL_FORM);
+  const [form, setForm] = useState<EmployerOnboardingForm>(() => ({
+    ...INITIAL_FORM,
+    manager: {
+      ...INITIAL_FORM.manager,
+      phoneParts: verifiedPhoneNumber
+        ? [
+            verifiedPhoneNumber.slice(0, 3),
+            verifiedPhoneNumber.slice(3, 7),
+            verifiedPhoneNumber.slice(7, 11),
+          ]
+        : ['', '', ''],
+    },
+  }));
   const [openSelect, setOpenSelect] = useState<OpenSelect>(null);
   const [isVerificationRequested, setIsVerificationRequested] = useState(false);
   const [isPhoneVerified, setIsPhoneVerified] = useState(false);
@@ -353,6 +371,46 @@ function EmployerOnboardingPage() {
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const requireAttempt = useCallback(() => {
+    const current = attemptRef.current;
+    if (!current || getAuthSessionVersion() !== sessionVersionRef.current)
+      throw new Error('휴대전화 인증 후 온보딩을 다시 시작해 주세요.');
+    if (Date.now() >= Date.parse(current.expiresAt))
+      throw new Error(
+        '온보딩 시도가 만료됐어요. 페이지에 다시 진입해 등록증을 재인증해 주세요.',
+      );
+    return current.attemptId;
+  }, []);
+
+  const beginAttempt = useCallback(() => {
+    if (attemptRef.current) {
+      try {
+        requireAttempt();
+        return Promise.resolve(attemptRef.current);
+      } catch (error: unknown) {
+        return Promise.reject(error);
+      }
+    }
+    if (attemptRequestRef.current) return attemptRequestRef.current;
+    setIsStartingAttempt(true);
+    const request = restartEmployerOnboarding()
+      .then((next) => {
+        if (getAuthSessionVersion() !== sessionVersionRef.current)
+          throw new Error(
+            '로그인 정보가 변경됐어요. 온보딩에 다시 진입해 주세요.',
+          );
+        attemptRef.current = next;
+        setAttempt(next);
+        return next;
+      })
+      .finally(() => {
+        attemptRequestRef.current = null;
+        setIsStartingAttempt(false);
+      });
+    attemptRequestRef.current = request;
+    return request;
+  }, [requireAttempt]);
+
   useEffect(() => {
     if (!verificationExpiresAt || isPhoneVerified) return;
 
@@ -366,23 +424,59 @@ function EmployerOnboardingPage() {
   }, [isPhoneVerified, verificationExpiresAt]);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    const requestedStep = new URLSearchParams(window.location.search).get(
-      'step',
-    );
-    if (requestedStep !== '2') return;
-
-    let isActive = true;
-    loadProfile()
-      .then((response) => {
-        if (isActive) serverProfileRef.current = response;
+    let active = true;
+    void Promise.resolve()
+      .then(async () => {
+        if (!active) return;
+        initializationRef.current ??= (async () => {
+          const status = await getEmployerOnboardingStatus();
+          if (status.status === 'COMPLETED') {
+            navigate('/employer/dashboard', { replace: true });
+            return;
+          }
+          const { terms } = await getMyTermAgreements();
+          formalTermsRef.current = terms;
+          setForm((current) => ({
+            ...current,
+            agreements: {
+              ...current.agreements,
+              ...Object.fromEntries(
+                terms.flatMap((term) => {
+                  const field = TERM_AGREEMENTS.find(
+                    (item) =>
+                      item.contentId ===
+                      getEmployerTermContentId(term.termTypeName),
+                  )?.field;
+                  return field ? [[field, term.isAgreed]] : [];
+                }),
+              ),
+            },
+          }));
+          await beginAttempt();
+          setIsPhoneVerified(true);
+          setPhoneVerificationMessage(
+            '기존 계정의 휴대전화 인증이 완료되었어요.',
+          );
+        })();
+        await initializationRef.current;
       })
-      .catch(() => undefined);
-
+      .catch((error: unknown) => {
+        if (active) setSubmitError(getWorkplaceCreationErrorMessage(error));
+      });
+    const unsubscribe = subscribeToAuthInvalidation(() => {
+      attemptRef.current = null;
+      setAttempt(null);
+      ocrRevisionRef.current += 1;
+      registrationRevisionRef.current += 1;
+      verifiedRegistrationRef.current = null;
+      setIsOcrComplete(false);
+      setIsRegistrationChecked(false);
+    });
     return () => {
-      isActive = false;
+      active = false;
+      unsubscribe();
     };
-  }, [loadProfile]);
+  }, [beginAttempt, navigate]);
 
   const isPhoneComplete = form.manager.phoneParts.every(
     (part, index) => part.length === (index === 0 ? 3 : 4),
@@ -392,16 +486,15 @@ function EmployerOnboardingPage() {
       (part, index) => part.length === [3, 2, 5][index],
     );
   const isStepOneComplete = Boolean(
-    form.manager.name.trim() &&
-    isPhoneComplete &&
-    isPhoneVerified &&
-    form.manager.referralSource,
+    form.manager.name.trim() && isPhoneVerified && form.manager.referralSource,
   );
   const isVerificationExpired =
     isVerificationRequested &&
     verificationRemainingSeconds <= 0 &&
     !isPhoneVerified;
   const isStepTwoComplete = Boolean(
+    isStepOneComplete &&
+    attempt &&
     form.business.name.trim() &&
     isRegistrationNumberComplete &&
     isRegistrationChecked &&
@@ -443,6 +536,15 @@ function EmployerOnboardingPage() {
   };
 
   const handlePhonePartChange = (index: number, value: string) => {
+    if (isSubmitting || isStartingAttempt) return;
+    attemptRef.current = null;
+    setAttempt(null);
+    ocrRevisionRef.current += 1;
+    registrationRevisionRef.current += 1;
+    verifiedRegistrationRef.current = null;
+    setIsOcrComplete(false);
+    setIsOcrLoading(false);
+    setIsRegistrationChecked(false);
     const nextParts = [...form.manager.phoneParts] as [string, string, string];
     const maxLength = index === 0 ? 3 : 4;
     nextParts[index] = value.replace(/\D/g, '').slice(0, maxLength);
@@ -511,6 +613,12 @@ function EmployerOnboardingPage() {
       setVerificationExpiresAt(null);
       setVerificationRemainingSeconds(0);
       setPhoneVerificationMessage(response.message);
+      try {
+        await beginAttempt();
+        setSubmitError(null);
+      } catch (error: unknown) {
+        setSubmitError(getWorkplaceCreationErrorMessage(error));
+      }
     } catch (error: unknown) {
       setIsPhoneVerified(false);
       setPhoneVerificationError(getPhoneVerificationErrorMessage(error));
@@ -520,6 +628,9 @@ function EmployerOnboardingPage() {
   };
 
   const handleRegistrationNumberChange = (index: number, value: string) => {
+    if (isSubmitting) return;
+    registrationRevisionRef.current += 1;
+    verifiedRegistrationRef.current = null;
     const nextParts = [...form.business.registrationNumberParts] as [
       string,
       string,
@@ -567,9 +678,18 @@ function EmployerOnboardingPage() {
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0] ?? null;
-    if (!file) return;
+    if (!file || isSubmitting) return;
 
     event.target.value = '';
+    const revision = ++ocrRevisionRef.current;
+    setIsOcrLoading(false);
+    registrationRevisionRef.current += 1;
+    verifiedRegistrationRef.current = null;
+    setIsOcrComplete(false);
+    setIsRegistrationChecked(false);
+    setRegistrationMessage(null);
+    setRegistrationError(null);
+    updateBusiness('registrationFile', file);
 
     const isSupportedType =
       ALLOWED_REGISTRATION_FILE_TYPES.has(file.type) ||
@@ -598,26 +718,40 @@ function EmployerOnboardingPage() {
 
     setIsOcrLoading(true);
     try {
-      const response = await extractBusinessRegistration(file);
+      const attemptId = requireAttempt();
+      const response = await extractOnboardingBusinessRegistration(
+        attemptId,
+        file,
+      );
+      if (
+        revision !== ocrRevisionRef.current ||
+        attemptId !== attemptRef.current?.attemptId
+      )
+        return;
       applyBusinessAutofill({
         registrationNumber: response.businessRegistrationNumber,
-        address: response.workplaceAddress ?? '',
       });
       setIsOcrComplete(true);
-      setOcrMessage(
-        response.workplaceAddress
-          ? '사업자등록번호와 주소를 불러왔어요. 내용을 확인해 주세요.'
-          : '사업자등록번호를 불러왔어요. 주소를 직접 확인해 주세요.',
-      );
+      setOcrMessage('사업자등록번호를 불러왔어요. 주소를 직접 확인해 주세요.');
     } catch (error: unknown) {
-      setFileError(getOcrErrorMessage(error));
+      if (revision === ocrRevisionRef.current)
+        setFileError(getOcrErrorMessage(error));
     } finally {
-      setIsOcrLoading(false);
+      if (revision === ocrRevisionRef.current) setIsOcrLoading(false);
     }
   };
 
   const handleRegistrationCheck = async () => {
-    if (!isRegistrationNumberComplete || isRegistrationChecking) return;
+    if (
+      !isRegistrationNumberComplete ||
+      !isOcrComplete ||
+      isOcrLoading ||
+      isRegistrationChecking ||
+      isSubmitting
+    )
+      return;
+    const revision = registrationRevisionRef.current;
+    const registrationNumber = form.business.registrationNumberParts.join('-');
 
     setIsRegistrationChecking(true);
     setIsRegistrationChecked(false);
@@ -626,12 +760,22 @@ function EmployerOnboardingPage() {
     setSubmitError(null);
 
     try {
-      const response = await verifyBusinessRegistration({
-        businessRegistrationNumber:
-          form.business.registrationNumberParts.join('-'),
+      const attemptId = requireAttempt();
+      const response = await verifyOnboardingBusinessRegistration(attemptId, {
+        businessRegistrationNumber: registrationNumber,
       });
+      if (
+        revision !== registrationRevisionRef.current ||
+        attemptId !== attemptRef.current?.attemptId
+      )
+        return;
 
-      if (response.valid) {
+      if (
+        response.valid &&
+        response.businessRegistrationNumber.replace(/\D/g, '') ===
+          registrationNumber.replace(/\D/g, '')
+      ) {
+        verifiedRegistrationRef.current = registrationNumber;
         setIsRegistrationChecked(true);
         setRegistrationMessage(response.message);
       } else {
@@ -640,7 +784,8 @@ function EmployerOnboardingPage() {
         );
       }
     } catch (error: unknown) {
-      setRegistrationError(getVerificationErrorMessage(error));
+      if (revision === registrationRevisionRef.current)
+        setRegistrationError(getVerificationErrorMessage(error));
     } finally {
       setIsRegistrationChecking(false);
     }
@@ -656,120 +801,123 @@ function EmployerOnboardingPage() {
     }));
   };
 
+  const handleNextStep = async () => {
+    if (!isStepOneComplete || isStartingAttempt) return;
+    setSubmitError(null);
+    try {
+      await beginAttempt();
+      setOpenSelect(null);
+      setStep(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error: unknown) {
+      setSubmitError(getWorkplaceCreationErrorMessage(error));
+    }
+  };
+
   const handleComplete = async () => {
     if (
       !isStepTwoComplete ||
       isOcrLoading ||
       isRegistrationChecking ||
       isSubmitting
-    ) {
+    )
       return;
-    }
-
     const selectedBusinessType = EMPLOYER_INDUSTRY_OPTIONS.find(
       (option) => option.value === form.business.industry,
     );
-
-    if (!selectedBusinessType || !form.business.employeeCount) {
-      setSubmitError('업종과 직원 수를 다시 선택해 주세요.');
+    if (
+      !selectedBusinessType ||
+      !form.business.employeeCount ||
+      !form.manager.referralSource
+    )
+      return;
+    const registrationNumber = form.business.registrationNumberParts.join('-');
+    if (verifiedRegistrationRef.current !== registrationNumber) {
+      setSubmitError('현재 사업자등록번호를 다시 확인해 주세요.');
       return;
     }
-
-    const workplaceAddress = [
-      form.business.address.trim(),
-      form.business.detailAddress.trim(),
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    const request: CreateWorkplaceRequest = {
-      workplaceName: form.business.name.trim(),
-      businessRegistrationNumber:
-        form.business.registrationNumberParts.join('-'),
-      businessTypeId: selectedBusinessType.id,
-      employeeCountRange:
-        EMPLOYEE_COUNT_RANGE_BY_CODE[form.business.employeeCount],
-      workplaceAddress,
-      ...BETA_DEFAULT_WORKPLACE_COORDINATES,
+    const request: EmployerOnboardingRequest = {
+      profile: {
+        name: form.manager.name.trim(),
+        acquisitionChannel: form.manager.referralSource,
+      },
+      workplace: {
+        workplaceName: form.business.name.trim(),
+        businessRegistrationNumber: registrationNumber,
+        businessTypeId: selectedBusinessType.id,
+        employeeCountRange:
+          EMPLOYEE_COUNT_RANGE_BY_CODE[form.business.employeeCount],
+        workplaceAddress: form.business.address.trim(),
+        workplaceAddressDetail: form.business.detailAddress.trim(),
+        ...BETA_DEFAULT_WORKPLACE_COORDINATES,
+      },
     };
-
     setIsSubmitting(true);
     setSubmitError(null);
-
     try {
-      try {
-        await updateTermAgreements({
-          agreements: TERM_AGREEMENTS.map(({ field, termTypeId }) => ({
-            termTypeId,
+      const attemptId = requireAttempt();
+      // 소셜 가입에서 이미 저장한 필수 동의는 보존하고, 화면에서 바꾼 동의만 갱신한다.
+      const terms =
+        formalTermsRef.current ?? (await getMyTermAgreements()).terms;
+      formalTermsRef.current = terms;
+      if (
+        terms.some((term) => {
+          const field = TERM_AGREEMENTS.find(
+            (item) =>
+              item.contentId === getEmployerTermContentId(term.termTypeName),
+          )?.field;
+          return (
+            term.isRequired && !(field ? form.agreements[field] : term.isAgreed)
+          );
+        })
+      )
+        throw new Error('필수 약관에 동의한 후 다시 시도해 주세요.');
+      const agreements = terms.flatMap((term) => {
+        const field = TERM_AGREEMENTS.find(
+          (item) =>
+            item.contentId === getEmployerTermContentId(term.termTypeName),
+        )?.field;
+        if (!field || term.isAgreed === form.agreements[field]) return [];
+        if (!term.currentVersion)
+          throw new Error(
+            '약관 버전을 확인할 수 없어요. 다시 로그인해 주세요.',
+          );
+        return [
+          {
+            termTypeId: term.termTypeId,
+            version: term.currentVersion,
             isAgreed: form.agreements[field],
-          })),
-        });
-      } catch (error: unknown) {
-        setSubmitError(getTermAgreementErrorMessage(error));
-        return;
-      }
-
-      if (!serverProfileRef.current) {
-        if (!form.manager.name.trim() || !form.manager.referralSource) {
-          setSubmitError('이전 단계에서 담당자 정보를 먼저 입력해 주세요.');
+          },
+        ];
+      });
+      if (agreements.length) {
+        try {
+          await updateMyTermAgreements({ agreements });
+        } catch (error: unknown) {
+          setSubmitError(getTermAgreementErrorMessage(error));
           return;
         }
-
-        try {
-          const response = await createProfile({
-            name: form.manager.name.trim(),
-            acquisitionChannel: form.manager.referralSource,
-          });
-          serverProfileRef.current = response;
-        } catch (error: unknown) {
-          const apiError = getApiErrorResponse(error);
-          if (
-            getApiErrorStatus(error) === 409 &&
-            apiError?.code === 'DUPLICATE_EMPLOYER_PROFILE'
-          ) {
-            try {
-              serverProfileRef.current = await loadProfile();
-            } catch (loadError: unknown) {
-              setSubmitError(getProfileCreationErrorMessage(loadError));
-              return;
-            }
-          } else {
-            setSubmitError(getProfileCreationErrorMessage(error));
-            return;
-          }
-        }
+        formalTermsRef.current = terms.map((term) => {
+          const saved = agreements.find(
+            (item) => item.termTypeId === term.termTypeId,
+          );
+          return saved
+            ? {
+                ...term,
+                isAgreed: saved.isAgreed,
+                agreedVersion: saved.version,
+              }
+            : term;
+        });
       }
-
-      let response: CreateWorkplaceResponse;
-      try {
-        response = await createWorkplace(request);
-      } catch (error: unknown) {
-        setSubmitError(getWorkplaceCreationErrorMessage(error));
-        return;
-      }
-
-      const serverProfile = serverProfileRef.current;
-
-      updateProfile({
-        ...profile,
-        ...(serverProfile
-          ? {
-              name: serverProfile.name,
-              email: serverProfile.email,
-              phone: serverProfile.phoneNumber,
-              position: serverProfile.position,
-            }
-          : {}),
-        business: {
-          ...profile.business,
-          name: response.workplaceName,
-          industry: response.businessTypeName,
-          address: response.workplaceAddress,
-          detailAddress: '',
-          registrationNumber: response.businessRegistrationNumber,
-        },
-      });
+      await completeEmployerOnboarding(attemptId, request);
+      attemptRef.current = null;
+      setAttempt(null);
       setIsComplete(true);
+      // 완료 응답은 ID와 완료 시각만 제공한다. 화면용 프로필은 실제 조회 응답으로 갱신한다.
+      void loadProfile().catch(() => undefined);
+    } catch (error: unknown) {
+      setSubmitError(getWorkplaceCreationErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -830,6 +978,9 @@ function EmployerOnboardingPage() {
                 <p role="alert" className="mt-1.5 text-xs text-[#e11e1e]">
                   {phoneVerificationError}
                 </p>
+              )}
+              {phoneVerificationMessage && !isVerificationRequested && (
+                <p className="mt-1.5 text-xs text-[#007a63]">{phoneVerificationMessage}</p>
               )}
             </div>
 
@@ -896,17 +1047,14 @@ function EmployerOnboardingPage() {
               />
             </div>
 
+            {submitError && <p role="alert" className="mt-6 text-right text-sm text-[#e11e1e]">{submitError}</p>}
             <div className="mt-10 flex justify-end">
               <button
                 type="button"
                 disabled={
-                  !isStepOneComplete || isPhoneRequesting || isPhoneVerifying
+                  !isStepOneComplete || isPhoneRequesting || isPhoneVerifying || isStartingAttempt
                 }
-                onClick={() => {
-                  setOpenSelect(null);
-                  setStep(2);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onClick={() => void handleNextStep()}
                 className="h-[58px] w-40 cursor-pointer rounded-xl bg-[#00b894] text-lg font-semibold text-white transition-colors hover:bg-[#00a886] disabled:cursor-not-allowed disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]"
               >
                 다음
@@ -940,7 +1088,7 @@ function EmployerOnboardingPage() {
               />
               <button
                 type="button"
-                disabled={isOcrLoading}
+                disabled={!attempt || isOcrLoading || isSubmitting || isStartingAttempt}
                 onClick={() => fileInputRef.current?.click()}
                 className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-[10px] border border-dashed border-[rgba(112,115,124,0.32)] bg-white px-4 text-base font-medium text-[#171719] transition-colors hover:bg-[#f7f7f8] disabled:cursor-not-allowed disabled:bg-[#f7f7f8] disabled:text-[#8b95a1]"
               >
@@ -975,6 +1123,7 @@ function EmployerOnboardingPage() {
                   type="button"
                   disabled={
                     !isRegistrationNumberComplete ||
+                    !isOcrComplete || !attempt ||
                     isRegistrationChecked ||
                     isRegistrationChecking
                   }

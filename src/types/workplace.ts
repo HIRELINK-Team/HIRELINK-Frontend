@@ -31,6 +31,7 @@ export interface CreateWorkplaceRequest {
   businessTypeId: number;
   employeeCountRange: EmployeeCountRange;
   workplaceAddress: string;
+  workplaceAddressDetail?: string;
   latitude: number;
   longitude: number;
 }
