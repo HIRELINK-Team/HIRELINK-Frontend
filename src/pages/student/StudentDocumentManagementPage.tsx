@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IS_DEMO_MODE } from '../../config/demoMode';
+import { studentDataSource } from '../../services/studentDataSource';
 
 import backIcon from '../../assets/icons/student/documents/back.svg';
 import { AlienRegistrationCamera } from '../../components/student/documents/AlienRegistrationCamera';
@@ -28,6 +30,7 @@ import {
 import { AlienRegistrationBackGuide } from '../../components/student/onboarding/AlienRegistrationBackGuide';
 import { AlienRegistrationFrontComplete } from '../../components/student/onboarding/AlienRegistrationFrontComplete';
 import { AlienRegistrationFrontInfo } from '../../components/student/onboarding/AlienRegistrationFrontInfo';
+import { AlienRegistrationValidationModal } from '../../components/student/onboarding/AlienRegistrationValidationModal';
 import { AlienRegistrationBUpload } from '../../components/student/onboarding/AlienRegistrationBUpload';
 import {
   confirmRegistrationRenewal,
@@ -62,7 +65,6 @@ import {
   getStudentBadge,
   type StudentDocumentCompletion,
 } from '../../api/student/studentDocumentStatus';
-import { IS_DEMO_MODE } from '../../config/demoMode';
 import type {
   EnrollmentPreviewResponse,
   EnrollmentDocumentResponse,
@@ -113,6 +115,8 @@ const ALIEN_REGISTRATION_BACK_VALUES: AlienRegistrationBackInfoValues = {
 };
 
 type StudentDocumentManagementPageProps = {
+  alienRegistrationInvalid?: boolean;
+  onAlienRegistrationInvalidDismiss?: () => void;
   documentCompletion?: Partial<Record<StudentDocument['id'], boolean>>;
   documentRegistrationDates?: Partial<Record<StudentDocument['id'], string>>;
   initialView?: StudentDocumentManagementView;
@@ -129,6 +133,8 @@ type StudentDocumentManagementPageProps = {
 };
 
 export default function StudentDocumentManagementPage({
+  alienRegistrationInvalid = false,
+  onAlienRegistrationInvalidDismiss,
   documentCompletion,
   documentRegistrationDates: externalDocumentRegistrationDates,
   initialView = 'guide',
@@ -203,10 +209,13 @@ export default function StudentDocumentManagementPage({
   const [enrollmentLookup, setEnrollmentLookup] = useState<
     | { status: 'loading' | 'error'; document: null }
     | { status: 'loaded'; document: EnrollmentDocumentResponse | null }
-  >({ status: 'loading', document: null });
+  >({ status: IS_DEMO_MODE ? 'loaded' : 'loading', document: null });
 
   useEffect(() => {
-    if (initialView !== 'guide' && initialView !== 'registration') return;
+    if (
+      IS_DEMO_MODE ||
+      (initialView !== 'guide' && initialView !== 'registration')
+    ) return;
     let active = true;
     getEnrollmentCertificate()
       .then((document) => {
@@ -540,6 +549,16 @@ export default function StudentDocumentManagementPage({
       setView('enrollment-complete');
       return;
     }
+    if (IS_DEMO_MODE) {
+      setConfirmedEnrollment({
+        universityName: enrollmentPreview.universityName,
+        campusName: enrollmentPreview.campusName,
+        gradeLevel: enrollmentPreview.gradeLevel,
+        registeredAt: new Date().toISOString(),
+      });
+      setView('enrollment-complete');
+      return;
+    }
     enrollmentConfirming.current = true;
     setIsEnrollmentConfirming(true);
     setEnrollmentConfirmError(null);
@@ -581,6 +600,29 @@ export default function StudentDocumentManagementPage({
     }
     if (file.size > 5 * 1024 * 1024) {
       setEnrollmentError('파일 크기는 5MB 이하여야 해요.');
+      return;
+    }
+    if (IS_DEMO_MODE) {
+      const profile = await studentDataSource.getProfile();
+      if (!profile.universityName || !profile.gradeLevel) {
+        setEnrollmentError('데모 프로필에 학교 또는 학년 정보가 없어요.');
+        return;
+      }
+      setEnrollmentPreview({
+        draftId: 'demo-enrollment',
+        universityName: profile.universityName,
+        campusName: null,
+        gradeLevel: profile.gradeLevel,
+        extracted: {
+          universityName: profile.universityName,
+          campusName: null,
+          gradeLevel: profile.gradeLevel,
+          semesterCount: null,
+        },
+      });
+      setConfirmedEnrollment(null);
+      setEnrollmentConfirmError(null);
+      setView('enrollment-review');
       return;
     }
     const requestId = ++enrollmentRequestId.current;
@@ -695,12 +737,13 @@ export default function StudentDocumentManagementPage({
     }
     let enrollmentRegistered = isEnrollmentCertificateRegistered;
     if (
+      !IS_DEMO_MODE &&
       documentId !== 'enrollment-certificate' &&
       enrollmentLookup.status !== 'loaded'
     ) {
       try {
         const document = await getEnrollmentCertificate();
-        enrollmentRegistered = true;
+        enrollmentRegistered = document !== null;
         setEnrollmentLookup({ status: 'loaded', document });
       } catch (error) {
         if (getApiErrorStatus(error) === 404) {
@@ -748,15 +791,21 @@ export default function StudentDocumentManagementPage({
     }));
     onDocumentComplete?.(documentId, registeredAt);
 
-    const nextCompletion = {
+    const previousCompletion = {
       'alien-registration-card': isAlienRegistrationRegistered,
       'enrollment-certificate': enrollmentRegistered,
       transcript: isTranscriptRegistered,
       'topik-transcript': isTopikRegistered,
+    };
+    const nextCompletion = {
+      ...previousCompletion,
       [documentId]: true,
     };
 
-    if (Object.values(nextCompletion).every(Boolean)) {
+    if (
+      !Object.values(previousCompletion).every(Boolean) &&
+      Object.values(nextCompletion).every(Boolean)
+    ) {
       documentCompletionPending.current = false;
       setView('badge-issued');
       return;
@@ -797,11 +846,15 @@ export default function StudentDocumentManagementPage({
     serverCompletion?.registrationIncluded ??
     documentCompletion?.['alien-registration-card'] ??
     isAlienRegistrationComplete;
-  const isEnrollmentCertificateRegistered = serverCompletion
-    ? serverCompletion.enrollmentIncluded
-    : enrollmentLookup.status === 'loaded'
-      ? enrollmentLookup.document !== null
-      : isEnrollmentCertificateComplete;
+const isEnrollmentCertificateRegistered =
+  IS_DEMO_MODE
+    ? (documentCompletion?.['enrollment-certificate'] ??
+      isEnrollmentCertificateComplete)
+    : serverCompletion
+      ? serverCompletion.enrollmentIncluded
+      : enrollmentLookup.status === 'loaded'
+        ? enrollmentLookup.document !== null
+        : isEnrollmentCertificateComplete;
   const isTranscriptRegistered =
     serverCompletion?.transcriptIncluded ??
     documentCompletion?.transcript ??
@@ -866,7 +919,9 @@ export default function StudentDocumentManagementPage({
           ? t('my.documents.registeredAt', {
               date: `${String(registrationDate.getFullYear()).slice(-2)}.${String(registrationDate.getMonth() + 1).padStart(2, '0')}.${String(registrationDate.getDate()).padStart(2, '0')}`,
             })
-          : undefined,
+          : isEnrollmentCertificateRegistered
+            ? registeredAt
+            : undefined,
       };
     }
 
@@ -1031,28 +1086,41 @@ export default function StudentDocumentManagementPage({
 
   if (view === 'alien-back-info') {
     return (
-      <AlienRegistrationBackInfo
-        onBack={() =>
-          setView(IS_DEMO_MODE ? 'alien-back-camera' : 'alien-camera')
-        }
-        onConfirm={() =>
-          IS_DEMO_MODE ? setView('alien-complete') : finishRenewal()
-        }
-        onRetry={() =>
-          setView(IS_DEMO_MODE ? 'alien-back-camera' : 'alien-camera')
-        }
-        progressLabel="1/6"
-        values={
-          IS_DEMO_MODE
-            ? ALIEN_REGISTRATION_BACK_VALUES
-            : {
-                permissionDate: '-',
-                reportDate: '-',
-                expirationDate: renewalBack?.stayExpiresOn ?? '-',
-                serialNumber: renewalBack?.serialNumber ?? '-',
-              }
-        }
-      />
+      <>
+  <AlienRegistrationBackInfo
+    onBack={() =>
+      setView(IS_DEMO_MODE ? 'alien-back-camera' : 'alien-camera')
+    }
+    onConfirm={() =>
+      IS_DEMO_MODE ? setView('alien-complete') : finishRenewal()
+    }
+    onRetry={() =>
+      setView(IS_DEMO_MODE ? 'alien-back-camera' : 'alien-camera')
+    }
+    progressLabel="1/6"
+    values={
+      IS_DEMO_MODE
+        ? ALIEN_REGISTRATION_BACK_VALUES
+        : {
+            permissionDate: '-',
+            reportDate: '-',
+            expirationDate: renewalBack?.stayExpiresOn ?? '-',
+            serialNumber: renewalBack?.serialNumber ?? '-',
+          }
+    }
+  />
+
+  {alienRegistrationInvalid && (
+    <AlienRegistrationValidationModal
+      type="invalid"
+      onClose={onAlienRegistrationInvalidDismiss}
+      onRetry={() => {
+        onAlienRegistrationInvalidDismiss?.();
+        setView('alien-back-camera');
+      }}
+    />
+  )}
+</>
     );
   }
 

@@ -87,6 +87,7 @@ import {
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { IS_DEMO_MODE } from './config/demoMode';
+import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
 import { studentDataSource } from './services/studentDataSource';
 import AuthProvider from './components/auth/AuthProvider';
@@ -119,6 +120,7 @@ import StudentEmailLoginPage from './pages/student/StudentEmailLoginPage';
 import StudentEmailSignupPage from './pages/student/StudentEmailSignupPage';
 import StudentEntryOnboardingPage from './pages/student/StudentEntryOnboardingPage';
 import StudentCustomerCenterPage from './pages/student/StudentCustomerCenterPage';
+import StudentDeveloperInquiryPage from './pages/student/StudentDeveloperInquiryPage';
 import StudentDocumentManagementPage from './pages/student/StudentDocumentManagementPage';
 import type { StudentDocumentManagementView } from './pages/student/StudentDocumentManagementPage';
 import StudentHomePage from './pages/student/StudentHomePage';
@@ -136,13 +138,17 @@ import StudentProfileManagementPage, {
   type StudentProfileValues,
 } from './pages/student/StudentProfileManagementPage';
 import StudentProfileEditPage from './pages/student/StudentProfileEditPage';
-import StudentTermsPrivacyPage from './pages/student/StudentTermsPrivacyPage';
+import StudentTermsPrivacyPage, { type TermsItemId } from './pages/student/StudentTermsPrivacyPage';
 import StudentTermsAgreementPage, {
+  StudentTermDetail,
+  type DetailId,
   type StudentOnboardingTermAgreements,
 } from './pages/student/StudentTermsAgreementPage';
+import { LocationServiceTermsPage } from './components/student/onboarding/LocationServiceTermsPage';
 import type { SocialSignupTerm } from './types/socialTerms';
 import type { TermOverview } from './types/termAgreement';
 import StudentWorkConditionPage from './pages/student/StudentWorkConditionPage';
+import StudentWithdrawalPage from './pages/student/StudentWithdrawalPage';
 import { formatWorkAvailabilityRanges } from './utils/formatWorkAvailability';
 import StudentMatchingConditionIndustryPage from './pages/student/StudentMatchingConditionIndustryPage';
 import StudentMatchingConditionLocationPage from './pages/student/StudentMatchingConditionLocationPage';
@@ -212,10 +218,32 @@ type StudentDocumentRouteContext = {
 };
 
 const INITIAL_DOCUMENT_COMPLETION: Record<StudentDocumentFlowId, boolean> = {
-  'alien-registration-card': false,
-  'enrollment-certificate': false,
-  'topik-transcript': false,
-  transcript: false,
+  'alien-registration-card':
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'alien-registration-card' &&
+        document.status === 'registered',
+    ),
+  'enrollment-certificate':
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'enrollment-certificate' &&
+        document.status === 'registered',
+    ),
+  'topik-transcript':
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'topik-transcript' && document.status === 'registered',
+    ),
+  transcript:
+    IS_DEMO_MODE &&
+    STUDENT_BASIC_DOCUMENTS.some(
+      (document) =>
+        document.id === 'transcript' && document.status === 'registered',
+    ),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -240,10 +268,16 @@ function getStoredDocumentCompletion(): Record<StudentDocumentFlowId, boolean> {
 
     return {
       'alien-registration-card':
-        parsedValue['alien-registration-card'] === true,
-      'enrollment-certificate': parsedValue['enrollment-certificate'] === true,
-      'topik-transcript': parsedValue['topik-transcript'] === true,
-      transcript: parsedValue.transcript === true,
+        parsedValue['alien-registration-card'] === true ||
+        INITIAL_DOCUMENT_COMPLETION['alien-registration-card'],
+      'enrollment-certificate':
+        parsedValue['enrollment-certificate'] === true ||
+        INITIAL_DOCUMENT_COMPLETION['enrollment-certificate'],
+      'topik-transcript':
+        parsedValue['topik-transcript'] === true ||
+        INITIAL_DOCUMENT_COMPLETION['topik-transcript'],
+      transcript:
+        parsedValue.transcript === true || INITIAL_DOCUMENT_COMPLETION.transcript,
     };
   } catch {
     return INITIAL_DOCUMENT_COMPLETION;
@@ -442,6 +476,7 @@ const STUDENT_DOCUMENT_ROUTE_CONFIG: Record<
 
 type MatchingConditionRouteContext = {
   businessTypeFlexible: boolean;
+  hasChanges: boolean;
   isMatchingPreferencesLoading: boolean;
   otherIndustry: string;
   priorityOrder: MatchingPriorityId[];
@@ -455,6 +490,8 @@ type MatchingConditionRouteContext = {
     otherIndustry: string,
   ) => Promise<boolean>;
   savePriorityOrder: (priorityOrder?: MatchingPriorityId[]) => Promise<boolean>;
+  markChangesApplied: () => void;
+  isPriorityChanged: boolean;
   setPriorityOrder: (priorityOrder: MatchingPriorityId[]) => void;
   setStartDate: (date: string) => void;
   setWorkAvailability: (workAvailability: WorkAvailability) => Promise<boolean>;
@@ -463,6 +500,14 @@ type MatchingConditionRouteContext = {
 
 type MatchingConditionSummaryId =
   'industry' | 'location' | 'work-time' | 'start-date';
+
+const DEFAULT_MATCHING_PRIORITY_ORDER: MatchingPriorityId[] = [
+  'workTime', 'wage', 'distance', 'industry',
+];
+
+function normalizedPriorityOrder(priorityOrder: MatchingPriorityId[]) {
+  return priorityOrder.length > 0 ? priorityOrder : DEFAULT_MATCHING_PRIORITY_ORDER;
+}
 
 const INITIAL_WORK_AVAILABILITY: WorkAvailability = {
   daytime: {
@@ -1995,7 +2040,14 @@ function StudentMyRoute() {
       .getProfile()
       .then((profile) => {
         if (isActive && isStudentProfileResponse(profile)) {
-          setStudentProfile(profile);
+          const demoDocumentsComplete =
+            IS_DEMO_MODE &&
+            Object.values(getStoredDocumentCompletion()).every(Boolean);
+          setStudentProfile(
+            demoDocumentsComplete && !profile.hirelinkBadgeIssuedAt
+              ? { ...profile, hirelinkBadgeIssuedAt: new Date().toISOString() }
+              : profile,
+          );
         }
       })
       .catch(() => {
@@ -2009,7 +2061,7 @@ function StudentMyRoute() {
 
   const handleMenuClick = (menuId: StudentMyMenuId) => {
     const menuRoutes: Record<StudentMyMenuId, string> = {
-      'customer-center': '/student/my/customer-center',
+      'customer-center': '/student/my/customer-center/inquiry',
       documents: '/student/my/documents',
       inquiry: '/student/my/customer-center',
       'matching-conditions': '/student/my/matching-condition',
@@ -2017,7 +2069,9 @@ function StudentMyRoute() {
       terms: '/student/my/terms',
     };
 
-    navigate(menuRoutes[menuId]);
+    navigate(menuRoutes[menuId], {
+      state: menuId === 'customer-center' ? { fromMy: true } : undefined,
+    });
   };
 
   return (
@@ -2029,6 +2083,8 @@ function StudentMyRoute() {
       onProfileEditClick={() => navigate('/student/my/profile')}
       onSettingsClick={() => navigate('/student/my/notifications')}
       onTabChange={(tab) => navigate(STUDENT_TAB_ROUTES[tab])}
+      onWorkConditionClick={() => navigate('/student/my/work-condition')}
+      onWithdrawalClick={() => navigate('/student/my/withdrawal')}
       studentProfile={studentProfile}
     />
   );
@@ -2191,17 +2247,15 @@ function StudentWorkConditionRoute() {
   return (
     <StudentWorkConditionPage
       onBack={() => navigate('/student/my')}
-      onEditBasicInfo={() => navigate('/student/my/profile')}
-      onEditEligibleFields={() =>
-        navigate('/student/my/matching-condition/industry')
-      }
-      onEditWorkTime={() =>
-        navigate('/student/my/matching-condition/work-time')
-      }
       onTabChange={(tab) => navigate(STUDENT_TAB_ROUTES[tab])}
       studentProfile={studentProfile}
     />
   );
+}
+
+function StudentWithdrawalRoute() {
+  const navigate = useNavigate();
+  return <StudentWithdrawalPage onBack={() => navigate('/student/my')} />;
 }
 
 function StudentProfileLayout() {
@@ -2450,6 +2504,12 @@ function StudentMatchingConditionLayout() {
   >(new Set());
   const [isMatchingPreferencesLoading, setIsMatchingPreferencesLoading] =
     useState(true);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [baselinePriority, setBaselinePriority] = useState<string | null>(null);
+  const currentValues = JSON.stringify({
+    businessTypeFlexible, selectedIndustries, otherIndustry,
+    priorityOrder: normalizedPriorityOrder(priorityOrder), workLocation, workAvailability, startDate,
+  });
 
   const applyMatchingPreferences = (
     preferences: StudentMatchingPreferencesResponse,
@@ -2476,6 +2536,17 @@ function StudentMatchingConditionLayout() {
         if (!isActive) return;
 
         applyMatchingPreferences(preferences);
+        const initial = mapStudentMatchingPreferencesToUiState(preferences);
+        setBaseline(JSON.stringify({
+          businessTypeFlexible: initial.businessTypeFlexible,
+          selectedIndustries: initial.selectedIndustries,
+          otherIndustry: initial.otherIndustry,
+          priorityOrder: normalizedPriorityOrder(initial.priorityOrder),
+          workLocation: initial.workLocation,
+          workAvailability: initial.workAvailability,
+          startDate: '2027-03-14',
+        }));
+        setBaselinePriority(JSON.stringify(normalizedPriorityOrder(initial.priorityOrder)));
         setUpdatedSummaryIds(
           new Set<MatchingConditionSummaryId>([
             'industry',
@@ -2590,7 +2661,13 @@ function StudentMatchingConditionLayout() {
       context={
         {
           businessTypeFlexible,
+          hasChanges: baseline !== null && currentValues !== baseline,
           isMatchingPreferencesLoading,
+          isPriorityChanged: baselinePriority !== null && JSON.stringify(normalizedPriorityOrder(priorityOrder)) !== baselinePriority,
+          markChangesApplied: () => {
+            setBaseline(currentValues);
+            setBaselinePriority(JSON.stringify(normalizedPriorityOrder(priorityOrder)));
+          },
           otherIndustry,
           priorityOrder,
           selectedIndustries,
@@ -2617,7 +2694,10 @@ function StudentMatchingConditionRoute() {
   const navigate = useNavigate();
   const {
     businessTypeFlexible,
+    hasChanges,
     isMatchingPreferencesLoading,
+    isPriorityChanged,
+    markChangesApplied,
     otherIndustry,
     priorityOrder,
     savePriorityOrder,
@@ -2631,15 +2711,25 @@ function StudentMatchingConditionRoute() {
 
   return (
     <StudentMatchingConditionManagementPage
+      hasChanges={hasChanges}
       isLoading={isMatchingPreferencesLoading}
       onApply={async () => {
-        if (priorityOrder.length !== 4) {
+        if (isPriorityChanged && priorityOrder.length !== 4) {
           navigate('/student/my/matching-condition/priority');
-          return;
+          return false;
         }
 
-        if (await savePriorityOrder()) {
-          navigate('/student/my');
+        if (isPriorityChanged && !(await savePriorityOrder())) return false;
+        markChangesApplied();
+        return true;
+      }}
+      onRefresh={async () => {
+        try {
+          await studentDataSource.refreshRecommendations();
+          navigate('/student/matching');
+          return true;
+        } catch {
+          return false;
         }
       }}
       onBack={() => navigate('/student/my')}
@@ -2809,7 +2899,11 @@ function StudentNotificationsRoute() {
 
 function StudentCustomerCenterRoute() {
   const navigate = useNavigate();
-  const handleSupportItemClick = () => {
+  const handleSupportItemClick = (itemId: string) => {
+    if (itemId === 'inquiry') {
+      navigate('/student/my/customer-center/inquiry');
+      return;
+    }
     window.alert('상담 기능은 현재 준비 중입니다.');
   };
 
@@ -2821,10 +2915,43 @@ function StudentCustomerCenterRoute() {
   );
 }
 
+function StudentDeveloperInquiryRoute() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    let isActive = true;
+    void studentDataSource.getProfile().then((profile) => {
+      if (isActive && isStudentProfileResponse(profile)) {
+        setEmail(profile.email ?? '');
+      }
+    }).catch(() => {});
+    return () => { isActive = false; };
+  }, []);
+
+  return (
+    <StudentDeveloperInquiryPage
+      initialEmail={email}
+      onBack={() =>
+        navigate(
+          location.state?.fromMy === true
+            ? '/student/my'
+            : '/student/my/customer-center',
+        )
+      }
+    />
+  );
+}
+
 function StudentTermsRoute() {
   const navigate = useNavigate();
-  const handleTermsItemClick = () => {
-    window.alert('약관 상세 기능은 현재 준비 중입니다.');
+  const handleTermsItemClick = (itemId: TermsItemId) => {
+    if (['terms', 'privacy', 'location', 'unique-identification', 'marketing', 'third-party'].includes(itemId)) {
+      navigate(`/student/my/terms/${itemId}`);
+      return;
+    }
+    window.alert('해당 기능은 현재 준비 중입니다.');
   };
 
   return (
@@ -2832,6 +2959,31 @@ function StudentTermsRoute() {
       onBack={() => navigate('/student/my')}
       onTermsItemClick={handleTermsItemClick}
     />
+  );
+}
+
+const MY_TERM_DETAIL_IDS: Partial<Record<TermsItemId, DetailId>> = {
+  terms: 'serviceTerms',
+  privacy: 'privacyPolicy',
+  'unique-identification': 'uniqueIdentification',
+  marketing: 'marketing',
+  'third-party': 'thirdPartyProvision',
+};
+
+function StudentTermsDetailRoute() {
+  const navigate = useNavigate();
+  const { termId } = useParams<{ termId: TermsItemId }>();
+  const onBack = () => navigate('/student/my/terms');
+
+  if (termId === 'location') {
+    return <LocationServiceTermsPage onBack={onBack} showConfirm={false} />;
+  }
+
+  const detailId = termId ? MY_TERM_DETAIL_IDS[termId] : undefined;
+  return detailId ? (
+    <StudentTermDetail detailId={detailId} onBack={onBack} showConfirm={false} />
+  ) : (
+    <Navigate replace to="/student/my/terms" />
   );
 }
 
@@ -3003,6 +3155,7 @@ function App() {
               />
             </Route>
             <Route path="/student/my" element={<StudentMyRoute />} />
+            <Route path="/student/my/withdrawal" element={<StudentWithdrawalRoute />} />
             <Route
               path="/student/my/documents"
               element={<StudentDocumentsLayout />}
@@ -3119,7 +3272,15 @@ function App() {
               path="/student/my/customer-center"
               element={<StudentCustomerCenterRoute />}
             />
+            <Route
+              path="/student/my/customer-center/inquiry"
+              element={<StudentDeveloperInquiryRoute />}
+            />
             <Route path="/student/my/terms" element={<StudentTermsRoute />} />
+            <Route
+              path="/student/my/terms/:termId"
+              element={<StudentTermsDetailRoute />}
+            />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

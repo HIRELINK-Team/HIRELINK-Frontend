@@ -5,6 +5,7 @@ type AlienRegistrationValidationModalProps = {
   expirationDate?: string;
   type: 'expired' | 'invalid';
   onRetry: () => void;
+  onClose?: () => void;
 };
 
 export function AlienRegistrationValidationModal({
@@ -12,6 +13,7 @@ export function AlienRegistrationValidationModal({
   expirationDate = '2026.08.31',
   type,
   onRetry,
+  onClose,
 }: AlienRegistrationValidationModalProps) {
   const isExpired = type === 'expired';
 
@@ -22,8 +24,11 @@ export function AlienRegistrationValidationModal({
       aria-modal="true"
     >
       <section
-        className={`w-full max-w-[313px] rounded-[20px] bg-[#F5F5F5] px-[19px] text-center ${isExpired ? 'py-[42px]' : 'py-6'}`}
+        className={`relative w-full max-w-[313px] rounded-[20px] bg-[#F5F5F5] px-[19px] text-center ${isExpired ? 'py-[42px]' : 'py-6'}`}
       >
+        {onClose && (
+          <button aria-label="닫기" className="absolute top-4 right-4 grid size-8 place-items-center border-0 bg-transparent text-[24px] leading-none text-[#55595B]" type="button" onClick={onClose}>×</button>
+        )}
         <img alt="" className="mx-auto size-[38px]" src={warningIcon} />
         <h2 className="mt-6 whitespace-pre-line text-[20px] leading-[1.5] font-semibold text-[#1D1F20]">
           {isExpired

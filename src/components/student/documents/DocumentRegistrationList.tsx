@@ -101,10 +101,9 @@ function DocumentRow({
             : 'bg-[#00B894] text-[#F5F5F5]'
         }`}
       >
-        {!isUnavailable &&
-          (isRegistered
-            ? t('my.documents.reupload')
-            : t('my.documents.register'))}
+        {isRegistered
+          ? t('my.documents.reupload')
+          : t('my.documents.register')}
       </span>
     </button>
   );
