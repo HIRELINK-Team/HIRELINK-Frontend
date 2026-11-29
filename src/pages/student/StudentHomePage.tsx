@@ -8,6 +8,8 @@ import homeBackgroundImage from '../../assets/images/student/home/figma/home-bac
 import luggageImage from '../../assets/images/student/home/figma/luggage.png';
 import travelerImage from '../../assets/images/student/home/figma/traveler.png';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
+import { ResidenceExpiredModal } from '../../components/student/matching/ResidenceExpiredModal';
+import { useState } from 'react';
 import { STUDENT_HOME_MOCK } from '../../mocks/studentHome';
 import type {
   StudentHomeSummary,
@@ -50,8 +52,10 @@ function ApplicationStatusItem({
 
 type StudentHomePageProps = {
   homeSummary?: StudentHomeSummary;
+  isResidenceExpired?: boolean;
   isBottomNavigationFixed?: boolean;
   onMatchingClick?: () => void;
+  onResidenceUpdate?: () => void;
   onTabChange?: (tab: StudentNavigationTab) => void;
 };
 
@@ -61,13 +65,20 @@ const ILLUSTRATION_DROP_SHADOW = {
 
 export default function StudentHomePage({
   homeSummary = STUDENT_HOME_MOCK,
+  isResidenceExpired = false,
   isBottomNavigationFixed = false,
   onMatchingClick,
+  onResidenceUpdate,
   onTabChange,
 }: StudentHomePageProps) {
   const { i18n, t } = useTranslation();
   const isEnglish = i18n.resolvedLanguage === 'en';
   const { applications, greetingName } = homeSummary;
+  const [showResidenceExpired, setShowResidenceExpired] = useState(false);
+  const handleMatching = () => {
+    if (isResidenceExpired) setShowResidenceExpired(true);
+    else onMatchingClick?.();
+  };
 
   return (
     <main className="relative mx-auto h-[844px] min-h-[844px] w-full max-w-[390px] overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#1D1F20]">
@@ -79,12 +90,12 @@ export default function StudentHomePage({
       />
 
       <button
-        aria-label={t('home.languageToggle')}
+        aria-label={t('home.languageToggle', { lng: isEnglish ? 'ko' : 'en' })}
         className="absolute top-[56px] right-6 z-30 border-0 bg-transparent p-0 text-[15px] leading-[1.5] font-semibold text-[#1D1F20]"
         type="button"
         onClick={() => void i18n.changeLanguage(isEnglish ? 'ko' : 'en')}
       >
-        {t('home.languageToggle')}
+        {t('home.languageToggle', { lng: isEnglish ? 'ko' : 'en' })}
       </button>
 
       <header className="absolute top-[96px] right-6 left-6 z-30">
@@ -215,18 +226,26 @@ export default function StudentHomePage({
 
       <div className="absolute right-0 bottom-0 left-0 z-30 h-[213px] rounded-t-[20px] bg-[#F5F5F5] shadow-[0_-6px_20px_rgba(0,0,0,0.05)]">
         <button
-          className="absolute top-[21px] right-6 left-6 h-[57px] rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#009376]"
+          className={`absolute top-[21px] right-6 left-6 h-[57px] rounded-[15px] border-0 text-[20px] leading-[1.5] font-medium text-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#009376] ${isResidenceExpired ? 'bg-[#909597]' : 'bg-[#00B894]'}`}
           type="button"
-          onClick={onMatchingClick}
+          aria-disabled={isResidenceExpired}
+          onClick={handleMatching}
         >
           {t('home.matchingCta')}
         </button>
         <StudentBottomNavigation
           activeTab="home"
           isFixed={isBottomNavigationFixed}
-          onTabChange={onTabChange}
+          onTabChange={(tab) => tab === 'matching' && isResidenceExpired ? setShowResidenceExpired(true) : onTabChange?.(tab)}
         />
       </div>
+      {showResidenceExpired && (
+        <ResidenceExpiredModal
+          onBack={() => setShowResidenceExpired(false)}
+          onClose={() => setShowResidenceExpired(false)}
+          onUpdate={() => { setShowResidenceExpired(false); onResidenceUpdate?.(); }}
+        />
+      )}
     </main>
   );
 }

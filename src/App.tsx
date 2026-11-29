@@ -124,7 +124,7 @@ import StudentDeveloperInquiryPage from './pages/student/StudentDeveloperInquiry
 import StudentDocumentManagementPage from './pages/student/StudentDocumentManagementPage';
 import type { StudentDocumentManagementView } from './pages/student/StudentDocumentManagementPage';
 import StudentHomePage from './pages/student/StudentHomePage';
-import StudentMatchingPage from './pages/student/StudentMatchingPage';
+import StudentMatchingPage, { hasResidenceExpired } from './pages/student/StudentMatchingPage';
 import StudentMatchingConditionManagementPage from './pages/student/StudentMatchingConditionManagementPage';
 import StudentMyPage from './pages/student/StudentMyPage';
 import StudentNotificationSettingsPage from './pages/student/StudentNotificationSettingsPage';
@@ -1256,6 +1256,7 @@ function getStayNoticeOnce() {
 function StudentHomeRoute() {
   const navigate = useNavigate();
   const [homeSummary, setHomeSummary] = useState(EMPTY_STUDENT_HOME_SUMMARY);
+  const [stayExpirationDate, setStayExpirationDate] = useState<string | null>(null);
   const [stayNotice, setStayNotice] = useState<StayExpirationNotice | null>(
     null,
   );
@@ -1299,8 +1300,13 @@ function StudentHomeRoute() {
   useEffect(() => {
     let isActive = true;
 
+    const profileRequest = studentDataSource.getProfile();
+    void profileRequest.then((profile) => {
+      if (isActive) setStayExpirationDate(profile.stayExpirationDate);
+    }).catch(() => {});
+
     void Promise.all([
-      studentDataSource.getProfile(),
+      profileRequest,
       studentDataSource.getMatchingPreferences(),
       studentDataSource.getRecommendations().catch((error: unknown) => {
         if (axios.isAxiosError(error) && error.response?.status === 404) {
@@ -1339,7 +1345,9 @@ function StudentHomeRoute() {
     <>
       <StudentHomePage
         homeSummary={homeSummary}
+        isResidenceExpired={hasResidenceExpired(stayExpirationDate)}
         onMatchingClick={() => navigate('/student/matching')}
+        onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}
         onTabChange={handleTabChange}
       />
       {!IS_DEMO_MODE && stayNoticeChecked && !stayNotice && (

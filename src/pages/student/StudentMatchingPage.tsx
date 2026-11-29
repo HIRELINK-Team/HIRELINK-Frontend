@@ -153,7 +153,7 @@ function mapOfferApplicationToRecommendedJob(
   };
 }
 
-function hasResidenceExpired(expirationDate: string | null | undefined) {
+export function hasResidenceExpired(expirationDate: string | null | undefined) {
   if (!expirationDate) return false;
 
   const expiration = new Date(`${expirationDate}T00:00:00`);
