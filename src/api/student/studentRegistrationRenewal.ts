@@ -12,7 +12,7 @@ export type RegistrationRenewalFront = {
 
 export type RegistrationRenewalVerification = {
   renewalId?: string;
-  serialNumber?: string;
+  serialNumber?: string | null;
   stayExpiresOn?: string;
   cardVerified?: boolean;
   documentVerified?: boolean;
