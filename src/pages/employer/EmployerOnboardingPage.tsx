@@ -5,6 +5,11 @@ import EmployerAddressSearchModal from '../../components/employer/EmployerAddres
 import hirelinkLogo from '../../assets/hirelink-logo.svg';
 import { requestPhoneVerification, verifyPhone } from '../../api/auth';
 import {
+  confirmSocialPhoneVerification,
+  requestSocialPhoneVerification,
+} from '../../api/socialAuth';
+import { clearEmployerSocialSignup } from '../../api/employerSocialAuth';
+import {
   getAuthSessionVersion,
   subscribeToAuthInvalidation,
 } from '../../api/accessToken';
@@ -26,6 +31,7 @@ import {
   EMPLOYER_INDUSTRY_OPTIONS,
 } from '../../data/employerProfileData';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
+import { useAuth } from '../../hooks/useAuth';
 import type { SelectOption } from '../../components/common/SelectField';
 import type {
   EmployerOnboardingForm,
@@ -38,6 +44,12 @@ import type {
 import type { EmployerIndustryCode } from '../../types/employerProfile';
 
 type OpenSelect = 'referral' | 'industry' | 'employeeCount' | null;
+
+interface OnboardingRouteState {
+  verifiedPhoneNumber?: string;
+  managerDraft?: Pick<EmployerOnboardingForm['manager'], 'name' | 'referralSource'>;
+  step?: OnboardingStep;
+}
 
 const INITIAL_FORM: EmployerOnboardingForm = {
   manager: {
@@ -197,11 +209,13 @@ function SplitNumberInput({
   lengths,
   label,
   onChange,
+  disabled = false,
 }: {
   parts: [string, string, string];
   lengths: [number, number, number];
   label: string;
   onChange: (index: number, value: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -215,6 +229,7 @@ function SplitNumberInput({
             inputMode="numeric"
             value={part}
             maxLength={lengths[index]}
+            disabled={disabled}
             aria-label={`${label} ${index + 1}번째 자리`}
             onChange={(event) => onChange(index, event.target.value)}
             className={`${inputClassName} min-w-0 flex-1`}
@@ -260,15 +275,21 @@ function FormSelect<T extends string>({
   );
 }
 
-function EmployerOnboardingPage() {
+function EmployerOnboardingPage({
+  socialSignup = false,
+}: {
+  socialSignup?: boolean;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const verifiedPhoneNumber =
-    (location.state as { verifiedPhoneNumber?: string } | null)
-      ?.verifiedPhoneNumber ?? '';
+  const routeState = location.state as OnboardingRouteState | null;
+  const verifiedPhoneNumber = routeState?.verifiedPhoneNumber ?? '';
+  const { applySession, isAuthInitializing } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { loadProfile } = useEmployerProfile();
-  const [step, setStep] = useState<OnboardingStep>(1);
+  const [step, setStep] = useState<OnboardingStep>(
+    !socialSignup && routeState?.step === 2 ? 2 : 1,
+  );
   const attemptRef = useRef<EmployerOnboardingAttemptResponse | null>(null);
   const attemptRequestRef =
     useRef<Promise<EmployerOnboardingAttemptResponse> | null>(null);
@@ -285,6 +306,7 @@ function EmployerOnboardingPage() {
     ...INITIAL_FORM,
     manager: {
       ...INITIAL_FORM.manager,
+      ...(!socialSignup ? routeState?.managerDraft : undefined),
       phoneParts: verifiedPhoneNumber
         ? [
             verifiedPhoneNumber.slice(0, 3),
@@ -379,6 +401,8 @@ function EmployerOnboardingPage() {
   }, [isPhoneVerified, verificationExpiresAt]);
 
   useEffect(() => {
+    // 가입 진행 쿠키만 있는 동안에는 계정 생성 이후 전용 API를 호출하지 않는다.
+    if (socialSignup) return;
     let active = true;
     void Promise.resolve()
       .then(async () => {
@@ -413,11 +437,9 @@ function EmployerOnboardingPage() {
       active = false;
       unsubscribe();
     };
-  }, [beginAttempt, navigate]);
+  }, [beginAttempt, navigate, socialSignup]);
 
-  const isPhoneComplete = form.manager.phoneParts.every(
-    (part, index) => part.length === (index === 0 ? 3 : 4),
-  );
+  const isPhoneComplete = /^010\d{8}$/.test(form.manager.phoneParts.join(''));
   const isRegistrationNumberComplete =
     form.business.registrationNumberParts.every(
       (part, index) => part.length === [3, 2, 5][index],
@@ -429,6 +451,15 @@ function EmployerOnboardingPage() {
     isVerificationRequested &&
     verificationRemainingSeconds <= 0 &&
     !isPhoneVerified;
+  const canContinueManager = Boolean(
+    form.manager.name.trim() &&
+      form.manager.referralSource &&
+      (isPhoneVerified ||
+        (isPhoneComplete &&
+          isVerificationRequested &&
+          form.manager.verificationCode.length === 6 &&
+          !isVerificationExpired)),
+  );
   const isStepTwoComplete = Boolean(
     isStepOneComplete &&
     attempt &&
@@ -475,7 +506,9 @@ function EmployerOnboardingPage() {
   };
 
   const handlePhonePartChange = (index: number, value: string) => {
-    if (isSubmitting || isStartingAttempt) return;
+    if (
+      isSubmitting || isStartingAttempt || isPhoneRequesting || isPhoneVerifying
+    ) return;
     attemptRef.current = null;
     setAttempt(null);
     ocrRevisionRef.current += 1;
@@ -506,15 +539,25 @@ function EmployerOnboardingPage() {
   const getPhoneNumber = () => form.manager.phoneParts.join('-');
 
   const handleRequestPhoneVerification = async () => {
-    if (!isPhoneComplete || isPhoneRequesting || isPhoneVerified) return;
+    if (
+      !isPhoneComplete || isPhoneRequesting || isPhoneVerifying ||
+      isPhoneVerified || isAuthInitializing
+    ) return;
 
     setIsPhoneRequesting(true);
     setPhoneVerificationError(null);
     setPhoneVerificationMessage(null);
     setIsPhoneVerified(false);
+    setIsVerificationRequested(false);
+    setVerificationExpiresAt(null);
+    setVerificationRemainingSeconds(0);
+    updateManager('verificationCode', '');
 
     try {
-      const response = await requestPhoneVerification({
+      const request = socialSignup
+        ? requestSocialPhoneVerification
+        : requestPhoneVerification;
+      const response = await request({
         phoneNumber: getPhoneNumber(),
       });
       setIsVerificationRequested(true);
@@ -532,22 +575,43 @@ function EmployerOnboardingPage() {
   const handleVerifyPhone = async () => {
     if (
       !isVerificationRequested ||
+      !verificationExpiresAt || Date.now() >= verificationExpiresAt ||
       form.manager.verificationCode.length !== 6 ||
       isVerificationExpired ||
       isPhoneVerifying ||
       isPhoneVerified
     ) {
-      return;
+      return false;
     }
 
     setIsPhoneVerifying(true);
     setPhoneVerificationError(null);
 
     try {
-      const response = await verifyPhone({
+      const request = {
         phoneNumber: getPhoneNumber(),
         code: form.manager.verificationCode,
-      });
+      };
+      if (socialSignup) {
+        const response = await confirmSocialPhoneVerification(request);
+        if (response.role !== 'EMPLOYER')
+          throw new Error('사업주 계정으로 가입해 주세요.');
+        applySession(response);
+        clearEmployerSocialSignup();
+        navigate('/employer/onboarding', {
+          replace: true,
+          state: {
+            verifiedPhoneNumber: form.manager.phoneParts.join(''),
+            managerDraft: {
+              name: form.manager.name,
+              referralSource: form.manager.referralSource,
+            },
+            step: 2,
+          } satisfies OnboardingRouteState,
+        });
+        return false;
+      }
+      const response = await verifyPhone(request);
       setIsPhoneVerified(true);
       setVerificationExpiresAt(null);
       setVerificationRemainingSeconds(0);
@@ -555,15 +619,22 @@ function EmployerOnboardingPage() {
       try {
         await beginAttempt();
         setSubmitError(null);
+        return true;
       } catch (error: unknown) {
         setSubmitError(getWorkplaceCreationErrorMessage(error));
       }
     } catch (error: unknown) {
       setIsPhoneVerified(false);
-      setPhoneVerificationError(getPhoneVerificationErrorMessage(error));
+      setPhoneVerificationError(
+        getApiErrorResponse(error)?.message ??
+          (error instanceof Error && !getApiErrorStatus(error)
+            ? error.message
+            : getPhoneVerificationErrorMessage(error)),
+      );
     } finally {
       setIsPhoneVerifying(false);
     }
+    return false;
   };
 
   const handleRegistrationNumberChange = (index: number, value: string) => {
@@ -737,8 +808,12 @@ function EmployerOnboardingPage() {
   };
 
   const handleNextStep = async () => {
-    if (!isStepOneComplete || isStartingAttempt) return;
+    if (
+      !canContinueManager || isStartingAttempt || isPhoneRequesting ||
+      isPhoneVerifying || isAuthInitializing
+    ) return;
     setSubmitError(null);
+    if (!isPhoneVerified && !(await handleVerifyPhone())) return;
     try {
       await beginAttempt();
       setOpenSelect(null);
@@ -823,7 +898,7 @@ function EmployerOnboardingPage() {
         <StepProgress step={step} />
 
         {step === 1 ? (
-          <section className="mt-14">
+          <fieldset className="mt-14" disabled={isPhoneVerifying}>
             <label className="block">
               <FieldLabel>이름</FieldLabel>
               <input
@@ -843,11 +918,15 @@ function EmployerOnboardingPage() {
                   lengths={[3, 4, 4]}
                   label="전화번호"
                   onChange={handlePhonePartChange}
+                  disabled={
+                    isPhoneRequesting || isPhoneVerifying || isStartingAttempt
+                  }
                 />
                 <button
                   type="button"
                   disabled={
-                    !isPhoneComplete || isPhoneVerified || isPhoneRequesting
+                    !isPhoneComplete || isPhoneVerified || isPhoneRequesting ||
+                    isPhoneVerifying || isAuthInitializing
                   }
                   onClick={handleRequestPhoneVerification}
                   className="h-[58px] cursor-pointer rounded-xl bg-[#00b894] text-base font-semibold text-white transition-colors hover:bg-[#00a886] disabled:cursor-not-allowed disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]"
@@ -874,36 +953,19 @@ function EmployerOnboardingPage() {
             {isVerificationRequested && (
               <div className="mt-6">
                 <FieldLabel>인증번호 입력</FieldLabel>
-                <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={form.manager.verificationCode}
-                    onChange={(event) =>
-                      handleVerificationCodeChange(event.target.value)
-                    }
-                    placeholder="인증번호 6자리를 입력해주세요"
-                    aria-label="인증번호"
-                    className={inputClassName}
-                  />
-                  <button
-                    type="button"
-                    disabled={
-                      form.manager.verificationCode.length !== 6 ||
-                      isVerificationExpired ||
-                      isPhoneVerifying ||
-                      isPhoneVerified
-                    }
-                    onClick={handleVerifyPhone}
-                    className="h-[58px] cursor-pointer rounded-xl bg-[#00b894] text-base font-semibold text-white transition-colors hover:bg-[#00a886] disabled:cursor-not-allowed disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]"
-                  >
-                    {isPhoneVerified
-                      ? '확인 완료'
-                      : isPhoneVerifying
-                        ? '확인 중'
-                        : '확인'}
-                  </button>
-                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  value={form.manager.verificationCode}
+                  onChange={(event) =>
+                    handleVerificationCodeChange(event.target.value)
+                  }
+                  placeholder="인증번호 6자리를 입력해주세요"
+                  aria-label="인증번호"
+                  className={inputClassName}
+                />
                 <p
                   className={`mt-1.5 text-xs font-medium ${isPhoneVerified ? 'text-[#007a63]' : isVerificationExpired ? 'text-[#e11e1e]' : 'text-[#70737c]'}`}
                 >
@@ -939,15 +1001,16 @@ function EmployerOnboardingPage() {
               <button
                 type="button"
                 disabled={
-                  !isStepOneComplete || isPhoneRequesting || isPhoneVerifying || isStartingAttempt
+                  !canContinueManager || isPhoneRequesting || isPhoneVerifying ||
+                  isStartingAttempt || isAuthInitializing
                 }
                 onClick={() => void handleNextStep()}
                 className="h-[58px] w-40 cursor-pointer rounded-xl bg-[#00b894] text-lg font-semibold text-white transition-colors hover:bg-[#00a886] disabled:cursor-not-allowed disabled:bg-[#e1e2e4] disabled:text-[#8b95a1]"
               >
-                다음
+                {isPhoneVerifying ? '확인 중' : '다음'}
               </button>
             </div>
-          </section>
+          </fieldset>
         ) : (
           <section className="mt-14">
             <label className="block">
