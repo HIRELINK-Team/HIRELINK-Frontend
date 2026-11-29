@@ -1667,7 +1667,23 @@ function StudentApplicationsLayout() {
 
     return [
       ...nonHiredApplications,
-      ...matchesResponse.matches.map(mapStudentEmploymentMatchToCardModel),
+      ...matchesResponse.matches.map((match) => {
+        const card = mapStudentEmploymentMatchToCardModel(match);
+        const application = applicationsResponse.applications.find(
+          (item) => item.applicationId === match.applicationId,
+        );
+
+        return {
+          ...card,
+          job: {
+            ...card.job,
+            detail: {
+              ...card.job.detail,
+              comparisonTags: application?.recommendationReasons ?? [],
+            },
+          },
+        };
+      }),
     ];
   }, []);
 
