@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import progressLine from '../../assets/employer/progress-line.svg';
+import announceIcon from '../../assets/employer/process-announce.svg';
+import fileIcon from '../../assets/employer/process-file.svg';
+import checkIcon from '../../assets/employer/process-check.svg';
+import landmarkIcon from '../../assets/employer/process-landmark.svg';
+import applicantsIcon from '../../assets/employer/applicants.svg';
+import jobsIcon from '../../assets/employer/jobs.svg';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import CountdownTimer from '../../components/common/CountdownTimer';
 import Toast from '../../components/common/Toast';
@@ -31,12 +37,12 @@ const SUMMARY_ITEMS: Omit<SummaryItem, 'count'>[] = [
 ];
 
 const hiringSteps = [
-  { title: '공고 등록', description: '조건 작성' },
-  { title: '지원, 제안', description: '지원 받기' },
-  { title: '면접', description: '대면,전화' },
-  { title: '채용 전 확인', description: '체크리스트' },
-  { title: '허가 신청', description: '학교, 출입국' },
-  { title: '근무 시작', description: '신고 안내' },
+  { title: '공고 등록', description: '조건 작성', icon: announceIcon, heading: '근무 조건을 담아 공고를 올려요', detail: '업무 내용, 근무 요일·시간, 시급을 정확하게 작성하세요. 유학생은 체류자격에 따라 근무 가능 시간이 제한돼요.', checks: ['근무 요일·시간과 시급 입력', '필요한 한국어 능력 수준 확인', '공고 게시 후 지원자 알림 확인'] },
+  { title: '지원, 제안', description: '지원 받기', icon: fileIcon, heading: '지원자를 확인하고 채용을 제안해요', detail: '지원자의 정보를 확인하고 채용 조건에 맞는 유학생에게 제안하세요.', checks: ['지원자 정보 확인', '채용 제안 보내기', '응답 확인'] },
+  { title: '면접', description: '대면,전화', icon: applicantsIcon, heading: '면접으로 채용 조건을 확인해요', detail: '면접과 직무 확인 후 아르바이트 채용조건을 협의합니다.', checks: ['면접 일정 협의', '직무와 근무 조건 확인', '채용 조건 협의'] },
+  { title: '채용 전 확인', description: '체크리스트', icon: checkIcon, heading: '계약 전에 서류를 확인해요', detail: '표준근로계약서를 작성하고 필요한 서류를 체크리스트로 점검하세요. 학교 확인이 필요한 항목도 함께 살펴보세요.', checks: ['표준근로계약서 작성 및 서명', '사업자등록증 등 사업장 서류 준비', '학교 확인 필요 항목 점검'] },
+  { title: '허가 신청', description: '학교, 출입국', icon: landmarkIcon, heading: '학교 확인 후 취업 허가를 신청해요', detail: '시간제취업 확인서와 필요한 서류를 준비하고 학교 확인 후 허가를 신청합니다.', checks: ['학교 확인 받기', '필요 서류 준비', '시간제취업 허가 신청'] },
+  { title: '근무 시작', description: '신고 안내', icon: jobsIcon, heading: '최종 허가를 확인한 후 근무해요', detail: '출입국·외국인관서의 최종 허가를 확인하고 승인된 조건에 따라 근무합니다.', checks: ['최종 허가 확인', '허가된 사업장·기간·시간 확인', '근무 시작'] },
 ] as const;
 
 function getApplicationActionErrorMessage(error: unknown) {
@@ -68,21 +74,21 @@ function SummaryCard({
       type="button"
       aria-pressed={selected}
       onClick={onSelect}
-      className={`h-[120px] w-full cursor-pointer rounded-xl border px-[23px] py-[21px] text-left shadow-[0_1px_2px_-1px_rgba(23,23,23,0.1)] transition-colors ${
+      className={`flex h-[79px] w-full cursor-pointer items-center justify-between rounded-[10px] border px-[22px] text-left shadow-[4px_4px_2px_rgba(0,0,0,0.1)] transition-colors ${
         selected
-          ? 'border-[#2e6c5a] bg-[#e8f7f3]'
-          : 'border-[rgba(112,115,124,0.08)] bg-white hover:border-[rgba(46,108,90,0.35)] hover:bg-[#f8fcfb]'
+          ? 'border-[#00b894] bg-[#e5f8f3]'
+          : 'border-[#d3d6d7] bg-white hover:border-[rgba(46,108,90,0.35)] hover:bg-[#f8fcfb]'
       }`}
     >
-      <span className="block text-lg leading-normal font-medium text-[#70737c]">
+      <span className="block text-lg leading-normal font-medium text-[#707577]">
         {item.label}
       </span>
-      <span className="mt-3 flex items-end gap-1 text-[#171719]">
-        <span className="text-4xl leading-normal font-semibold">
+      <span className="flex items-end gap-1 text-[#1d1f20]">
+        <span className="text-[38px] leading-none font-semibold">
           {item.count ?? '—'}
         </span>
         {item.count !== null && (
-          <span className="mb-[6px] text-base leading-normal font-normal text-[#37383c]">
+          <span className="mb-1 text-base leading-normal font-medium">
             {item.unit}
           </span>
         )}
@@ -104,7 +110,7 @@ function OutlineButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-8 w-24 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border border-[rgba(112,115,124,0.22)] bg-white px-3 font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5] active:bg-[#e8eaed] ${compact ? 'text-xs' : 'text-sm'}`}
+      className={`flex h-10 w-28 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border border-[rgba(112,115,124,0.32)] bg-white px-3 font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5] active:bg-[#e8eaed] ${compact ? 'text-xs' : 'text-sm'}`}
     >
       {children}
     </button>
@@ -134,7 +140,7 @@ function JobList({
         {jobs.map((job) => (
           <article
             key={job.jobPostingId}
-            className="flex h-[104px] items-center justify-between gap-6 rounded-xl border border-[rgba(112,115,124,0.08)] bg-white px-6 shadow-[0_1px_2px_-1px_rgba(23,23,23,0.1)]"
+            className="flex h-24 items-center justify-between gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 shadow-[0_2px_4px_rgba(23,23,25,0.1)]"
           >
             <div className="flex min-w-0 items-center gap-[22px]">
               <div
@@ -143,21 +149,21 @@ function JobList({
               />
               <div className="min-w-0">
                 <div className="flex items-start gap-2">
-                  <h3 className="text-[22px] leading-[26px] font-semibold text-black">
+                  <h3 className="text-lg leading-[23px] font-medium text-[#1d1f20]">
                     {job.jobRole ?? '직무 미입력'}
                   </h3>
                   <span className="flex h-[23px] items-center rounded-md bg-[#f4f4f5] px-1.5 text-[10px] font-semibold text-black">
                     모집 중
                   </span>
                 </div>
-                <p className="mt-1 text-sm leading-[17px] font-semibold text-[#8b8888]">
+                <p className="mt-1 text-base leading-5 font-normal text-[#707577]">
                   {formatJobPostingSummary(job)}
                 </p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2.5 pr-5">
               <OutlineButton compact onClick={() => onViewApplicants(job)}>
-                지원자
+                지원자 보기
               </OutlineButton>
               <OutlineButton compact onClick={() => onEdit(job)}>
                 수정
@@ -181,12 +187,10 @@ function JobList({
 function ApplicantList({
   view,
   applicants,
-  onViewDetail,
   onAction,
 }: {
   view: Exclude<DashboardView, 'openJobs'>;
   applicants: EmployerDashboardApplication[];
-  onViewDetail: (applicant: EmployerDashboardApplication) => void;
   onAction: (
     action: ApplicantAction,
     applicant: EmployerDashboardApplication,
@@ -202,7 +206,7 @@ function ApplicantList({
       >
         {isReviewing ? '검토 중 지원자' : '수락 대기'}
       </h2>
-      <div className="mt-[7px] grid h-8 grid-cols-[56px_repeat(5,minmax(64px,104px))_minmax(322px,1fr)] items-center rounded-lg bg-[#f7f7f8] px-2 text-center text-xs font-semibold text-[#171719] xl:grid-cols-[80px_repeat(5,104px)_1fr] xl:px-6">
+      <div className="mt-[7px] grid h-8 grid-cols-[56px_repeat(5,minmax(64px,104px))_minmax(322px,1fr)] items-center rounded-lg bg-[#e6e8e9] px-2 text-center text-xs font-semibold text-[#171719] xl:grid-cols-[80px_repeat(5,104px)_1fr] xl:px-6">
         <span aria-hidden="true" />
         <span>이름</span>
         <span>국적</span>
@@ -234,7 +238,7 @@ function ApplicantList({
                 className="size-12 rounded-full bg-[#e1e2e4]"
               />
             )}
-            <strong className="text-xl font-semibold text-[#171719]">
+            <strong className="text-base font-medium text-[#171719]">
               {applicant.applicantName}
             </strong>
             <span className="text-base font-medium text-[#70737c]">
@@ -243,16 +247,13 @@ function ApplicantList({
             <span className="text-base font-medium text-[#70737c]">
               {applicant.visaType}
             </span>
-            <span className="text-xl font-medium text-[#d97706]">
+            <span className="mx-auto rounded-md bg-[#dcece8] px-2 py-1 text-base font-semibold text-[#007c66]">
               {applicant.matchScore}%
             </span>
-            <div className="text-xl font-medium text-[#171719]">
+            <div className="text-base font-medium text-[#171719]">
               {deadline ? <CountdownTimer expiresAt={deadline} /> : '-'}
             </div>
-            <div className="ml-[18px] flex items-center gap-2">
-              <OutlineButton onClick={() => onViewDetail(dashboardApplicant)}>
-                상세
-              </OutlineButton>
+            <div className="flex items-center justify-end gap-2">
               {isReviewing && (
                 <>
                   <OutlineButton
@@ -263,7 +264,7 @@ function ApplicantList({
                   <button
                     type="button"
                     onClick={() => onAction('OFFER', dashboardApplicant)}
-                    className="flex h-8 w-24 cursor-pointer items-center justify-center rounded-lg bg-[#00b894] px-3 text-xs font-medium text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a]"
+                    className="flex h-10 w-28 cursor-pointer items-center justify-center rounded-lg bg-[#00b894] px-3 text-xs font-medium text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a]"
                   >
                     채용 제안
                   </button>
@@ -285,6 +286,9 @@ function ApplicantList({
 }
 
 function HiringProcess() {
+  const [selectedStep, setSelectedStep] = useState(0);
+  const selected = hiringSteps[selectedStep];
+
   return (
     <section aria-labelledby="hiring-process-title">
       <h2
@@ -293,8 +297,9 @@ function HiringProcess() {
       >
         외국인 유학생 채용, 이렇게 진행돼요
       </h2>
-      <div className="relative mt-3 h-[119px] rounded-xl border border-[rgba(112,115,124,0.08)] bg-white shadow-[0_1px_2px_-1px_rgba(23,23,23,0.1)]">
-        <div className="absolute top-[37px] right-[6.5%] left-[6.4%] h-[2px] overflow-hidden">
+      <p className="mt-1 text-sm text-[#6b7684]">단계를 눌러 필요한 준비사항과 담당자를 확인하세요.</p>
+      <div className="relative mt-3 rounded-xl bg-white px-6 py-6 shadow-[0_2px_4px_rgba(23,23,25,0.1)]">
+        <div className="absolute top-[44px] right-[8%] left-[8%] h-px overflow-hidden">
           <img
             src={progressLine}
             alt=""
@@ -303,26 +308,103 @@ function HiringProcess() {
             className="block max-w-none"
           />
         </div>
-        <ol className="absolute top-[22px] right-[17px] left-0 flex items-start justify-between">
+        <ol className="relative flex items-start justify-between">
           {hiringSteps.map((step, index) => (
             <li
               key={step.title}
-              className="flex w-[92px] flex-col items-center text-center"
+              className="flex flex-1 flex-col items-center text-center"
             >
-              <span className="relative z-[1] flex size-[31px] items-center justify-center rounded-full border border-[#e1e2e4] bg-white text-[15px] font-semibold text-[#70737c]">
-                {index + 1}
+              <button type="button" onClick={() => setSelectedStep(index)} aria-pressed={selectedStep === index} className="flex w-full cursor-pointer flex-col items-center">
+              <span className={`relative z-[1] flex size-10 items-center justify-center rounded-full border ${selectedStep === index ? 'border-[#00b894] bg-[#00b894]' : 'border-[#e5e8eb] bg-white'}`}>
+                <img src={step.icon} alt="" className={`${selectedStep === index ? (index === 0 ? '' : 'brightness-0 invert') : (index === 0 ? 'brightness-0 opacity-60' : '')}`} />
               </span>
-              <strong className="mt-2 text-[15px] leading-[18px] font-semibold text-black">
+              <strong className="mt-2 text-base leading-6 font-medium text-[#191f28]">
                 {step.title}
               </strong>
-              <span className="mt-0.5 text-[13px] leading-4 font-medium text-[#7e7e7e]">
+              <span className="mt-0.5 text-sm leading-5 font-normal text-[#8b95a1]">
                 {step.description}
               </span>
+              </button>
             </li>
           ))}
         </ol>
       </div>
+      <div className="mt-2 flex items-center justify-between gap-8 rounded-xl bg-white px-7 py-6 shadow-[0_2px_4px_rgba(23,23,25,0.1)]" aria-live="polite">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-[#00b894]">현재 단계 · {selectedStep + 1}단계</p>
+          <h3 className="mt-1 text-lg font-semibold text-[#191f28]">{selected.heading}</h3>
+          <p className="mt-1 text-sm leading-5 text-[#6b7684]">{selected.detail}</p>
+        </div>
+        <ul className="w-[330px] shrink-0 space-y-2 border-l border-[#e5e8eb] pl-7 text-sm text-[#191f28]">
+          {selected.checks.map((check) => <li key={check}><span className="mr-3 text-[#00b894]" aria-hidden="true">✓</span>{check}</li>)}
+        </ul>
+      </div>
+      <div className="mt-3 rounded-xl border border-[#c2e5d9] bg-[#e5f8f3] px-6 py-5">
+        <p className="font-medium text-[#191f28]">채용 제안 수락 ≠ 합법적인 근무 허가</p>
+        <p className="mt-1 text-sm text-[#6b7684]">근로계약을 맺고 학교 확인을 받더라도, 출입국·외국인관서의 최종 허가가 완료되기 전에는 근무를 시작할 수 없어요.</p>
+      </div>
     </section>
+  );
+}
+
+const permitSteps = [
+  ['취업 가능 조건 확인', '비자(D-2·D-4), 학적, 한국어 능력, 근무 가능시간을 확인합니다.', '유학생·학교'],
+  ['사업장 선정 및 채용 협의', '면접과 직무 확인 후 아르바이트 채용조건을 합의합니다.', '사업주·유학생'],
+  ['표준근로계약서 작성', '임금·근무요일·근무시간·업무내용·근로기간을 기재하고 서명합니다.', '사업주·유학생'],
+  ['시간제취업 확인서 작성 및 학교 확인', '사업주·학생이 확인서를 작성하고 대학 국제처의 확인을 받습니다.', '유학생·사업주·학교'],
+  ['증빙서류 취합', '여권·외국인등록증·성적/출석·어학능력 증빙 및 사업장 서류를 준비합니다.', '유학생·사업주·학교'],
+  ['하이코리아로 시간제취업 허가 신청', '해당 전자민원에서 신청정보를 입력하고 서류를 제출합니다.', '유학생'],
+  ['출입국·외국인관서 심사 및 최종 허가', '직무·시간·사업장·체류자격 등을 심사하고 허가 여부를 결정합니다.', '출입국관서'],
+  ['허가조건 확인 후 근무 시작', '승인된 사업장·기간·시간 범위 내에서만 출근 및 근무합니다.', '유학생·사업주'],
+] as const;
+
+function HiringGuidance() {
+  return (
+    <div className="mt-10 space-y-10">
+      <section>
+        <h2 className="text-lg font-medium text-[#191f28]">채용 확정 후, 실제로 어떤 절차가 진행되나요?</h2>
+        <p className="mt-1 text-sm text-[#6b7684]">사업주와 유학생이 해야 할 일을 행정 순서대로 정리했어요.</p>
+        <div className="mt-3 grid grid-cols-[minmax(0,600px)_minmax(0,1fr)] gap-4">
+          <div className="rounded-xl bg-white p-6 shadow-[0_2px_4px_rgba(23,23,25,0.1)]">
+            <h3 className="text-lg font-semibold">시간제취업 허가까지 8단계</h3>
+            <ol className="mt-5 space-y-5">{permitSteps.map(([title, description, owner], index) => (
+              <li key={title} className="flex gap-4"><span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#e5e8eb] text-sm text-[#6b7684]">{index + 1}</span><div><p className="font-medium text-[#191f28]">{title}</p><p className="mt-1 text-sm text-[#6b7684]">{description}</p><p className="mt-1 text-sm text-[#6b7684]"><span className="font-semibold text-[#006e59]">담당</span> {owner}</p></div></li>
+            ))}</ol>
+          </div>
+          <div className="rounded-xl bg-white p-6 shadow-[0_2px_4px_rgba(23,23,25,0.1)]">
+            <h3 className="text-lg font-semibold">누가 무엇을 확인하나요?</h3>
+            <div className="mt-5 space-y-6 text-sm text-[#6b7684]">
+              <p><strong className="block text-base text-[#191f28]">유학생</strong>취업 가능 조건을 확인하고 서류와 허가 신청을 준비해요.</p>
+              <p><strong className="block text-base text-[#191f28]">사업주</strong>근로계약과 사업장 관련 서류를 준비해요.</p>
+              <p><strong className="block text-base text-[#191f28]">대학교 국제처</strong>시간제취업 확인서와 학교 확인이 필요한 사항을 살펴봐요.</p>
+              <p><strong className="block text-base text-[#191f28]">법무부 출입국·외국인관서</strong>신청 내용을 심사하고 최종 허가 여부를 결정해요.</p>
+              <p className="border-l-[3px] border-[#f2b544] pl-3">학교와 개별 조건에 따라 필요한 절차나 서류가 달라질 수 있어요.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2 className="text-lg font-medium">허가 신청에 필요한 서류</h2>
+        <p className="mt-1 text-sm text-[#6b7684]">유학생·사업주·학교가 준비하는 서류를 나누어 확인하세요.</p>
+        <div className="mt-3 grid grid-cols-3 divide-x divide-[#e5e8eb] rounded-xl bg-white shadow-[0_2px_4px_rgba(23,23,25,0.1)]">
+          {[
+            ['유학생이 준비할 서류', '통합신청서(신고서)', '여권', '외국인등록증', '성적증명서 또는 출석증명서', '한국어 능력 등 인정 증빙'],
+            ['사업주가 제공할 서류', '표준근로계약서', '사업자등록증 사본'],
+            ['학교가 확인할 서류', '외국인 유학생 시간제취업 확인서'],
+          ].map(([title, ...items]) => <div key={title} className="p-6"><h3 className="font-semibold">{title}</h3><ul className="mt-5 space-y-4 text-sm text-[#6b7684]">{items.map((item) => <li key={item} className="flex gap-3"><span aria-hidden="true" className="size-5 shrink-0 rounded-md border border-[#d3d6d7]" />{item}</li>)}</ul></div>)}
+        </div>
+      </section>
+      <section>
+        <h2 className="text-lg font-medium">공식 기관에서 한 번 더 확인하세요</h2>
+        <p className="mt-1 text-sm text-[#6b7684]">법령·학교 정책·개별 학생 조건에 따라 달라질 수 있는 사항은 공식 기관의 안내를 확인해 주세요.</p>
+        <div className="mt-3 grid grid-cols-3 gap-3">{[
+          ['하이코리아', '시간제취업 허가 신청 및 결과 확인', 'https://www.hikorea.go.kr/'],
+          ['정부24', '외국인 체류 관련 민원·서류 안내', 'https://www.gov.kr/'],
+          ['찾기쉬운 생활법령정보', '체류자격과 시간제취업 법령 정보', 'https://www.easylaw.go.kr/'],
+        ].map(([title, description, url]) => <a key={title} href={url} target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-xl bg-white px-5 py-4 shadow-[0_2px_4px_rgba(23,23,25,0.1)]"><span><span className="block font-medium">{title}</span><span className="mt-1 block text-sm text-[#8b95a1]">{description}</span></span><span aria-hidden="true" className="text-[#8b95a1]">↗</span></a>)}</div>
+        <p className="mt-3 text-sm text-[#8b95a1]">문의: 외국인종합안내센터 1345 · 실제 신청 시 학생이 재학 중인 대학 국제처에도 확인하세요.</p>
+      </section>
+    </div>
   );
 }
 
@@ -343,6 +425,34 @@ function EmployerDashboard() {
   } | null>(null);
   const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const knownApplicationIds = useRef<Set<number> | null>(null);
+  const [newApplicationsNotice, setNewApplicationsNotice] = useState<{
+    jobPostingId: number;
+    count: number;
+    jobTitle: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (isLoading || loadError || data.failedApplicationJobIds.length > 0) return;
+
+    const applications = [...data.recentApplications, ...data.offeredApplications];
+    const currentIds = new Set(applications.map(({ application }) => application.applicationId));
+    const previousIds = knownApplicationIds.current;
+    knownApplicationIds.current = currentIds;
+    if (!previousIds) return;
+
+    const added = data.recentApplications.filter(
+      ({ application }) => !previousIds.has(application.applicationId),
+    );
+    if (added.length === 0) return;
+    const jobPostingId = added[0].jobPostingId;
+    const job = data.recruitingJobPostings.find((item) => item.jobPostingId === jobPostingId);
+    setNewApplicationsNotice({
+      jobPostingId,
+      count: added.filter((item) => item.jobPostingId === jobPostingId).length,
+      jobTitle: job?.jobRole ?? '채용',
+    });
+  }, [data, isLoading, loadError]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -411,18 +521,18 @@ function EmployerDashboard() {
   const isInitialStatePending = isLoading || Boolean(loadError);
 
   return (
-    <div className="pt-10 pb-10">
+    <div className="pt-[46px] pb-10">
       <header>
-        <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+        <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#1d1f20]">
           안녕하세요, 사장님!
         </h1>
-        <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+        <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
           필요한 조건에 맞는 유학생을 빠르게 만나보세요.
         </p>
       </header>
 
       <div
-        className="mt-[43px] grid grid-cols-3 gap-4"
+        className="mt-[30px] grid grid-cols-3 gap-3"
         aria-label="대시보드 요약"
       >
         {SUMMARY_ITEMS.map((item) => (
@@ -485,9 +595,6 @@ function EmployerDashboard() {
           <ApplicantList
             view={selectedView}
             applicants={selectedApplicants}
-            onViewDetail={({ application }) =>
-              navigate(`/employer/applicants/${application.applicationId}`)
-            }
             onAction={(action, applicant) =>
               setApplicantAction({ action, applicant })
             }
@@ -498,6 +605,23 @@ function EmployerDashboard() {
       <div className={selectedView === 'openJobs' ? 'mt-7' : 'mt-[41px]'}>
         <HiringProcess />
       </div>
+
+      <HiringGuidance />
+
+      {newApplicationsNotice && (
+        <ConfirmModal
+          title="새 지원자가 도착했어요!"
+          cancelLabel="닫기"
+          confirmLabel="지원자 보기"
+          onCancel={() => setNewApplicationsNotice(null)}
+          onConfirm={() => {
+            navigate(`/employer/jobs/${newApplicationsNotice.jobPostingId}/applicants`);
+            setNewApplicationsNotice(null);
+          }}
+        >
+          <p className="mt-3 text-base text-[#707577]">{newApplicationsNotice.jobTitle} 공고에 새로운 지원자 {newApplicationsNotice.count}명이 있어요.</p>
+        </ConfirmModal>
+      )}
 
       {jobToClose && (
         <ConfirmModal
