@@ -113,6 +113,7 @@ import EmployerMyPage from './pages/employer/EmployerMyPage';
 import EmployerNotificationsPage from './pages/employer/EmployerNotificationsPage';
 import EmployerOnboardingPage from './pages/employer/EmployerOnboardingPage';
 import EmployerSettingsPage from './pages/employer/EmployerSettingsPage';
+import { EmployerInquiryPage, EmployerWithdrawalPage, EmployerSettingsUnavailablePage } from './pages/employer/EmployerSettingsFlows';
 import EmployerSignUpPage from './pages/employer/EmployerSignUpPage';
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentApplicationDetailPage from './pages/student/StudentApplicationDetailPage';
@@ -3132,6 +3133,10 @@ function App() {
               />
               <Route path="mypage" element={<EmployerMyPage />} />
               <Route path="settings" element={<EmployerSettingsPage />} />
+              <Route path="settings/inquiry" element={<EmployerInquiryPage />} />
+              <Route path="settings/withdrawal" element={<EmployerWithdrawalPage />} />
+              <Route path="settings/faq" element={<EmployerSettingsUnavailablePage title="자주 묻는 질문" />} />
+              <Route path="settings/terms" element={<EmployerSettingsUnavailablePage title="약관 및 개인정보" />} />
               <Route
                 path="settings/account"
                 element={<EmployerAccountSettingsPage />}
