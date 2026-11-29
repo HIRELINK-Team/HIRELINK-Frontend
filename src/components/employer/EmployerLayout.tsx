@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import hirelinkLogo from '../../assets/hirelink-logo.svg';
+import hirelinkSymbol from '../../assets/figma-hirelink-symbol.svg';
+import hirelinkWordmark from '../../assets/hirelink-text.svg';
 import applicantsActiveIcon from '../../assets/employer/applicants-active.svg';
 import applicantsIcon from '../../assets/employer/applicants.svg';
 import bellIcon from '../../assets/employer/bell.svg';
@@ -51,19 +52,20 @@ const NAVIGATION_ITEMS = [
 
 function Header() {
   return (
-    <header className="fixed inset-x-0 top-0 z-20 flex h-16 min-w-[1024px] items-center justify-between border-b border-[#e1e2e4] bg-white px-6">
+    <header className="fixed inset-x-0 top-0 z-20 flex h-16 min-w-[1024px] items-center justify-between border-b border-[#e6e8e9] bg-white px-6">
       <NavLink
         to="/employer/dashboard"
         aria-label="HIRELINK 사업주 대시보드"
-        className="flex items-center"
+        className="flex items-center gap-[5.4px]"
       >
         <img
-          src={hirelinkLogo}
+          src={hirelinkSymbol}
           alt=""
-          width={183}
-          height={27}
+          width={28}
+          height={26}
           className="block"
         />
+        <img src={hirelinkWordmark} alt="" width={150} className="block" />
       </NavLink>
 
       <div className="flex items-center gap-2">
@@ -194,7 +196,7 @@ function EmployerLayout() {
   }, [loadProfile]);
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-white">
+    <div className="min-h-screen overflow-x-hidden bg-[#f5f5f5]">
       <div className="min-h-screen min-w-[1024px]">
         <Header />
         <Sidebar />
