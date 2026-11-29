@@ -26,7 +26,7 @@ type StudentApplicationsPageProps = {
   onDeclineOffer?: (
     application: StudentApplicationCardModel,
   ) => boolean | Promise<boolean> | void;
-  onDetailClick?: (application: StudentApplicationCardModel) => void;
+  onDetailClick?: (application: StudentApplicationCardModel, filter: StudentApplicationsFilter) => void;
   onTabChange?: (tab: StudentNavigationTab) => void;
 };
 
@@ -107,7 +107,6 @@ export default function StudentApplicationsPage({
       const didSucceed = await onAcceptOffer?.(application);
 
       if (didSucceed !== false) {
-        setActiveFilter('hired');
         setIsEmptyScenario(false);
       }
     } finally {
@@ -153,7 +152,7 @@ export default function StudentApplicationsPage({
 
         {!isApplicationsLoading &&
         (isEmptyScenario || applications.length === 0) ? (
-          <StudentApplicationsEmptyState />
+          <StudentApplicationsEmptyState filter={activeFilter} />
         ) : (
           <section
             className="mt-[27px] space-y-[11px]"
@@ -168,7 +167,7 @@ export default function StudentApplicationsPage({
                 key={application.id}
                 onAcceptOffer={handleAcceptOffer}
                 onDeclineOffer={handleDeclineOffer}
-                onDetailClick={onDetailClick}
+                onDetailClick={(item) => onDetailClick?.(item, activeFilter)}
               />
             ))}
           </section>

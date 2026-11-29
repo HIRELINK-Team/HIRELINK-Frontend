@@ -5,12 +5,14 @@ import warningIcon from '../../../assets/icons/student/matching/expired-warning.
 type ResidenceExpiredModalProps = {
   onBack: () => void;
   onUpdate: () => void;
+  onClose?: () => void;
 };
 
 /** Blocks matching when the server-backed residence expiration date has passed. */
 export function ResidenceExpiredModal({
   onBack,
   onUpdate,
+  onClose,
 }: ResidenceExpiredModalProps) {
   const { t } = useTranslation();
   return (
@@ -21,6 +23,9 @@ export function ResidenceExpiredModal({
       role="dialog"
     >
       <div className="relative h-[332px] w-full max-w-[313px] rounded-[20px] bg-[#F5F5F5] px-[19px] pt-[42px] text-center">
+        {onClose && (
+          <button aria-label={t('common.close', { defaultValue: '닫기' })} className="absolute top-3 right-3 grid size-9 place-items-center border-0 bg-transparent text-[24px] leading-none text-[#55595B]" type="button" onClick={onClose}>×</button>
+        )}
         <img alt="" className="mx-auto block size-[38px]" src={warningIcon} />
         <h2
           className="mt-[25px] mb-0 text-[20px] leading-[1.5] font-semibold text-[#1D1F20]"

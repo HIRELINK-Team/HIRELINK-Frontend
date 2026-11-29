@@ -138,6 +138,10 @@
     "offers": "Offers",
     "hired": "Hired",
     "empty": "No applications yet.",
+    "emptyOffers": "No job offers yet.",
+    "call": "Call",
+    "hiringComplete": "You're hired!",
+    "hiringDescription": "Contact your employer directly\nusing the phone number provided!",
     "workHours": "Work hours",
     "notSet": "Not set",
     "withdraw": "Withdraw application"

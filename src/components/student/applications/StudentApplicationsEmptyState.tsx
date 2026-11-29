@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import emptyStateIllustration from '../../../assets/images/student/applications/applications-empty-illustration-2.png';
 
-export function StudentApplicationsEmptyState() {
+export function StudentApplicationsEmptyState({ filter }: { filter?: string }) {
   const { t } = useTranslation();
   return (
     <section
@@ -18,7 +18,7 @@ export function StudentApplicationsEmptyState() {
         className="mt-[18px] m-0 text-center text-[22px] leading-[1.5] font-semibold tracking-[-0.02em] text-[#191F28]"
         id="applications-empty-title"
       >
-        {t('applications.empty')}
+        {t(filter === 'offer' ? 'applications.emptyOffers' : 'applications.empty')}
       </h2>
     </section>
   );
