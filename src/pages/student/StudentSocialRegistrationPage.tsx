@@ -54,6 +54,7 @@ export default function StudentSocialRegistrationPage({
     useState<SocialRegistrationVerificationResponse | null>(null);
   const isActive = useRef(false);
   const isPending = useRef(false);
+  const issueDate = useRef('');
 
   useEffect(() => {
     isActive.current = true;
@@ -87,12 +88,37 @@ export default function StudentSocialRegistrationPage({
       if (side === 'front') {
         const response = await verifySocialRegistrationFront(file);
         if (!isActive.current) return;
+        if (
+          !response?.name ||
+          !response.nationalityCode ||
+          !response.visaCode ||
+          !/^[0-9]{6}-[5-8][0-9]{6}$/.test(response.registrationNumber) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(response.issueDate) ||
+          Number.isNaN(Date.parse(response.issueDate)) ||
+          !response.signupExpiresAt ||
+          Number.isNaN(Date.parse(response.signupExpiresAt))
+        )
+          throw new Error('Invalid front response');
+        issueDate.current = response.issueDate;
         setFront(response);
         setStep('frontInfo');
       } else if (side === 'back') {
         const response = await verifySocialRegistrationBack(file);
         if (!isActive.current) return;
-        if (!response.cardVerified)
+        if (
+          response?.cardVerified !== true ||
+          response.stayDocumentVerified !== false ||
+          typeof response.requiresStayDocument !== 'boolean' ||
+          !response.stayExpiresOn ||
+          Number.isNaN(Date.parse(response.stayExpiresOn)) ||
+          !response.signupExpiresAt ||
+          Number.isNaN(Date.parse(response.signupExpiresAt)) ||
+          !(
+            (typeof response.serialNumber === 'string' &&
+              /^\d{11}$/.test(response.serialNumber)) ||
+            (response.serialNumber === null && issueDate.current < '2011-01-01')
+          )
+        )
           throw new Error('Invalid registration verification');
         setBack(response);
         setStep('backInfo');
@@ -102,7 +128,16 @@ export default function StudentSocialRegistrationPage({
         if (
           !response.cardVerified ||
           !response.stayDocumentVerified ||
-          response.requiresStayDocument
+          response.requiresStayDocument !== false ||
+          !response.stayExpiresOn ||
+          Number.isNaN(Date.parse(response.stayExpiresOn)) ||
+          !response.signupExpiresAt ||
+          Number.isNaN(Date.parse(response.signupExpiresAt)) ||
+          !(
+            (typeof response.serialNumber === 'string' &&
+              /^\d{11}$/.test(response.serialNumber)) ||
+            (response.serialNumber === null && issueDate.current < '2011-01-01')
+          )
         )
           throw new Error('Invalid stay document verification');
         setBack(response);
