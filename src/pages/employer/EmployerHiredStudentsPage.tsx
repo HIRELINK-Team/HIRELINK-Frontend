@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SelectField from '../../components/common/SelectField';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import Toast from '../../components/common/Toast';
+import { IS_DEMO_MODE } from '../../config/demoMode';
 import EmployerHiredStudentRow from '../../components/employer/EmployerHiredStudentRow';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
@@ -10,6 +12,17 @@ import type { JobPostingListItem } from '../../types/jobPosting';
 import { formatJobPostingSummary } from '../../utils/jobPosting';
 
 const ALL_JOBS_VALUE = 'ALL';
+const DEMO_DELETED_MATCHES_KEY = 'hirelink.demo.deletedEmployerMatchIds';
+
+function readDemoDeletedIds(): number[] {
+  if (!IS_DEMO_MODE) return [];
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(DEMO_DELETED_MATCHES_KEY) ?? '[]');
+    return Array.isArray(value) ? value.filter((id): id is number => typeof id === 'number') : [];
+  } catch {
+    return [];
+  }
+}
 
 function formatJobOption(job: JobPostingListItem) {
   return `${job.jobRole ?? '직무 미입력'}·${formatJobPostingSummary(job)}`;
@@ -39,6 +52,15 @@ function EmployerHiredStudentsPage() {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deletedDemoIds, setDeletedDemoIds] = useState<number[]>(readDemoDeletedIds);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const visibleMatches = useMemo(() => IS_DEMO_MODE ? matches.filter((match) => !deletedDemoIds.includes(match.matchId)) : matches, [matches, deletedDemoIds]);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timeout = window.setTimeout(() => setToastMessage(null), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [toastMessage]);
 
   const selectableJobs = useMemo(
     () => jobs.filter((job) => job.status !== 'DRAFT'),
@@ -95,6 +117,17 @@ function EmployerHiredStudentsPage() {
     setSelectedJobValue(value);
   };
 
+  const handleDemoDelete = () => {
+    if (!IS_DEMO_MODE || selectedIds.length === 0) return;
+    const nextIds = [...new Set([...deletedDemoIds, ...selectedIds])];
+    try { sessionStorage.setItem(DEMO_DELETED_MATCHES_KEY, JSON.stringify(nextIds)); } catch { /* 세션 저장을 사용할 수 없으면 현재 화면에만 반영합니다. */ }
+    setDeletedDemoIds(nextIds);
+    setToastMessage(`${selectedIds.length}명을 삭제했어요`);
+    setSelectedIds([]);
+    setSelecting(false);
+    setIsDeleteOpen(false);
+  };
+
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
       <header>
@@ -122,12 +155,12 @@ function EmployerHiredStudentsPage() {
       </div>
       <div className="flex shrink-0 gap-2">
         {selecting ? <>
-          <button type="button" onClick={() => setSelectedIds(selectedIds.length === matches.length ? [] : matches.map((match) => match.matchId))} disabled={matches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">{matches.length > 0 && selectedIds.length === matches.length ? '전체 해제' : '전체 선택'}</button>
+          <button type="button" onClick={() => setSelectedIds(selectedIds.length === visibleMatches.length ? [] : visibleMatches.map((match) => match.matchId))} disabled={visibleMatches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">{visibleMatches.length > 0 && selectedIds.length === visibleMatches.length ? '전체 해제' : '전체 선택'}</button>
           <button type="button" onClick={() => { setSelecting(false); setSelectedIds([]); }} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm">취소</button>
           <button type="button" disabled={selectedIds.length === 0} onClick={() => setIsDeleteOpen(true)} className="h-8 rounded-lg bg-[#00b894] px-4 text-sm font-medium text-white disabled:opacity-50">선택 삭제({selectedIds.length})</button>
         </> : <>
-          <button type="button" onClick={() => setSelecting(true)} disabled={matches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">선택</button>
-          <button type="button" onClick={() => { setSelectedIds(matches.map((match) => match.matchId)); setIsDeleteOpen(true); }} disabled={matches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">전체 삭제</button>
+          <button type="button" onClick={() => setSelecting(true)} disabled={visibleMatches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">선택</button>
+          <button type="button" onClick={() => { setSelectedIds(visibleMatches.map((match) => match.matchId)); setIsDeleteOpen(true); }} disabled={visibleMatches.length === 0} className="h-8 rounded-lg border border-[#d3d6d7] bg-white px-4 text-sm disabled:opacity-50">전체 삭제</button>
         </>}
       </div>
       </div>
@@ -135,7 +168,7 @@ function EmployerHiredStudentsPage() {
       <section className="mt-4 space-y-3" aria-label="채용 유학생 목록">
         {!isLoading &&
           !loadError &&
-          matches.map((match) => (
+          visibleMatches.map((match) => (
             <EmployerHiredStudentRow
               key={match.matchId}
               match={match}
@@ -162,13 +195,14 @@ function EmployerHiredStudentsPage() {
             {loadError}
           </div>
         )}
-        {!isLoading && !loadError && matches.length === 0 && (
+        {!isLoading && !loadError && visibleMatches.length === 0 && (
           <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-[#c7cbd1] text-sm text-[#70737c]">
             채용 완료된 유학생이 없어요.
           </div>
         )}
       </section>
-      {isDeleteOpen && <ConfirmModal title={`채용 유학생 ${selectedIds.length}명을 삭제할까요?`} cancelLabel="취소" confirmLabel="삭제" isConfirmDisabled onCancel={() => setIsDeleteOpen(false)} onConfirm={() => undefined}><p className="mt-4 text-sm text-[#707577]">삭제 기능은 아직 연결되지 않아 현재 삭제할 수 없어요.</p></ConfirmModal>}
+      {isDeleteOpen && <ConfirmModal title={`채용 유학생 ${selectedIds.length}명을 ${selecting ? '' : '모두 '}삭제할까요?`} cancelLabel="취소" confirmLabel={selecting ? '삭제' : '모두 삭제'} isConfirmDisabled={!IS_DEMO_MODE} onCancel={() => setIsDeleteOpen(false)} onConfirm={handleDemoDelete}><p className="mt-4 text-sm text-[#707577]">{IS_DEMO_MODE ? '데모 목록에서 삭제됩니다. 실제 데이터에는 영향을 주지 않아요.' : '삭제 API가 연결되지 않아 현재 삭제할 수 없어요.'}</p></ConfirmModal>}
+      {toastMessage && <Toast message={toastMessage} variant="success" />}
     </div>
   );
 }

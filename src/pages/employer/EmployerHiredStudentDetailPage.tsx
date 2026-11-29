@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import PhoneNumber from '../../components/employer/PhoneNumber';
+import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
+import { IS_DEMO_MODE } from '../../config/demoMode';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
@@ -16,6 +18,12 @@ import { formatWage } from '../../utils/jobPosting';
 type DetailTab = 'QUALIFICATION' | 'WORK_ELIGIBILITY_ANALYSIS';
 
 const CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS = false;
+const DEMO_DOCUMENTS = [
+  { id: 'alien', name: '외국인등록증', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+  { id: 'enrollment', name: '재학증명서', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+  { id: 'transcript', name: '성적증명서', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+  { id: 'topik', name: 'TOPIK 성적증명서', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
+];
 
 function getMatchErrorMessage(error: unknown) {
   const status = getApiErrorStatus(error);
@@ -49,7 +57,7 @@ function formatCareerSummary(
 
 function QualificationRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid min-h-[45px] grid-cols-[88px_minmax(0,1fr)] items-center gap-3 border-b border-[#e1e2e4] last:border-b-0">
+    <div className="grid min-h-[45px] flex-1 grid-cols-[88px_minmax(0,1fr)] items-center gap-3 border-b border-[#e1e2e4] last:border-b-0">
       <dt className="whitespace-nowrap text-sm font-medium text-[#70737c]">
         {label}
       </dt>
@@ -95,12 +103,12 @@ function QualificationCard({
 
   return (
     <div className="flex h-full min-h-[271px] flex-col rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-4 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-      <dl className="min-w-0">
+      <dl className="flex min-w-0 flex-1 flex-col">
         <QualificationRow
           label="자격 만료일"
           value={formatApplicationDate(applicant.visaExpirationDate)}
         />
-        <QualificationRow label="비자 유형" value={applicant.visaType} />
+        <QualificationRow label="비자 유형" value={applicant.visaType.replace(/^([A-Za-z])-?(\d+)(?:-\d+)*$/, '$1$2')} />
         <QualificationRow label="한국어" value={koreanLevel} />
         <QualificationRow
           label="우대 경력"
@@ -108,10 +116,10 @@ function QualificationCard({
         />
         <QualificationRow
           label="근무 가능 시간"
-          value={formatApplicationWorkTimes(applicant.availableWorkTimes)}
+          value="확인 불가"
         />
       </dl>
-      <div className="mt-2 grid grid-cols-[88px_minmax(0,1fr)] gap-3">
+      <div className="-mt-1 grid grid-cols-[88px_minmax(0,1fr)] gap-3">
         <span aria-hidden="true" />
         <button
           type="button"
@@ -125,12 +133,13 @@ function QualificationCard({
   );
 }
 
-function DocumentsEmptyCard() {
+function DocumentsEmptyCard({ onOpen }: { onOpen: () => void }) {
   return (
-    <div className="flex h-full min-h-[271px] items-center justify-center rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 text-center shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+    <div className="flex h-full min-h-[271px] flex-col items-center justify-center gap-4 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 text-center shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
       <p className="text-sm leading-6 text-[#70737c]">
         등록된 증빙 서류 정보를 확인할 수 없습니다.
       </p>
+      <button type="button" onClick={onOpen} className="rounded-lg border border-[rgba(112,115,124,0.32)] px-4 py-2 text-sm font-medium text-[#171719] hover:bg-[#f4f4f5]">서류 확인</button>
     </div>
   );
 }
@@ -176,6 +185,7 @@ function EmployerHiredStudentDetailPage() {
   const [activeTab, setActiveTab] = useState<DetailTab>('QUALIFICATION');
   const [isAnalysisUnavailableModalOpen, setIsAnalysisUnavailableModalOpen] =
     useState(false);
+  const [isDocumentsUnavailableModalOpen, setIsDocumentsUnavailableModalOpen] = useState(false);
   const applicationLoadError =
     applicationLoadFailure &&
     applicationLoadFailure.applicationId === applicationId
@@ -272,12 +282,12 @@ function EmployerHiredStudentDetailPage() {
   );
 
   return (
-    <div className="w-full max-w-[970px] pt-10 pb-16">
+    <div className="w-full max-w-[970px] pt-[46px] pb-16">
       <header>
-        <h1 className="text-4xl leading-[43px] font-semibold tracking-[-0.8px] text-black">
+        <h1 className="text-[28px] leading-[35px] font-semibold tracking-[-0.56px] text-[#1d1f20]">
           채용 유학생 상세
         </h1>
-        <p className="mt-1.5 text-xl leading-6 font-semibold text-black/60">
+        <p className="mt-1.5 text-base leading-5 font-normal text-[#55595b]">
           {studentName}의 근무 시간과 서류 유효기간을 확인합니다
         </p>
       </header>
@@ -301,7 +311,7 @@ function EmployerHiredStudentDetailPage() {
             {studentName}
           </h2>
           <p className="mt-1 text-base font-medium text-[#4e5968]">
-            {nationality} · {visaType}
+            {nationality} · {visaType.replace(/^([A-Za-z])-?(\d+)(?:-\d+)*$/, '$1$2')}
             {topikLevel === null ? '' : ` · TOPIK ${topikLevel}급`}
           </p>
           <div className="mt-2 flex max-w-[540px] items-center gap-2.5 rounded-lg bg-[#e8f7f3] px-3 py-1.5 text-[15px] font-medium">
@@ -322,7 +332,7 @@ function EmployerHiredStudentDetailPage() {
       </section>
 
       <div
-        className="mt-10 flex items-end gap-5 border-b border-[#e1e2e4]"
+        className="mt-10 flex items-end gap-5 border-b border-[#e6e8e9]"
         role="tablist"
         aria-label="채용 유학생 상세 정보"
       >
@@ -371,11 +381,11 @@ function EmployerHiredStudentDetailPage() {
           </section>
 
           <section className="flex h-full min-w-0 flex-col">
-            <h3 className="text-xl font-semibold text-[#171719]">
+            <div className="flex items-center justify-between"><h3 className="text-xl font-semibold text-[#171719]">
               증빙 서류 상태
-            </h3>
+            </h3>{IS_DEMO_MODE && <span className="text-sm text-[#70737c]">4개 중 4개 등록 · 데모</span>}</div>
             <div className="mt-2 min-w-0 flex-1">
-              <DocumentsEmptyCard />
+              {IS_DEMO_MODE ? <div className="h-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]"><ApplicantDocumentList documents={DEMO_DOCUMENTS} spacious /></div> : <DocumentsEmptyCard onOpen={() => setIsDocumentsUnavailableModalOpen(true)} />}
             </div>
           </section>
         </div>
@@ -383,14 +393,19 @@ function EmployerHiredStudentDetailPage() {
 
       {isAnalysisUnavailableModalOpen && (
         <ConfirmModal
-          title="서류를 모두 등록한 유학생만 볼 수 있어요"
+          title="근로자격 분석을 확인할 수 없어요"
           confirmLabel="확인"
           onCancel={() => setIsAnalysisUnavailableModalOpen(false)}
           onConfirm={() => setIsAnalysisUnavailableModalOpen(false)}
         >
           <p className="mt-3 text-base leading-6 text-[#70737c]">
-            등록된 증빙 서류 정보를 확인할 수 없습니다.
+            근로자격 분석 결과가 제공되지 않아 현재 확인할 수 없습니다.
           </p>
+        </ConfirmModal>
+      )}
+      {isDocumentsUnavailableModalOpen && (
+        <ConfirmModal title="서류를 확인할 수 없어요" confirmLabel="확인" onCancel={() => setIsDocumentsUnavailableModalOpen(false)} onConfirm={() => setIsDocumentsUnavailableModalOpen(false)}>
+          <p className="mt-3 text-base leading-6 text-[#70737c]">현재 확인할 수 있는 서류 파일 정보가 없습니다.</p>
         </ConfirmModal>
       )}
     </div>
