@@ -8,6 +8,7 @@ import type { StudentNavigationTab } from '../../types/studentHome';
 import type { StudentProfileResponse } from '../../types/studentProfile';
 import { getWorkingConditions } from '../../api/student/workingConditions';
 import { getApiErrorResponse } from '../../api/errors';
+import { IS_DEMO_MODE } from '../../config/demoMode';
 import type {
   WorkingConditions,
   WorkingPeriodLimit,
@@ -28,6 +29,7 @@ export default function StudentWorkConditionPage({
   const [conditions, setConditions] = useState<WorkingConditions | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (IS_DEMO_MODE) return;
     let active = true;
     void getWorkingConditions()
       .then((result) => {
@@ -95,42 +97,35 @@ export default function StudentWorkConditionPage({
             <InfoRow label={t('my.profile.visa')} value={visaStatus} />
             <InfoRow label={t('my.workCondition.koreanAbility')} value={topikLevel} />
           </div>
+          <div className="mx-[30px] border-t border-[#E5E8EB]" />
+          <div className="px-[30px] pt-[19px] pb-[19px]">
+            <h2 className="m-0 text-[15px] leading-[1.5] font-semibold">
+              {t('my.workCondition.hours')}
+            </h2>
+            <InfoRow
+              label={t('my.workCondition.semester')}
+              value={IS_DEMO_MODE ? t('my.workCondition.semesterValue') : conditions ? formatLimit(conditions.estimate.termWeekdays) : '-'}
+            />
+            <InfoRow
+              label={t('my.workCondition.vacation')}
+              value={IS_DEMO_MODE ? t('my.workCondition.conditional') : conditions ? formatLimit(conditions.estimate.vacations) : '-'}
+            />
+            <InfoRow
+              label={t('my.workCondition.weekends')}
+              value={IS_DEMO_MODE ? t('my.workCondition.conditional') : conditions ? formatLimit(conditions.estimate.weekendsAndHolidays) : '-'}
+            />
+            <p className="m-0 mt-[12px] text-[12px] leading-[1.5] text-[#8B95A1]">
+              {conditions?.notice && i18n.resolvedLanguage !== 'en'
+                ? conditions.notice
+                : t('my.workCondition.hoursDisclaimer')}
+            </p>
+            {error ? (
+              <p role="alert" className="mt-2 text-[12px] text-[#D13A3A]">
+                {error}
+              </p>
+            ) : null}
+          </div>
         </section>
-
-        <InfoRow
-  label={t('my.workCondition.semester')}
-  value={
-    conditions ? formatLimit(conditions.estimate.termWeekdays) : '-'
-  }
-/>
-
-<InfoRow
-  label={t('my.workCondition.vacation')}
-  value={
-    conditions ? formatLimit(conditions.estimate.vacations) : '-'
-  }
-/>
-
-<InfoRow
-  label={t('my.workCondition.weekends')}
-  value={
-    conditions
-      ? formatLimit(conditions.estimate.weekendsAndHolidays)
-      : '-'
-  }
-/>
-
-<p className="m-0 mt-[12px] text-[12px] leading-[1.5] text-[#8B95A1]">
-  {conditions?.notice && i18n.resolvedLanguage !== 'en'
-    ? conditions.notice
-    : t('my.workCondition.hoursDisclaimer')}
-</p>
-
-{error ? (
-  <p role="alert" className="mt-2 text-[12px] text-[#D13A3A]">
-    {error}
-  </p>
-) : null}
       </div>
 
       <StudentBottomNavigation
