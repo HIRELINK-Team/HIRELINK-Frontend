@@ -1,7 +1,9 @@
 import backIcon from '../../assets/icons/student/documents/back.svg';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import matchingConditionChevronIcon from '../../assets/icons/student/my/matching-condition-chevron.svg';
 import matchingConditionNoticeImage from '../../assets/images/student/my/matching-condition-notice.png';
+import refreshQuestionImage from '../../assets/images/student/my/work-condition-illustration.png';
 import { MatchingPriorityList } from '../../components/student/onboarding/MatchingPriorityList';
 import type {
   MatchingPriority,
@@ -18,8 +20,10 @@ type MatchingConditionSummaryValues = Partial<
 >;
 
 type StudentMatchingConditionManagementPageProps = {
+  hasChanges?: boolean;
   isLoading?: boolean;
-  onApply?: () => void | Promise<void>;
+  onApply?: () => boolean | Promise<boolean>;
+  onRefresh?: () => Promise<boolean>;
   onBack?: () => void;
   onConditionClick?: (conditionId: MatchingConditionId) => void;
   onPriorityChange?: (priorityOrder: MatchingPriorityId[]) => void;
@@ -62,8 +66,10 @@ const MATCHING_PRIORITY_CARDS = [
 ] as const;
 
 export default function StudentMatchingConditionManagementPage({
+  hasChanges = false,
   isLoading = false,
   onApply,
+  onRefresh,
   onBack,
   onConditionClick,
   onPriorityChange,
@@ -71,6 +77,34 @@ export default function StudentMatchingConditionManagementPage({
   summaryValues,
 }: StudentMatchingConditionManagementPageProps) {
   const { t } = useTranslation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showRefreshPrompt, setShowRefreshPrompt] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const handleApply = async () => {
+    if (!hasChanges || isLoading || isSubmitting || !onApply) return;
+    setIsSubmitting(true);
+    setActionError('');
+    try {
+      if (await onApply()) setShowRefreshPrompt(true);
+      else setActionError(t('my.matchingConditions.saveError'));
+    } catch {
+      setActionError(t('my.matchingConditions.saveError'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  const handleRefresh = async () => {
+    if (!onRefresh || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError('');
+    try {
+      if (!(await onRefresh())) setActionError('추천을 갱신하지 못했어요. 다시 시도해 주세요.');
+    } catch {
+      setActionError('추천을 갱신하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
   const handleConditionClick = (conditionId: MatchingConditionId) => {
     onConditionClick?.(conditionId);
   };
@@ -113,7 +147,7 @@ export default function StudentMatchingConditionManagementPage({
         {t('my.matchingConditions.title')}
       </h1>
 
-      <section className="mt-[12px] flex h-[82px] items-center rounded-[20px] bg-[#E5E8EB]">
+      <section className="mt-[12px] flex h-[82px] items-center rounded-[20px] bg-[#E6E8E9]">
         <img
           alt=""
           className="ml-[22px] h-[55.475px] w-[55.475px] shrink-0 object-contain"
@@ -192,6 +226,7 @@ export default function StudentMatchingConditionManagementPage({
       </h2>
       <section className="mt-[18px]">
         <MatchingPriorityList
+          highlightOnDragOnly
           priorities={displayedPriorities}
           onChange={(nextPriorities) =>
             onPriorityChange?.(nextPriorities.map((priority) => priority.id))
@@ -200,12 +235,27 @@ export default function StudentMatchingConditionManagementPage({
       </section>
 
       <button
-        className="mt-[29px] h-[57px] w-full rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-[#F5F5F5]"
+        className="mt-[29px] h-[57px] w-full rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-[#F5F5F5] disabled:cursor-not-allowed disabled:bg-[#B3B8B9]"
         type="button"
-        onClick={() => void onApply?.()}
+        disabled={!hasChanges || isLoading || isSubmitting}
+        onClick={() => void handleApply()}
       >
         {t('my.profile.saveChanges')}
       </button>
+      {!showRefreshPrompt && actionError && <p role="alert" className="text-[13px] text-[#E05260]">{actionError}</p>}
+      {showRefreshPrompt && (
+        <div className="fixed inset-0 z-40 flex justify-center" role="dialog" aria-modal="true" aria-labelledby="matching-refresh-title">
+          <div className="flex h-full w-full max-w-[390px] items-center justify-center bg-black/50 px-6">
+            <div className="w-full max-w-[313px] rounded-[20px] bg-[#F5F5F5] px-[19px] pt-[47px] pb-[19px] text-center">
+              <img alt="" className="student-3d-illustration mx-auto h-[106px] w-[93px] object-contain" src={refreshQuestionImage} />
+              <h2 id="matching-refresh-title" className="m-0 mt-[14px] text-[20px] leading-[1.5] font-semibold">추천을 갱신할까요?</h2>
+              {actionError && <p role="alert" className="mt-2 text-[13px] text-[#E05260]">{actionError}</p>}
+              <button className="mt-[25px] h-[46px] w-full rounded-[15px] border-0 bg-[#00B894] text-[17px] font-medium text-white disabled:opacity-60" disabled={isSubmitting} type="button" onClick={() => void handleRefresh()}>갱신할래요</button>
+              <button className="mt-2 h-[46px] w-full rounded-[15px] border-0 bg-[#B8EBDD] text-[17px] font-medium text-[#006E59] disabled:opacity-60" disabled={isSubmitting} type="button" onClick={() => { setShowRefreshPrompt(false); setActionError(''); }}>다시 돌아갈래요</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

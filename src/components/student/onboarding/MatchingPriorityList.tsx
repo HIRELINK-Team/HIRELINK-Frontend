@@ -15,6 +15,7 @@ import type {
 type MatchingPriorityListProps = {
   priorities: MatchingPriority[];
   onChange: (priorities: MatchingPriority[]) => void;
+  highlightOnDragOnly?: boolean;
 };
 
 function movePriority(
@@ -46,6 +47,7 @@ function movePriority(
 export function MatchingPriorityList({
   priorities,
   onChange,
+  highlightOnDragOnly = false,
 }: MatchingPriorityListProps) {
   const cardElementsRef = useRef(new Map<MatchingPriorityId, HTMLLIElement>());
   const draggedPriorityIdRef = useRef<MatchingPriorityId | null>(null);
@@ -174,6 +176,9 @@ export function MatchingPriorityList({
     <ul className="m-0 mt-6 list-none space-y-2.5 p-0" role="list">
       {priorities.map((priority) => {
         const isDragging = draggedPriorityId === priority.id;
+        const isHighlighted = highlightOnDragOnly
+          ? isDragging
+          : selectedPriorityId === priority.id;
         const dragOffset =
           isDragging &&
           draggedCardVisualTop !== null &&
@@ -201,7 +206,7 @@ export function MatchingPriorityList({
             }}
           >
             <div
-              className={`relative size-full rounded-[20px] shadow-[1px_1px_20px_rgba(0,0,0,0.04)] ${selectedPriorityId === priority.id ? 'border-[1.5px] border-[#00B894] bg-[#E5F8F3]' : 'border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5]'} ${
+              className={`relative size-full rounded-[20px] shadow-[1px_1px_20px_rgba(0,0,0,0.04)] ${isHighlighted ? 'border-[1.5px] border-[#00B894] bg-[#E5F8F3]' : 'border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5]'} ${
                 isDragging
                   ? 'z-10 opacity-95 shadow-[0_8px_20px_rgba(25,31,40,0.18)] transition-none'
                   : flipOffset
@@ -212,13 +217,13 @@ export function MatchingPriorityList({
             >
               <button
                 type="button"
-                aria-pressed={selectedPriorityId === priority.id}
+                aria-pressed={isHighlighted}
                 aria-label={`${priority.label} 선택`}
                 onClick={() => setSelectedPriorityId(priority.id)}
                 className="absolute inset-0 w-full rounded-[20px] border-0 bg-transparent"
               />
               <strong
-                className={`pointer-events-none absolute top-[19px] left-[23px] text-[17px] leading-[1.5] font-semibold ${selectedPriorityId === priority.id ? 'text-[#009376]' : 'text-[#1D1F20]'}`}
+                className={`pointer-events-none absolute top-[19px] left-[23px] text-[17px] leading-[1.5] font-semibold ${isHighlighted ? 'text-[#009376]' : 'text-[#1D1F20]'}`}
               >
                 {priority.label}
               </strong>

@@ -414,6 +414,7 @@ const STUDENT_DOCUMENT_ROUTE_CONFIG: Record<
 
 type MatchingConditionRouteContext = {
   businessTypeFlexible: boolean;
+  hasChanges: boolean;
   isMatchingPreferencesLoading: boolean;
   minimumHourlyWage: number | null;
   otherIndustry: string;
@@ -428,6 +429,8 @@ type MatchingConditionRouteContext = {
     otherIndustry: string,
   ) => Promise<boolean>;
   savePriorityOrder: (priorityOrder?: MatchingPriorityId[]) => Promise<boolean>;
+  markChangesApplied: () => void;
+  isPriorityChanged: boolean;
   setPriorityOrder: (priorityOrder: MatchingPriorityId[]) => void;
   setStartDate: (date: string) => void;
   setWorkAvailability: (workAvailability: WorkAvailability) => Promise<boolean>;
@@ -436,6 +439,14 @@ type MatchingConditionRouteContext = {
 
 type MatchingConditionSummaryId =
   'industry' | 'location' | 'work-time' | 'start-date';
+
+const DEFAULT_MATCHING_PRIORITY_ORDER: MatchingPriorityId[] = [
+  'workTime', 'wage', 'distance', 'industry',
+];
+
+function normalizedPriorityOrder(priorityOrder: MatchingPriorityId[]) {
+  return priorityOrder.length > 0 ? priorityOrder : DEFAULT_MATCHING_PRIORITY_ORDER;
+}
 
 const INITIAL_WORK_AVAILABILITY: WorkAvailability = {
   daytime: {
@@ -1857,6 +1868,12 @@ function StudentMatchingConditionLayout() {
   >(new Set());
   const [isMatchingPreferencesLoading, setIsMatchingPreferencesLoading] =
     useState(true);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [baselinePriority, setBaselinePriority] = useState<string | null>(null);
+  const currentValues = JSON.stringify({
+    businessTypeFlexible, minimumHourlyWage, selectedIndustries, otherIndustry,
+    priorityOrder: normalizedPriorityOrder(priorityOrder), workLocation, workAvailability, startDate,
+  });
 
   const applyMatchingPreferences = (
     preferences: StudentMatchingPreferencesResponse,
@@ -1881,6 +1898,18 @@ function StudentMatchingConditionLayout() {
         if (!isActive) return;
 
         applyMatchingPreferences(preferences);
+        const initial = mapStudentMatchingPreferencesToUiState(preferences);
+        setBaseline(JSON.stringify({
+          businessTypeFlexible: initial.businessTypeFlexible,
+          minimumHourlyWage: initial.minimumHourlyWage,
+          selectedIndustries: initial.selectedIndustries,
+          otherIndustry: initial.otherIndustry,
+          priorityOrder: normalizedPriorityOrder(initial.priorityOrder),
+          workLocation: initial.workLocation,
+          workAvailability: initial.workAvailability,
+          startDate: '2027-03-14',
+        }));
+        setBaselinePriority(JSON.stringify(normalizedPriorityOrder(initial.priorityOrder)));
         setUpdatedSummaryIds(
           new Set<MatchingConditionSummaryId>([
             'industry',
@@ -1990,7 +2019,13 @@ function StudentMatchingConditionLayout() {
       context={
         {
           businessTypeFlexible,
+          hasChanges: baseline !== null && currentValues !== baseline,
           isMatchingPreferencesLoading,
+          isPriorityChanged: baselinePriority !== null && JSON.stringify(normalizedPriorityOrder(priorityOrder)) !== baselinePriority,
+          markChangesApplied: () => {
+            setBaseline(currentValues);
+            setBaselinePriority(JSON.stringify(normalizedPriorityOrder(priorityOrder)));
+          },
           minimumHourlyWage,
           otherIndustry,
           priorityOrder,
@@ -2018,7 +2053,10 @@ function StudentMatchingConditionRoute() {
   const navigate = useNavigate();
   const {
     businessTypeFlexible,
+    hasChanges,
     isMatchingPreferencesLoading,
+    isPriorityChanged,
+    markChangesApplied,
     otherIndustry,
     priorityOrder,
     savePriorityOrder,
@@ -2032,15 +2070,25 @@ function StudentMatchingConditionRoute() {
 
   return (
     <StudentMatchingConditionManagementPage
+      hasChanges={hasChanges}
       isLoading={isMatchingPreferencesLoading}
       onApply={async () => {
-        if (priorityOrder.length !== 4) {
+        if (isPriorityChanged && priorityOrder.length !== 4) {
           navigate('/student/my/matching-condition/priority');
-          return;
+          return false;
         }
 
-        if (await savePriorityOrder()) {
-          navigate('/student/my');
+        if (isPriorityChanged && !(await savePriorityOrder())) return false;
+        markChangesApplied();
+        return true;
+      }}
+      onRefresh={async () => {
+        try {
+          await studentDataSource.refreshRecommendations();
+          navigate('/student/matching');
+          return true;
+        } catch {
+          return false;
         }
       }}
       onBack={() => navigate('/student/my')}
