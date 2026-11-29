@@ -9,6 +9,8 @@
     "email": "이메일 로그인·회원가입"
   },
   "home": {
+    "resource": {"profile": "???", "recommendations": "??", "preferences": "?? ??", "applications": "?? ??"},
+
     "greeting": "안녕하세요, {{name}}님!",
     "subtitle": "오늘도 좋은 일자리를 찾아볼까요?",
     "applications": "지원현황",

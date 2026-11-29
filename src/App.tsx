@@ -78,7 +78,6 @@ import {
   mapStudentApplicationToCardModel,
 } from './adapters/studentApplications';
 import {
-  EMPTY_STUDENT_HOME_SUMMARY,
   mapStudentHomeSummary,
 } from './adapters/studentHome';
 import {
@@ -1273,10 +1272,69 @@ function getStayNoticeOnce() {
   return stayNoticeRequest.promise;
 }
 
+type HomeResourceStatus = 'loading' | 'success' | 'error';
+type HomeResourceName = 'profile' | 'recommendations' | 'preferences' | 'applications';
+
+const homeResourceCache = new Map<string, unknown>();
+
+function useHomeResource<T>(name: HomeResourceName, load: () => Promise<T>, session: number) {
+  const cacheKey = `${session}:${name}`;
+  const [data, setData] = useState<T | null>(() => (homeResourceCache.get(cacheKey) as T | undefined) ?? null);
+  const [status, setStatus] = useState<HomeResourceStatus>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void load().then((result) => {
+      if (active && getAuthSessionVersion() === session) {
+        homeResourceCache.set(cacheKey, result);
+        setData(result);
+        setStatus('success');
+      }
+    }).catch(() => {
+      if (active && getAuthSessionVersion() === session) setStatus('error');
+    });
+    return () => { active = false; };
+  }, [cacheKey, load, session, attempt]);
+  const retry = () => {
+    setStatus('loading');
+    setAttempt((value) => value + 1);
+  };
+  return { data, status, retry };
+}
+
+const loadHomeRecommendations = () => studentDataSource.getRecommendations().catch((error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+  throw error;
+});
+
 function StudentHomeRoute() {
+  const [session, setSession] = useState(getAuthSessionVersion);
+  useEffect(() => {
+    const unsubscribe = subscribeToAccessTokenChange(() => {
+      homeResourceCache.clear();
+      setSession(getAuthSessionVersion());
+    });
+    return () => { unsubscribe(); };
+  }, []);
+  return <StudentHomeContent key={session} session={session} />;
+}
+
+function StudentHomeContent({ session }: { session: number }) {
   const navigate = useNavigate();
-  const [homeSummary, setHomeSummary] = useState(EMPTY_STUDENT_HOME_SUMMARY);
-  const [stayExpirationDate, setStayExpirationDate] = useState<string | null>(null);
+  const profile = useHomeResource('profile', studentDataSource.getProfile, session);
+  const preferences = useHomeResource('preferences', studentDataSource.getMatchingPreferences, session);
+  const recommendations = useHomeResource('recommendations', loadHomeRecommendations, session);
+  const applications = useHomeResource('applications', studentDataSource.getApplications, session);
+  const homeSummary = mapStudentHomeSummary({
+    profile: profile.data,
+    matchingPreferences: preferences.data,
+    recommendations: recommendations.data,
+    applications: applications.data?.applications ?? null,
+  });
+  const stayExpirationDate = profile.data?.stayExpirationDate ?? null;
+  const resources: Record<HomeResourceName, { status: HomeResourceStatus; retry: () => void }> = {
+    profile, preferences, recommendations, applications,
+  };
   const [stayNotice, setStayNotice] = useState<StayExpirationNotice | null>(
     null,
   );
@@ -1317,46 +1375,6 @@ function StudentHomeRoute() {
     };
   }, [noticeSession]);
 
-  useEffect(() => {
-    let isActive = true;
-
-    const profileRequest = studentDataSource.getProfile();
-    void profileRequest.then((profile) => {
-      if (isActive) setStayExpirationDate(profile.stayExpirationDate);
-    }).catch(() => {});
-
-    void Promise.all([
-      profileRequest,
-      studentDataSource.getMatchingPreferences(),
-      studentDataSource.getRecommendations().catch((error: unknown) => {
-        if (axios.isAxiosError(error) && error.response?.status === 404) {
-          return null;
-        }
-        throw error;
-      }),
-      studentDataSource.getApplications(),
-    ])
-      .then(([profile, matchingPreferences, recommendations, applications]) => {
-        if (!isActive) return;
-
-        setHomeSummary(
-          mapStudentHomeSummary({
-            applications: applications.applications,
-            matchingPreferences,
-            profile,
-            recommendations,
-          }),
-        );
-      })
-      .catch(() => {
-        // Keep the neutral home summary when one of the home APIs fails.
-      });
-
-    return () => {
-      isActive = false;
-    };
-  }, []);
-
   const handleTabChange = (tab: StudentNavigationTab) => {
     navigate(STUDENT_TAB_ROUTES[tab]);
   };
@@ -1365,6 +1383,9 @@ function StudentHomeRoute() {
     <>
       <StudentHomePage
         homeSummary={homeSummary}
+        homeResources={resources}
+        hasApplications={applications.data !== null}
+        hasProfile={profile.data !== null}
         isResidenceExpired={hasResidenceExpired(stayExpirationDate)}
         onMatchingClick={() => navigate('/student/matching')}
         onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}

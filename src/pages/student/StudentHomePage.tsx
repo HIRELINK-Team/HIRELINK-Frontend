@@ -21,7 +21,7 @@ type ApplicationStatusItemProps = {
   isEnglish: boolean;
   label: string;
   unit: string;
-  value: number;
+  value: number | string;
 };
 
 function ApplicationStatusItem({
@@ -35,14 +35,18 @@ function ApplicationStatusItem({
     <div
       className={`absolute top-[45px] flex h-[47px] w-[37px] flex-col items-center gap-[3px] text-center ${className}`}
     >
-      <span className={`whitespace-nowrap leading-[1.5] font-normal text-[#707577] ${isEnglish ? 'text-[11px]' : 'text-[13px]'}`}>
+      <span
+        className={`whitespace-nowrap leading-[1.5] font-normal text-[#707577] ${isEnglish ? 'text-[11px]' : 'text-[13px]'}`}
+      >
         {label}
       </span>
       <p className="m-0 leading-[1.5] whitespace-nowrap">
         <strong className="text-[20px] font-bold text-[#707577]">
           {value}
         </strong>
-        <span className={`ml-[2px] font-normal text-[#909597] ${isEnglish ? 'text-[10px]' : 'text-[13px]'}`}>
+        <span
+          className={`ml-[2px] font-normal text-[#909597] ${isEnglish ? 'text-[10px]' : 'text-[13px]'}`}
+        >
           {unit}
         </span>
       </p>
@@ -52,6 +56,12 @@ function ApplicationStatusItem({
 
 type StudentHomePageProps = {
   homeSummary?: StudentHomeSummary;
+  homeResources?: Record<
+    'profile' | 'recommendations' | 'preferences' | 'applications',
+    { status: 'loading' | 'success' | 'error'; retry: () => void }
+  >;
+  hasApplications?: boolean;
+  hasProfile?: boolean;
   isResidenceExpired?: boolean;
   isBottomNavigationFixed?: boolean;
   onMatchingClick?: () => void;
@@ -65,6 +75,9 @@ const ILLUSTRATION_DROP_SHADOW = {
 
 export default function StudentHomePage({
   homeSummary = STUDENT_HOME_MOCK,
+  homeResources,
+  hasApplications = true,
+  hasProfile = true,
   isResidenceExpired = false,
   isBottomNavigationFixed = false,
   onMatchingClick,
@@ -100,7 +113,7 @@ export default function StudentHomePage({
 
       <header className="absolute top-[96px] right-6 left-6 z-30">
         <h1 className="m-0 text-[26px] leading-[1.5] font-semibold">
-          {t('home.greeting', { name: greetingName })}
+          {hasProfile ? t('home.greeting', { name: greetingName }) : '?'}
         </h1>
         <p className="mt-[3px] text-[15px] leading-[1.5] font-normal text-[#B3B8B9]">
           {t('home.subtitle')}
@@ -116,9 +129,11 @@ export default function StudentHomePage({
         </h2>
         <p className="absolute top-[37px] left-6 m-0 flex h-[84px] items-baseline leading-[1.5]">
           <strong className="text-[50px] font-bold tracking-[0.038em] text-[#00B894]">
-            {applications.total}
+            {hasApplications ? applications.total : '?'}
           </strong>
-          <span className={`ml-[2px] font-medium text-[#909597] ${isEnglish ? 'text-[13px] tracking-normal' : 'text-[20px] tracking-[0.05em]'}`}>
+          <span
+            className={`ml-[2px] font-medium text-[#909597] ${isEnglish ? 'text-[13px] tracking-normal' : 'text-[20px] tracking-[0.05em]'}`}
+          >
             {t('home.unit')}
           </span>
         </p>
@@ -127,23 +142,60 @@ export default function StudentHomePage({
           isEnglish={isEnglish}
           label={t('home.reviewing')}
           unit={t('home.unit')}
-          value={applications.reviewing}
+          value={hasApplications ? applications.reviewing : '?'}
         />
         <ApplicationStatusItem
           className="left-[205px]"
           isEnglish={isEnglish}
           label={t('home.completed')}
           unit={t('home.unit')}
-          value={applications.completed}
+          value={hasApplications ? applications.completed : '?'}
         />
         <ApplicationStatusItem
           className="left-[277px]"
           isEnglish={isEnglish}
           label={t('home.offer')}
           unit={t('home.unit')}
-          value={applications.offer}
+          value={hasApplications ? applications.offer : '?'}
         />
       </section>
+
+      {homeResources &&
+        Object.entries(homeResources).some(
+          ([, resource]) => resource.status !== 'success',
+        ) && (
+          <div
+            className="absolute top-[308px] right-6 left-6 z-30 rounded-xl bg-white/95 p-2 text-xs shadow-sm"
+            aria-live="polite"
+          >
+            {Object.entries(homeResources)
+              .filter(([, resource]) => resource.status !== 'success')
+              .map(([name, resource]) => (
+                <div
+                  key={name}
+                  className="flex items-center justify-between gap-2 py-1"
+                >
+                  <span>
+                    {t(`home.resource.${name}`)}:{' '}
+                    {t(
+                      resource.status === 'loading'
+                        ? 'studentApiStatus.loading'
+                        : 'studentApiStatus.loadFailed',
+                    )}
+                  </span>
+                  {resource.status === 'error' && (
+                    <button
+                      type="button"
+                      className="shrink-0 underline"
+                      onClick={resource.retry}
+                    >
+                      {t('studentApiStatus.retry')}
+                    </button>
+                  )}
+                </div>
+              ))}
+          </div>
+        )}
 
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <img
@@ -236,14 +288,21 @@ export default function StudentHomePage({
         <StudentBottomNavigation
           activeTab="home"
           isFixed={isBottomNavigationFixed}
-          onTabChange={(tab) => tab === 'matching' && isResidenceExpired ? setShowResidenceExpired(true) : onTabChange?.(tab)}
+          onTabChange={(tab) =>
+            tab === 'matching' && isResidenceExpired
+              ? setShowResidenceExpired(true)
+              : onTabChange?.(tab)
+          }
         />
       </div>
       {showResidenceExpired && (
         <ResidenceExpiredModal
           onBack={() => setShowResidenceExpired(false)}
           onClose={() => setShowResidenceExpired(false)}
-          onUpdate={() => { setShowResidenceExpired(false); onResidenceUpdate?.(); }}
+          onUpdate={() => {
+            setShowResidenceExpired(false);
+            onResidenceUpdate?.();
+          }}
         />
       )}
     </main>
