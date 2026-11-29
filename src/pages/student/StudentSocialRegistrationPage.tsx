@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { getApiErrorResponse } from '../../api/errors';
+import type { TemporaryRegistrationDemoResponse } from '../../api/temporaryOnboardingDemo';
 import {
   verifySocialRegistrationBack,
   verifySocialRegistrationFront,
@@ -41,20 +42,22 @@ export default function StudentSocialRegistrationPage({
   onBack,
   onComplete,
   onSessionExpired,
+  demoResponse,
 }: {
   onBack: () => void;
   onComplete: () => void;
   onSessionExpired: () => void;
+  demoResponse?: TemporaryRegistrationDemoResponse;
 }) {
-  const [step, setStep] = useState<Step>('guide');
+  const [step, setStep] = useState<Step>(demoResponse ? 'frontInfo' : 'guide');
   const [front, setFront] = useState<SocialRegistrationFrontResponse | null>(
-    null,
+    demoResponse ? { name: '-', nationalityCode: '-', visaCode: '-', registrationNumber: '-', issueDate: demoResponse.issueDate, signupExpiresAt: demoResponse.signupExpiresAt } : null,
   );
   const [back, setBack] =
-    useState<SocialRegistrationVerificationResponse | null>(null);
+    useState<SocialRegistrationVerificationResponse | null>(demoResponse ?? null);
   const isActive = useRef(false);
   const isPending = useRef(false);
-  const issueDate = useRef('');
+  const issueDate = useRef(demoResponse?.issueDate ?? '');
 
   useEffect(() => {
     isActive.current = true;
@@ -189,13 +192,14 @@ export default function StudentSocialRegistrationPage({
   };
 
   const restartFront = () => {
+    if (demoResponse) { setStep('frontInfo'); return; }
     setFront(null);
     setBack(null);
     setStep('frontCamera');
   };
   const backValues = {
-    permissionDate: '-',
-    reportDate: '-',
+    permissionDate: demoResponse?.permitDate?.replaceAll('-', '.') ?? '-',
+    reportDate: demoResponse?.reportDate?.replaceAll('-', '.') ?? '-',
     expirationDate: back?.stayExpiresOn.replaceAll('-', '.') ?? '-',
     serialNumber: back?.serialNumber ?? '-',
   };
@@ -225,11 +229,11 @@ export default function StudentSocialRegistrationPage({
   if (step === 'frontInfo' && front)
     return (
       <AlienRegistrationFrontInfo
-        onBack={restartFront}
+        onBack={demoResponse ? onBack : restartFront}
         onRetry={restartFront}
         onConfirm={() => {
-          setFront(null);
-          setStep('backGuide');
+          if (demoResponse) setStep('backInfo');
+          else { setFront(null); setStep('backGuide'); }
         }}
         values={{
           name: front.name,
