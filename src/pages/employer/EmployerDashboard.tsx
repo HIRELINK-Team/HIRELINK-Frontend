@@ -9,6 +9,7 @@ import applicantsIcon from '../../assets/employer/applicants.svg';
 import jobsIcon from '../../assets/employer/jobs.svg';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import CountdownTimer from '../../components/common/CountdownTimer';
+import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import Toast from '../../components/common/Toast';
 import ApplicantActionModal, {
   type ApplicantAction,
@@ -359,6 +360,8 @@ const permitSteps = [
 ] as const;
 
 function HiringGuidance() {
+  const [checkedDocuments, setCheckedDocuments] = useState<Record<string, boolean>>({});
+
   return (
     <div className="mt-10 space-y-10">
       <section>
@@ -391,7 +394,32 @@ function HiringGuidance() {
             ['유학생이 준비할 서류', '통합신청서(신고서)', '여권', '외국인등록증', '성적증명서 또는 출석증명서', '한국어 능력 등 인정 증빙'],
             ['사업주가 제공할 서류', '표준근로계약서', '사업자등록증 사본'],
             ['학교가 확인할 서류', '외국인 유학생 시간제취업 확인서'],
-          ].map(([title, ...items]) => <div key={title} className="p-6"><h3 className="font-semibold">{title}</h3><ul className="mt-5 space-y-4 text-sm text-[#6b7684]">{items.map((item) => <li key={item} className="flex gap-3"><span aria-hidden="true" className="size-5 shrink-0 rounded-md border border-[#d3d6d7]" />{item}</li>)}</ul></div>)}
+          ].map(([title, ...items]) => (
+            <div key={title} className="p-6">
+              <h3 className="font-semibold">{title}</h3>
+              <ul className="mt-5 space-y-4 text-sm text-[#6b7684]">
+                {items.map((item) => {
+                  const documentKey = `${title}:${item}`;
+                  return (
+                    <li key={item}>
+                      <label className="flex cursor-pointer items-start gap-3">
+                        <AgreementCheckbox
+                          checked={checkedDocuments[documentKey] ?? false}
+                          onChange={(checked) =>
+                            setCheckedDocuments((current) => ({
+                              ...current,
+                              [documentKey]: checked,
+                            }))
+                          }
+                        />
+                        <span>{item}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
       <section>
