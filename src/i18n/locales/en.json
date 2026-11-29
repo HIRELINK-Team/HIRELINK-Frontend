@@ -121,7 +121,7 @@
     "title": "My Page", "settings": "Settings", "member": "Member", "notRegistered": "Not registered", "topikNotRegistered": "TOPIK not registered", "topikLevel": "TOPIK Level {{level}}", "editProfile": "Edit profile", "workConditionTitle": "Check your work preferences!", "workConditionDescription": "Add your visa and school details\nto get more accurate\njob recommendations.",
     "menu": {
       "personal-info": {"title": "My information", "description": "Manage visa, school and language details"},
-      "documents": {"title": "Documents", "description": "Uploaded documents and verification"},
+      "documents": {"registrationDateError": "Could not load registration date", "registrationDateLoading": "Loading registration date", "title": "Documents", "description": "Uploaded documents and verification"},
       "matching-conditions": {"title": "Matching preferences", "description": "Job type, hours, pay and distance"},
       "inquiry": {"title": "1:1 Inquiry"}, "customer-center": {"title": "Help Center"}, "terms": {"title": "Terms & Privacy"}
     },

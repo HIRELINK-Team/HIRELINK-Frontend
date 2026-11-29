@@ -147,6 +147,35 @@ export default function StudentDocumentManagementPage({
   const [completionError, setCompletionError] = useState(false);
   const [completionAttempt, setCompletionAttempt] = useState(0);
   const initialBadgeActive = useRef<boolean | null>(null);
+  const [registrationDate, setRegistrationDate] = useState<string | null>(null);
+  const [registrationDateError, setRegistrationDateError] = useState(false);
+  const [registrationDateAttempt, setRegistrationDateAttempt] = useState(0);
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    let active = true;
+    void getStudentRegistration()
+      .then((registration) => {
+        if (
+          typeof registration.registeredAt !== 'string' ||
+          !registration.registeredAt.trim() ||
+          Number.isNaN(Date.parse(registration.registeredAt))
+        )
+          throw new Error('Invalid registration date');
+        if (active) {
+          setRegistrationDate(registration.registeredAt);
+          setRegistrationDateError(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRegistrationDate(null);
+          setRegistrationDateError(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [registrationDateAttempt]);
   useEffect(() => {
     if (IS_DEMO_MODE) return;
     let active = true;
@@ -483,6 +512,9 @@ export default function StudentDocumentManagementPage({
         return;
       }
       const result = await confirmRegistrationRenewal(renewalFront.renewalId);
+      setRegistrationDate(null);
+      setRegistrationDateError(false);
+      setRegistrationDateAttempt((attempt) => attempt + 1);
       if (result.serviceSupported === false)
         window.alert(
           result.supportMessage ||
@@ -801,7 +833,22 @@ export default function StudentDocumentManagementPage({
         status: isAlienRegistrationRegistered
           ? ('registered' as const)
           : ('required' as const),
-        registeredAt: isAlienRegistrationRegistered ? registeredAt : undefined,
+        registeredAt: isAlienRegistrationRegistered
+          ? IS_DEMO_MODE
+            ? registeredAt
+            : registrationDate
+              ? t('my.documents.registeredAt', {
+                  date: new Date(registrationDate)
+                    .toLocaleDateString('sv-SE')
+                    .slice(2)
+                    .replaceAll('-', '.'),
+                })
+              : t(
+                  registrationDateError
+                    ? 'my.documents.registrationDateError'
+                    : 'my.documents.registrationDateLoading',
+                )
+          : undefined,
       };
     }
 
@@ -909,12 +956,7 @@ export default function StudentDocumentManagementPage({
       <AlienRegistrationInformation
         onBack={handleDocumentFlowExit}
         onRegister={() => {
-          if (IS_DEMO_MODE) setView('alien-camera');
-          else
-            void runRenewal(async () => {
-              await getStudentRegistration();
-              setView('alien-camera');
-            });
+          setView('alien-camera');
         }}
         progressLabel="1/6"
       />
