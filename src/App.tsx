@@ -39,6 +39,7 @@ import {
   clearTemporaryOnboardingDemo,
   hasTemporaryOnboardingDemo,
   isTemporaryOnboardingDemoAvailable,
+  isTemporaryRegistrationDemoResponse,
   markTemporaryOnboardingDemo,
   prepareTemporaryOnboardingDemo,
   type TemporaryRegistrationDemoResponse,
@@ -653,7 +654,8 @@ function StudentSessionBootstrap() {
     location.state !== null &&
     'initialStep' in location.state &&
     (location.state.initialStep === 'phone' ||
-      location.state.initialStep === 'socialRegistration');
+      location.state.initialStep === 'socialRegistration' ||
+      location.state.initialStep === 'demoRegistration');
   if (
     !isSessionRestored &&
     !getAccessToken() &&
@@ -1008,18 +1010,16 @@ function StudentTermsAgreementRoute() {
                 term.agreementId === 'uniqueIdentification' && term.isRequired,
             );
             let demoRegistration: TemporaryRegistrationDemoResponse | undefined;
-            if (hasTemporaryOnboardingDemo()) {
-              try {
-                if (await isTemporaryOnboardingDemoAvailable()) {
-                  demoRegistration = await prepareTemporaryOnboardingDemo();
-                }
+            try {
+              if (await isTemporaryOnboardingDemoAvailable()) {
+                demoRegistration = await prepareTemporaryOnboardingDemo();
+              }
+              clearTemporaryOnboardingDemo();
+            } catch (error) {
+              if (getApiErrorResponse(error)?.code === 'DEMO_NOT_ALLOWED') {
                 clearTemporaryOnboardingDemo();
-              } catch (error) {
-                if (getApiErrorResponse(error)?.code === 'DEMO_NOT_ALLOWED') {
-                  clearTemporaryOnboardingDemo();
-                } else {
-                  throw error;
-                }
+              } else {
+                throw error;
               }
             }
             navigate('/student/onboarding', {
@@ -1046,15 +1046,6 @@ function StudentTermsAgreementRoute() {
               );
               navigate('/student/login', { replace: true });
               return;
-            }
-            if (apiError?.code === 'DEMO_GOOGLE_REAUTH_REQUIRED') {
-              clearTemporaryOnboardingDemo();
-              throw new Error(
-                'Please restart Google sign-in from the demo page.',
-                {
-                  cause: error,
-                },
-              );
             }
             if (apiError?.code === 'REQUIRED_TERMS_NOT_AGREED') {
               throw new Error(
@@ -1136,10 +1127,24 @@ function StudentOnboardingRoute({
     typeof location.state === 'object' &&
     location.state !== null &&
     'initialStep' in location.state &&
-    (location.state.initialStep === 'socialRegistration' || location.state.initialStep === 'demoRegistration');
-  const demoRegistration = isSocialRegistration && location.state.initialStep === 'demoRegistration'
-    ? location.state.demoRegistration as TemporaryRegistrationDemoResponse | undefined
-    : undefined;
+    (location.state.initialStep === 'socialRegistration' ||
+      location.state.initialStep === 'demoRegistration');
+  const isDemoRegistrationStep =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    location.state.initialStep === 'demoRegistration';
+  const demoRegistration =
+    isDemoRegistrationStep &&
+    isTemporaryRegistrationDemoResponse(location.state.demoRegistration)
+      ? location.state.demoRegistration
+      : undefined;
+
+  if (isDemoRegistrationStep && !hasStudentSocialSignup()) {
+    return <Navigate replace to="/student/login" />;
+  }
+  if (isDemoRegistrationStep && !demoRegistration) {
+    return <Navigate replace to="/student/onboarding/terms" />;
+  }
 
   if (isSocialRegistration) {
     return (
