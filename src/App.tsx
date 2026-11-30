@@ -39,6 +39,7 @@ import {
   clearTemporaryOnboardingDemo,
   hasTemporaryOnboardingDemo,
   isTemporaryOnboardingDemoAvailable,
+  isTemporaryRegistrationDemoResponse,
   markTemporaryOnboardingDemo,
   prepareTemporaryOnboardingDemo,
   type TemporaryRegistrationDemoResponse,
@@ -653,7 +654,15 @@ function StudentSessionBootstrap() {
     location.state !== null &&
     'initialStep' in location.state &&
     (location.state.initialStep === 'phone' ||
-      location.state.initialStep === 'socialRegistration');
+      location.state.initialStep === 'socialRegistration' ||
+      location.state.initialStep === 'demoRegistration');
+  if (
+    hasStudentSocialSignup() &&
+    location.pathname === '/student/onboarding' &&
+    !isSocialPhoneStep
+  ) {
+    return <Navigate replace to="/student/onboarding/terms" />;
+  }
   if (
     !isSessionRestored &&
     !getAccessToken() &&
@@ -901,6 +910,38 @@ function StudentTermsAgreementRoute() {
   const [generalTerms, setGeneralTerms] = useState<TermOverview[] | null>(null);
   const [termsLoadError, setTermsLoadError] = useState(false);
   const [termsLoadAttempt, setTermsLoadAttempt] = useState(0);
+  const isSocialSignupPending = useRef(false);
+  const isActive = useRef(false);
+
+  useEffect(() => {
+    isActive.current = true;
+    return () => {
+      isActive.current = false;
+    };
+  }, []);
+
+  const handleSocialSessionError = useCallback(
+    (error: unknown) => {
+      const apiError = getApiErrorResponse(error);
+      if (
+        apiError?.code !== 'INVALID_SOCIAL_SESSION' &&
+        apiError?.code !== 'SOCIAL_ACCOUNT_ALREADY_REGISTERED'
+      ) {
+        return false;
+      }
+      clearStudentSocialSignup();
+      clearTemporaryOnboardingDemo();
+      window.alert(
+        apiError.message ||
+          (apiError.code === 'SOCIAL_ACCOUNT_ALREADY_REGISTERED'
+            ? '이미 가입된 계정이에요. 다시 로그인해 주세요.'
+            : '가입 정보가 만료되었어요. 다시 로그인해 주세요.'),
+      );
+      navigate('/student/login', { replace: true });
+      return true;
+    },
+    [navigate],
+  );
 
   useEffect(() => {
     if (!isSocialSignup && IS_DEMO_MODE) return;
@@ -919,13 +960,15 @@ function StudentTermsAgreementRoute() {
           setTermsLoadError(false);
         }
       })
-      .catch(() => {
-        if (isActive) setTermsLoadError(true);
+      .catch((error) => {
+        if (!isActive) return;
+        if (isSocialSignup && handleSocialSessionError(error)) return;
+        setTermsLoadError(true);
       });
     return () => {
       isActive = false;
     };
-  }, [isSocialSignup, termsLoadAttempt]);
+  }, [isSocialSignup, termsLoadAttempt, handleSocialSessionError]);
 
   const cameFromStudentEntry =
     typeof location.state === 'object' &&
@@ -997,10 +1040,13 @@ function StudentTermsAgreementRoute() {
       }
       onContinue={async (agreements) => {
         if (isSocialSignup && mappedSocialTerms) {
+          if (isSocialSignupPending.current) return;
+          isSocialSignupPending.current = true;
           try {
             const saved = await saveStudentSocialSignupTerms(
               mapStudentSocialTermAgreements(mappedSocialTerms, agreements),
             );
+            if (!isActive.current) return;
             const savedTerms = mapStudentSocialTerms(saved.terms);
             if (!savedTerms) throw new Error('Unsupported social terms');
             const requiresRegistration = savedTerms.some(
@@ -1008,18 +1054,20 @@ function StudentTermsAgreementRoute() {
                 term.agreementId === 'uniqueIdentification' && term.isRequired,
             );
             let demoRegistration: TemporaryRegistrationDemoResponse | undefined;
-            if (hasTemporaryOnboardingDemo()) {
-              try {
-                if (await isTemporaryOnboardingDemoAvailable()) {
-                  demoRegistration = await prepareTemporaryOnboardingDemo();
-                }
+            try {
+              const isDemoAvailable = await isTemporaryOnboardingDemoAvailable();
+              if (!isActive.current) return;
+              if (isDemoAvailable) {
+                demoRegistration = await prepareTemporaryOnboardingDemo();
+              }
+              if (!isActive.current) return;
+              clearTemporaryOnboardingDemo();
+            } catch (error) {
+              if (!isActive.current) return;
+              if (getApiErrorResponse(error)?.code === 'DEMO_NOT_ALLOWED') {
                 clearTemporaryOnboardingDemo();
-              } catch (error) {
-                if (getApiErrorResponse(error)?.code === 'DEMO_NOT_ALLOWED') {
-                  clearTemporaryOnboardingDemo();
-                } else {
-                  throw error;
-                }
+              } else {
+                throw error;
               }
             }
             navigate('/student/onboarding', {
@@ -1033,29 +1081,10 @@ function StudentTermsAgreementRoute() {
             });
             return;
           } catch (error) {
+            if (!isActive.current) return;
+            isSocialSignupPending.current = false;
+            if (handleSocialSessionError(error)) return;
             const apiError = getApiErrorResponse(error);
-            if (
-              apiError?.code === 'INVALID_SOCIAL_SESSION' ||
-              apiError?.code === 'SOCIAL_ACCOUNT_ALREADY_REGISTERED'
-            ) {
-              clearStudentSocialSignup();
-              clearTemporaryOnboardingDemo();
-              window.alert(
-                apiError.message ||
-                  '가입 정보가 만료되었어요. 다시 로그인해 주세요.',
-              );
-              navigate('/student/login', { replace: true });
-              return;
-            }
-            if (apiError?.code === 'DEMO_GOOGLE_REAUTH_REQUIRED') {
-              clearTemporaryOnboardingDemo();
-              throw new Error(
-                'Please restart Google sign-in from the demo page.',
-                {
-                  cause: error,
-                },
-              );
-            }
             if (apiError?.code === 'REQUIRED_TERMS_NOT_AGREED') {
               throw new Error(
                 'Please agree to all required terms and try again.',
@@ -1136,14 +1165,36 @@ function StudentOnboardingRoute({
     typeof location.state === 'object' &&
     location.state !== null &&
     'initialStep' in location.state &&
-    (location.state.initialStep === 'socialRegistration' || location.state.initialStep === 'demoRegistration');
-  const demoRegistration = isSocialRegistration && location.state.initialStep === 'demoRegistration'
-    ? location.state.demoRegistration as TemporaryRegistrationDemoResponse | undefined
-    : undefined;
+    (location.state.initialStep === 'socialRegistration' ||
+      location.state.initialStep === 'demoRegistration');
+  const isDemoRegistrationStep =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    location.state.initialStep === 'demoRegistration';
+  const demoRegistration =
+    isDemoRegistrationStep &&
+    isTemporaryRegistrationDemoResponse(location.state.demoRegistration)
+      ? location.state.demoRegistration
+      : undefined;
+
+  if (isDemoRegistrationStep && !hasStudentSocialSignup()) {
+    return <Navigate replace to="/student/login" />;
+  }
+  if (isDemoRegistrationStep && !demoRegistration) {
+    return <Navigate replace to="/student/onboarding/terms" />;
+  }
+  if (
+    hasStudentSocialSignup() &&
+    !isSocialRegistration &&
+    requestedInitialStep !== 'phone'
+  ) {
+    return <Navigate replace to="/student/onboarding/terms" />;
+  }
 
   if (isSocialRegistration) {
     return (
       <StudentSocialRegistrationPage
+        key={isDemoRegistrationStep ? 'demoRegistration' : 'socialRegistration'}
         demoResponse={demoRegistration}
         onBack={() => navigate('/student/onboarding/terms')}
         onComplete={() =>

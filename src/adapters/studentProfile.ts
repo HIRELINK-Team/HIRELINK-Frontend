@@ -26,6 +26,10 @@ const NATIONALITY_LABEL_BY_CODE: Readonly<Record<string, string>> = {
   VN: '베트남',
 };
 
+export function getStudentNationalityLabel(nationalityCode: string): string {
+  return NATIONALITY_LABEL_BY_CODE[nationalityCode] ?? nationalityCode;
+}
+
 const NATIONALITY_CODE_BY_LABEL = Object.fromEntries(
   Object.entries(NATIONALITY_LABEL_BY_CODE).map(([code, label]) => [
     label,
@@ -139,7 +143,7 @@ export function mapStudentProfileResponseToValues(
     basic: [
       profile.name,
       profile.birthDate,
-      NATIONALITY_LABEL_BY_CODE[profile.nationality] ?? profile.nationality,
+      getStudentNationalityLabel(profile.nationality),
       profile.currentRegion,
       koreanLevelLabel,
       profile.phoneNumber,
