@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { getStudentNationalityLabel } from '../../adapters/studentProfile';
 import { getApiErrorResponse } from '../../api/errors';
 import type { TemporaryRegistrationDemoResponse } from '../../api/temporaryOnboardingDemo';
 import {
@@ -51,10 +52,21 @@ export default function StudentSocialRegistrationPage({
 }) {
   const [step, setStep] = useState<Step>(demoResponse ? 'frontInfo' : 'guide');
   const [front, setFront] = useState<SocialRegistrationFrontResponse | null>(
-    demoResponse ? { name: '-', nationalityCode: '-', visaCode: '-', registrationNumber: '-', issueDate: demoResponse.issueDate, signupExpiresAt: demoResponse.signupExpiresAt } : null,
+    demoResponse
+      ? {
+          name: demoResponse.name,
+          nationalityCode: demoResponse.nationalityCode,
+          visaCode: demoResponse.visaCode,
+          registrationNumber: demoResponse.registrationNumber,
+          issueDate: demoResponse.issueDate,
+          signupExpiresAt: demoResponse.signupExpiresAt,
+        }
+      : null,
   );
   const [back, setBack] =
-    useState<SocialRegistrationVerificationResponse | null>(demoResponse ?? null);
+    useState<SocialRegistrationVerificationResponse | null>(
+      demoResponse ?? null,
+    );
   const isActive = useRef(false);
   const isPending = useRef(false);
   const issueDate = useRef(demoResponse?.issueDate ?? '');
@@ -192,7 +204,10 @@ export default function StudentSocialRegistrationPage({
   };
 
   const restartFront = () => {
-    if (demoResponse) { setStep('frontInfo'); return; }
+    if (demoResponse) {
+      setStep('frontInfo');
+      return;
+    }
     setFront(null);
     setBack(null);
     setStep('frontCamera');
@@ -233,11 +248,14 @@ export default function StudentSocialRegistrationPage({
         onRetry={restartFront}
         onConfirm={() => {
           if (demoResponse) setStep('backInfo');
-          else { setFront(null); setStep('backGuide'); }
+          else {
+            setFront(null);
+            setStep('backGuide');
+          }
         }}
         values={{
           name: front.name,
-          nationality: front.nationalityCode,
+          nationality: getStudentNationalityLabel(front.nationalityCode),
           residenceQualification: front.visaCode,
           registrationNumber: front.registrationNumber,
           issueDate: front.issueDate,
