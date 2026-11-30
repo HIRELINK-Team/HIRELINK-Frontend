@@ -79,7 +79,7 @@ export default function StudentSocialRegistrationPage({
   }, []);
 
   const handleFile = async (file: File, side: 'front' | 'back' | 'pdf') => {
-    if (isPending.current) return;
+    if (demoResponse || isPending.current) return;
     if (
       file.size > 5 * 1024 * 1024 ||
       (side === 'pdf'
@@ -302,7 +302,16 @@ export default function StudentSocialRegistrationPage({
           type={step === 'expired' ? 'expired' : 'invalid'}
           expirationDate={backValues.expirationDate}
           onRetry={restartFront}
-          onUploadPdf={() => setStep('pdf')}
+          onUploadPdf={() => {
+            if (demoResponse) {
+              window.alert(
+                '추가 서류 인증이 필요한 상태예요. 약관 화면에서 다시 확인해 주세요.',
+              );
+              onBack();
+              return;
+            }
+            setStep('pdf');
+          }}
         />
       </>
     );
