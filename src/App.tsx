@@ -851,7 +851,15 @@ function StudentSocialAuthCallback() {
 }
 
 function StudentEntryRoute() {
-  return <StudentEntryOnboardingPage onStart={startStudentSocialLogin} />;
+  const location = useLocation();
+  return (
+    <StudentEntryOnboardingPage
+      initialStep={
+        location.state?.initialStep === 'socialLogin' ? 'socialLogin' : 'start'
+      }
+      onStart={startStudentSocialLogin}
+    />
+  );
 }
 
 function StudentTermsAgreementRoute() {
@@ -2540,7 +2548,10 @@ function StudentMyRoute() {
       clearStudentSocialSignup();
       clearPendingStudentSocialLogin();
       clearTemporaryOnboardingDemo();
-      navigate('/student/entry', { replace: true });
+      navigate('/student/entry', {
+        replace: true,
+        state: { initialStep: 'socialLogin' },
+      });
     } catch {
       setLogoutError(t('studentLogout.error'));
       isLogoutPending.current = false;

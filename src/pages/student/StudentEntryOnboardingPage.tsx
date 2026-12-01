@@ -18,15 +18,17 @@ type EntryStep = 'start' | 'language' | 'socialLogin';
 type Language = 'en' | 'ko';
 
 type StudentEntryOnboardingPageProps = {
+  initialStep?: EntryStep;
   onStart?: (provider: SocialProvider) => void;
 };
 
 /** Renders the Student onboarding entry, language selection, and social login flow. */
 export default function StudentEntryOnboardingPage({
+  initialStep = 'start',
   onStart,
 }: StudentEntryOnboardingPageProps) {
   const { i18n, t } = useTranslation();
-  const [entryStep, setEntryStep] = useState<EntryStep>('start');
+  const [entryStep, setEntryStep] = useState<EntryStep>(initialStep);
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
     i18n.resolvedLanguage === 'en' ? 'en' : 'ko',
   );
