@@ -239,22 +239,22 @@ const INDUSTRY_ROWS: IndustryOption[][] = [
   ],
 ];
 
-const INITIAL_SELECTED_INDUSTRIES: IndustryId[] = ['foodCafe', 'dutyFree'];
+const INITIAL_SELECTED_INDUSTRIES: IndustryId[] = [];
 
 const INITIAL_WORK_AVAILABILITY: WorkAvailability = {
   daytime: {
-    mon: [0, 1, 2, 3, 4, 5, 6, 7],
+    mon: [],
     tue: [],
-    wed: [12, 13, 14, 15, 16, 17, 18, 19],
+    wed: [],
     thu: [],
     fri: [],
     sat: [],
     sun: [],
   },
   nighttime: {
-    mon: [0, 1, 2, 3, 4, 5, 6, 7],
+    mon: [],
     tue: [],
-    wed: [10, 11, 12, 13, 14, 15],
+    wed: [],
     thu: [],
     fri: [],
     sat: [],
@@ -989,6 +989,9 @@ export default function StudentOnboardingPage({
           values={alienRegistrationBackValues}
         />
         <AlienRegistrationValidationModal
+          onClose={
+            isExpired ? () => setStep('alienRegistrationBackInfo') : undefined
+          }
           onUploadPdf={
             isExpired ? () => setStep('alienRegistrationBUpload') : undefined
           }

@@ -54,6 +54,7 @@ import {
 import LandingPage from './pages/LandingPage';
 import {
   loginStudent,
+  logoutStudent,
   refreshAccessToken,
   signupStudent,
   getMyTermAgreements,
@@ -2358,7 +2359,11 @@ function StudentHiringCompleteRoute() {
 
 function StudentMyRoute() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const documentStatus = useStudentMyDocumentStatus(!IS_DEMO_MODE);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const isLogoutPending = useRef(false);
   const [studentProfile, setStudentProfile] =
     useState<StudentProfileResponse | null>(null);
 
@@ -2403,9 +2408,39 @@ function StudentMyRoute() {
     });
   };
 
+  const handleLogout = async () => {
+    if (isLogoutPending.current) return;
+    isLogoutPending.current = true;
+    setIsLoggingOut(true);
+    setLogoutError('');
+    try {
+      if (!IS_DEMO_MODE) {
+        const sessionVersion = getAuthSessionVersion();
+        await logoutStudent();
+        if (getAuthSessionVersion() !== sessionVersion + 1) {
+          isLogoutPending.current = false;
+          setIsLoggingOut(false);
+          return;
+        }
+      }
+      invalidateAuthSession();
+      clearStudentSocialSignup();
+      clearPendingStudentSocialLogin();
+      clearTemporaryOnboardingDemo();
+      navigate('/student/login', { replace: true });
+    } catch {
+      setLogoutError(t('studentLogout.error'));
+      isLogoutPending.current = false;
+      setIsLoggingOut(false);
+    }
+  };
+
   return (
     <StudentMyPage
       isBottomNavigationFixed
+      isLoggingOut={isLoggingOut}
+      logoutError={logoutError}
+      onLogoutClick={() => void handleLogout()}
       onMenuClick={handleMenuClick}
       onMatchingClick={() => navigate('/student/matching')}
       onNotificationClick={() => navigate('/student/my/notifications')}

@@ -103,7 +103,7 @@ export function StudentBottomNavigation({
       aria-label="학생 하단 내비게이션"
       className={`${
         isFixed ? 'fixed left-1/2 -translate-x-1/2' : 'absolute left-[11px]'
-      } z-20 flex h-[70px] w-[calc(100%_-_22px)] max-w-[367px] items-center justify-center gap-[25px] rounded-[51px] bg-white/30`}
+      } z-20 flex h-[70px] w-[calc(100%_-_22px)] max-w-[367px] items-center justify-center gap-[25px] rounded-[51px] bg-white/80`}
       style={{ bottom: bottomOffset }}
     >
       <span

@@ -25,6 +25,8 @@ export type RecommendedJob = {
   id: string;
   isCountdownActive: boolean;
   jobPostingId?: number;
+  latitude?: number;
+  longitude?: number;
   matchDescription: string;
   matchRate: number;
   rank?: number;
