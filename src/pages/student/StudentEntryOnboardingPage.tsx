@@ -28,6 +28,7 @@ export default function StudentEntryOnboardingPage({
   onStart,
 }: StudentEntryOnboardingPageProps) {
   const { i18n, t } = useTranslation();
+  const isEnglish = i18n.resolvedLanguage === 'en';
   const [entryStep, setEntryStep] = useState<EntryStep>(initialStep);
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
     i18n.resolvedLanguage === 'en' ? 'en' : 'ko',
@@ -187,14 +188,22 @@ export default function StudentEntryOnboardingPage({
 
         <div className="mt-[39px] grid gap-[13px]">
           <button
-            className="relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20]"
+            className={`relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20] ${isEnglish ? 'flex items-center justify-center gap-2' : ''}`}
             type="button"
             onClick={() => onStart?.('google')}
           >
-            <span className="absolute top-[15.3px] left-[54.33%] -translate-x-1/2 whitespace-nowrap">
+            <span
+              className={
+                isEnglish
+                  ? 'whitespace-nowrap'
+                  : 'absolute top-[15.3px] left-[54.33%] -translate-x-1/2 whitespace-nowrap'
+              }
+            >
               {t('entry.google')}
             </span>
-            <span className="pointer-events-none absolute top-[19.3px] left-[29.91%] size-[19px] overflow-hidden">
+            <span
+              className={`pointer-events-none size-[19px] overflow-hidden ${isEnglish ? 'relative order-first shrink-0' : 'absolute top-[19.3px] left-[29.91%]'}`}
+            >
               <img
                 alt=""
                 className="absolute -top-[25.12%] -left-[25.11%] size-[150.23%] max-w-none"
@@ -203,16 +212,22 @@ export default function StudentEntryOnboardingPage({
             </span>
           </button>
           <button
-            className="relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20]"
+            className={`relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20] ${isEnglish ? 'flex items-center justify-center gap-2' : ''}`}
             type="button"
             onClick={() => onStart?.('kakao')}
           >
-            <span className="absolute top-[15.3px] left-[54.91%] -translate-x-1/2 whitespace-nowrap">
+            <span
+              className={
+                isEnglish
+                  ? 'whitespace-nowrap'
+                  : 'absolute top-[15.3px] left-[54.91%] -translate-x-1/2 whitespace-nowrap'
+              }
+            >
               {t('entry.kakao')}
             </span>
             <img
               alt=""
-              className="pointer-events-none absolute top-[18.3px] left-[27.28%] size-[21px]"
+              className={`pointer-events-none size-[21px] ${isEnglish ? 'order-first shrink-0' : 'absolute top-[18.3px] left-[27.28%]'}`}
               src={kakaoIcon}
             />
           </button>
