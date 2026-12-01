@@ -17,12 +17,19 @@ export function KakaoAddressSearch({
   const [results, setResults] = useState<Result[]>([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [lastQuery, setLastQuery] = useState(query);
   const sequence = useRef(0);
+  if (lastQuery !== query) {
+    setLastQuery(query);
+    setResults([]);
+    setMessage('');
+    setLoading(false);
+  }
   useEffect(
     () => () => {
       sequence.current += 1;
     },
-    [],
+    [query],
   );
   const search = async () => {
     if (!query.trim() || loading) return;

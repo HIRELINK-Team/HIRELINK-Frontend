@@ -1,4 +1,7 @@
 {
+  "workLocation": {
+    "selectAddressResult": "Please select an address from the search results."
+  },
   "entry": {
     "language": "Language",
     "english": "ENGLISH",

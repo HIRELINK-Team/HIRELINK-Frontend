@@ -7,6 +7,7 @@ import { KakaoAddressSearch } from '../../components/student/onboarding/KakaoAdd
 import { CurrentLocationButton } from '../../components/student/onboarding/CurrentLocationButton';
 import searchIcon from '../../assets/icons/student/search.svg';
 import type { WorkLocation } from '../../types/workLocation';
+import { isValidWorkLocation } from '../../utils/workLocation';
 
 type StudentMatchingConditionLocationPageProps = {
   initialLocation: WorkLocation;
@@ -28,6 +29,10 @@ export default function StudentMatchingConditionLocationPage({
 
   const handleSave = async (): Promise<boolean> => {
     if (isSaving) return false;
+    if (!isValidWorkLocation(draftLocation)) {
+      setSaveError(t('workLocation.selectAddressResult'));
+      return false;
+    }
 
     setIsSaving(true);
     try {
@@ -107,14 +112,8 @@ export default function StudentMatchingConditionLocationPage({
               setDraftLocation((currentLocation) => ({
                 ...currentLocation,
                 address: event.target.value,
-                latitude:
-                  event.target.value === initialLocation.address
-                    ? initialLocation.latitude
-                    : undefined,
-                longitude:
-                  event.target.value === initialLocation.address
-                    ? initialLocation.longitude
-                    : undefined,
+                latitude: undefined,
+                longitude: undefined,
               }));
               setSaveError('');
             }}
@@ -123,7 +122,6 @@ export default function StudentMatchingConditionLocationPage({
       </label>
 
       <KakaoAddressSearch
-        key={draftLocation.address}
         query={draftLocation.address}
         onSelect={(address, latitude, longitude) => {
           setDraftLocation((current) => ({
@@ -137,7 +135,6 @@ export default function StudentMatchingConditionLocationPage({
       />
 
       <CurrentLocationButton
-        key={draftLocation.address}
         onLocation={(address, latitude, longitude) => {
           setDraftLocation((current) => ({
             ...current,
@@ -159,7 +156,14 @@ export default function StudentMatchingConditionLocationPage({
         className="absolute right-6 bottom-[clamp(20px,4.38dvh,37px)] left-6 h-[clamp(52px,6.75dvh,57px)] rounded-[15px] border-0 bg-[#00B894] text-[clamp(17px,2.37dvh,20px)] leading-[1.5] font-medium text-[#F5F5F5]"
         type="button"
         disabled={isSaving || !draftLocation.address.trim()}
-        onClick={() => setIsRadiusMapOpen(true)}
+        onClick={() => {
+          if (!isValidWorkLocation(draftLocation)) {
+            setSaveError(t('workLocation.selectAddressResult'));
+            return;
+          }
+          setSaveError('');
+          setIsRadiusMapOpen(true);
+        }}
       >
         {t('my.profile.edit')}
       </button>
