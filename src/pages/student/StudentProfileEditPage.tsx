@@ -375,6 +375,16 @@ export default function StudentProfileEditPage({
       return (
         <WorkLocationRadiusMap
           address={preferredAddress}
+          latitude={
+            preferredAddress.trim() === preferredLocation?.locationName.trim()
+              ? preferredLocation.latitude
+              : undefined
+          }
+          longitude={
+            preferredAddress.trim() === preferredLocation?.locationName.trim()
+              ? preferredLocation.longitude
+              : undefined
+          }
           errorMessage={locationSaveError}
           isConfirming={isSaving}
           onBack={() => setIsRadiusStep(false)}

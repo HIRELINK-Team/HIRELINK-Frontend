@@ -1,4 +1,10 @@
 {
+  "workLocation": {
+    "selectAddressResult": "검색 결과에서 주소를 선택해 주세요.",
+    "mapLoading": "지도를 불러오고 있어요.",
+    "mapLoadError": "지도를 불러오지 못했어요. 뒤로 이동한 후 다시 시도해 주세요.",
+    "mapLabel": "{{address}} 희망 근무지 지도"
+  },
   "entry": {
     "language": "언어 선택",
     "english": "ENGLISH",

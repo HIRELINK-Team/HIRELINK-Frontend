@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import academicStatusChevronIcon from '../../assets/icons/student/academic-status-chevron.svg';
 import residenceExpiryCalendarIcon from '../../assets/icons/student/residence-expiry-calendar.svg';
@@ -15,6 +16,7 @@ import {
   requestSocialPhoneVerification,
 } from '../../api/socialAuth';
 import { syncWorkAvailability } from '../../utils/syncWorkAvailability';
+import { isValidWorkLocation } from '../../utils/workLocation';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { KakaoAddressSearch } from '../../components/student/onboarding/KakaoAddressSearch';
 import { CurrentLocationButton } from '../../components/student/onboarding/CurrentLocationButton';
@@ -414,6 +416,7 @@ export default function StudentOnboardingPage({
   onComplete,
   phoneVerificationPreview = 'default',
 }: StudentOnboardingPageProps) {
+  const { t } = useTranslation();
   const [experienceDraft, setExperienceDraft] = useState<ExperienceDraft>(
     EMPTY_EXPERIENCE_DRAFT,
   );
@@ -665,8 +668,8 @@ export default function StudentOnboardingPage({
   };
 
   const handleWorkLocationConfirm = () => {
-    if (!workLocation.address.trim()) {
-      window.alert('희망 근무위치를 입력해 주세요.');
+    if (!isValidWorkLocation(workLocation)) {
+      window.alert(t('workLocation.selectAddressResult'));
       return;
     }
 
@@ -679,8 +682,9 @@ export default function StudentOnboardingPage({
   };
 
   const handleWorkLocationRadiusConfirm = () => {
-    if (!workLocation.address.trim()) {
-      window.alert('희망 근무위치를 입력해 주세요.');
+    if (!isValidWorkLocation(workLocation)) {
+      window.alert(t('workLocation.selectAddressResult'));
+      setIsWorkLocationRadiusSelectionOpen(false);
       return;
     }
     setIsWorkLocationRadiusSelectionOpen(false);
@@ -759,20 +763,10 @@ export default function StudentOnboardingPage({
       return;
     }
 
-    if (
-      !IS_DEMO_MODE &&
-      (typeof workLocation.latitude !== 'number' ||
-        !Number.isFinite(workLocation.latitude) ||
-        workLocation.latitude < -90 ||
-        workLocation.latitude > 90 ||
-        typeof workLocation.longitude !== 'number' ||
-        !Number.isFinite(workLocation.longitude) ||
-        workLocation.longitude < -180 ||
-        workLocation.longitude > 180)
-    ) {
-      window.alert(
-        '희망 근무지의 좌표를 확인할 수 없어요. 위치 선택 기능이 준비되면 다시 시도해 주세요.',
-      );
+    if (!IS_DEMO_MODE && !isValidWorkLocation(workLocation)) {
+      window.alert(t('workLocation.selectAddressResult'));
+      setIsWorkLocationRadiusSelectionOpen(false);
+      setStep('workLocationSelection');
       return;
     }
     const requestBody = mapStudentOnboardingRequest({
@@ -1234,6 +1228,8 @@ export default function StudentOnboardingPage({
       return (
         <WorkLocationRadiusMap
           address={workLocation.address}
+          latitude={workLocation.latitude}
+          longitude={workLocation.longitude}
           radius={workLocation.radius}
           radiusOptions={WORK_LOCATION_RADIUS_OPTIONS}
           onBack={() => setIsWorkLocationRadiusSelectionOpen(false)}
@@ -1280,7 +1276,6 @@ export default function StudentOnboardingPage({
           </span>
         </label>
         <KakaoAddressSearch
-          key={workLocation.address}
           query={workLocation.address}
           onSelect={(address, latitude, longitude) => {
             setWorkLocation((current) => ({
@@ -1293,7 +1288,6 @@ export default function StudentOnboardingPage({
           }}
         />
         <CurrentLocationButton
-          key={workLocation.address}
           onLocation={(address, latitude, longitude) => {
             setWorkLocation((current) => ({
               ...current,
@@ -1977,7 +1971,6 @@ export default function StudentOnboardingPage({
             </span>
           </label>
           <CurrentLocationButton
-            key={info.location}
             onLocation={(address) => updateInfo('location', address)}
           />
         </div>
