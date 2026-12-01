@@ -95,6 +95,7 @@ import {
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { resolveRecommendationHistory } from './utils/studentRecommendationHistory';
+import { replaceCompletedRecommendationSlot } from './utils/studentRecommendationSlots';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
@@ -465,7 +466,7 @@ type StudentMatchingRouteContext = {
   recommendationsError: boolean;
   historyError: boolean;
   recommendations: RecommendedJob[];
-  refreshRecommendations: () => Promise<boolean>;
+  refreshRecommendations: (completedJobPostingId?: number) => Promise<boolean>;
   reloadRecommendations: () => Promise<boolean>;
 };
 
@@ -1518,7 +1519,7 @@ function StudentMatchingLayout() {
   const [historyError, setHistoryError] = useState(false);
   const initialRecommendationRequestRef = useRef<Promise<unknown> | null>(null);
 
-  const loadRecommendations = useCallback(async () => {
+  const loadRecommendations = useCallback(async (completedJobPostingId?: number) => {
     let response = await studentDataSource.getRecommendations();
 
     if (response.refreshRequired) {
@@ -1536,7 +1537,9 @@ function StudentMatchingLayout() {
         setHistoryError(true);
       }
     } else setHistoryError(false);
-    setRecommendations(jobs);
+    setRecommendations((current) => completedJobPostingId === undefined
+      ? jobs
+      : replaceCompletedRecommendationSlot(current, jobs, completedJobPostingId));
     setRecommendationsError(false);
   }, []);
 
@@ -1599,10 +1602,10 @@ function StudentMatchingLayout() {
     };
   }, [loadRecommendations]);
 
-  const refreshRecommendations = async () => {
+  const refreshRecommendations = async (completedJobPostingId?: number) => {
     try {
       await studentDataSource.refreshRecommendations();
-      await loadRecommendations();
+      await loadRecommendations(completedJobPostingId);
       return true;
     } catch (error) {
       window.alert(
@@ -1751,22 +1754,10 @@ function StudentMatchingRoute() {
       onOfferAction={async (offerId, action) => {
         try {
           if (action === 'accept') {
-            const response =
-              await studentDataSource.acceptEmploymentOffer(offerId);
-            navigate(
-              `/student/applications/hiring-complete/${response.employmentMatchId}`,
-            );
-            return [];
+            return await studentDataSource.acceptEmploymentOffer(offerId);
           } else {
-            await studentDataSource.rejectEmploymentOffer(offerId);
+            return await studentDataSource.rejectEmploymentOffer(offerId);
           }
-
-          const [applicationsResponse] = await Promise.all([
-            studentDataSource.getApplications(),
-            studentDataSource.getMatches().catch(() => ({ matches: [] })),
-          ]);
-
-          return applicationsResponse.applications;
         } catch (error) {
           window.alert(
             getApiErrorResponse(error)?.message ??

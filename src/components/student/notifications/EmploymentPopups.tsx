@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getAuthSessionVersion } from '../../../api/accessToken';
+import { EmploymentOfferModal } from '../matching/EmploymentOfferModal';
+import type { StudentApplication } from '../../../types/studentApplication';
 import {
   confirmEmploymentPopup,
   getEmploymentPopups,
@@ -61,7 +63,18 @@ function confirmOnce(session: number, id: number) {
   return promise;
 }
 
-export function EmploymentPopups({ session }: { session: number }) {
+export function EmploymentPopups({
+  session,
+  offerApplications,
+  reloadKey = 0,
+}: {
+  session: number;
+  offerApplications?: readonly Pick<
+    StudentApplication,
+    'offerId' | 'workplaceName' | 'jobTitle'
+  >[];
+  reloadKey?: number;
+}) {
   const { t } = useTranslation();
   const [items, setItems] = useState<EmploymentPopup[]>([]);
   const [error, setError] = useState('');
@@ -71,26 +84,39 @@ export function EmploymentPopups({ session }: { session: number }) {
   const confirmLock = useRef(false);
   const active = useRef(true);
   useEffect(() => {
+    let isActive = true;
     active.current = true;
     void loadOnce(session)
       .then((result) => {
-        if (active.current && getAuthSessionVersion() === session) {
+        if (isActive && getAuthSessionVersion() === session) {
           setItems(result);
           setError('');
           setLoading(false);
         }
       })
       .catch(() => {
-        if (active.current && getAuthSessionVersion() === session) {
+        if (isActive && getAuthSessionVersion() === session) {
           setError('채용 알림을 불러오지 못했어요.');
           setLoading(false);
         }
       });
     return () => {
+      isActive = false;
       active.current = false;
     };
-  }, [session, attempt]);
-  const current = items[0];
+  }, [session, attempt, reloadKey]);
+  const current = offerApplications
+    ? items.find(
+        (item) =>
+          item.type === 'OFFER_CREATED' &&
+          offerApplications.some(
+            (application) => application.offerId === item.employmentOfferId,
+          ),
+      )
+    : items[0];
+  const currentOffer = offerApplications?.find(
+    (application) => application.offerId === current?.employmentOfferId,
+  );
   const confirm = async () => {
     if (!current || confirmLock.current || getAuthSessionVersion() !== session)
       return;
@@ -115,6 +141,17 @@ export function EmploymentPopups({ session }: { session: number }) {
     }
   };
   if (loading || (!current && !error)) return null;
+  if (currentOffer) {
+    return (
+      <EmploymentOfferModal
+        companyName={currentOffer.workplaceName}
+        jobTitle={currentOffer.jobTitle}
+        error={error}
+        isConfirming={confirming}
+        onClose={() => void confirm()}
+      />
+    );
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
       <section
