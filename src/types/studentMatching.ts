@@ -31,6 +31,7 @@ export type RecommendedJob = {
   matchRate: number | null;
   rank?: number;
   recommendationId?: number;
+  recommendationExpiresAt?: string;
   workStartDate?: string | null;
   role: string;
   showsApplyButton: boolean;

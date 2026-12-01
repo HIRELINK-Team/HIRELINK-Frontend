@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import timerActiveIcon from '../../../assets/icons/student/matching/timer-active.svg';
@@ -9,6 +9,7 @@ import type {
   StudentOfferAction,
 } from '../../../types/studentMatching';
 import { translateMatchingText } from './translateMatchingText';
+import { getStudentMatchingDeadline } from '../../../utils/studentMatchingDeadline';
 
 type RecommendationApplication = Pick<
   StudentApplication,
@@ -25,6 +26,7 @@ type RecommendedJobCardProps = {
   onApply?: (job: RecommendedJob) => void;
   onCardClick?: (job: RecommendedJob) => void;
   onDetailClick?: (job: RecommendedJob) => void;
+  onDeadlineReached?: () => void;
   onOfferAction?: (action: StudentOfferAction) => void;
   showApplyButton?: boolean;
 };
@@ -47,19 +49,16 @@ function formatRemainingTime(deadline: string, currentTime: number | null) {
 }
 
 function ResponseDeadlineTimer({
-  application,
+  deadline,
   hasApplied,
+  onDeadlineReached,
 }: {
-  application?: RecommendationApplication;
+  deadline?: string | null;
   hasApplied: boolean;
+  onDeadlineReached?: () => void;
 }) {
-  const deadline =
-    application?.status === 'WAITING_RESPONSE'
-      ? application.employerResponseDeadline
-      : application?.status === 'OFFERED'
-        ? application.studentResponseDeadline
-        : null;
   const [currentTime, setCurrentTime] = useState<number | null>(null);
+  const notifiedDeadlineRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!deadline) return undefined;
@@ -71,11 +70,21 @@ function ResponseDeadlineTimer({
     return () => window.clearInterval(intervalId);
   }, [deadline]);
 
-  // Before applying, display the response window, not a fabricated countdown.
-  const label = hasApplied
-    ? ((deadline ? formatRemainingTime(deadline, currentTime) : null) ??
-      '--:--:--')
-    : '24:00:00';
+  useEffect(() => {
+    if (
+      deadline &&
+      currentTime !== null &&
+      currentTime >= Date.parse(deadline) &&
+      notifiedDeadlineRef.current !== deadline
+    ) {
+      notifiedDeadlineRef.current = deadline;
+      onDeadlineReached?.();
+    }
+  }, [currentTime, deadline, onDeadlineReached]);
+
+  const label =
+    (deadline ? formatRemainingTime(deadline, currentTime) : null) ??
+    '--:--:--';
 
   return (
     <div
@@ -102,6 +111,7 @@ export function RecommendedJobCard({
   onApply,
   onCardClick,
   onDetailClick,
+  onDeadlineReached,
   onOfferAction,
   showApplyButton = false,
 }: RecommendedJobCardProps) {
@@ -129,8 +139,9 @@ export function RecommendedJobCard({
         </h2>
         {applicationStatus !== 'ENDED' && applicationStatus !== 'COMPLETED' && (
           <ResponseDeadlineTimer
-            application={application}
+            deadline={getStudentMatchingDeadline(job, application)}
             hasApplied={hasApplied}
+            onDeadlineReached={onDeadlineReached}
           />
         )}
       </div>

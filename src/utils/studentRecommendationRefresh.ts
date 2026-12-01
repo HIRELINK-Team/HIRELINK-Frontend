@@ -2,6 +2,10 @@ import { getAuthSessionVersion } from '../api/accessToken';
 import type { StudentApplication } from '../types/studentApplication';
 import type { RecommendedJob } from '../types/studentMatching';
 import type { StudentRecommendationsResponse } from '../types/studentRecommendation';
+import {
+  hasStudentMatchingDeadlineExpired,
+  RECOMMENDATION_LIFETIME_MS,
+} from './studentMatchingDeadline';
 
 type RecommendationSnapshot = {
   batchId: number;
@@ -9,7 +13,6 @@ type RecommendationSnapshot = {
   jobs: readonly RecommendedJob[];
 };
 
-const RECOMMENDATION_LIFETIME_MS = 24 * 60 * 60 * 1_000;
 let currentSession: number | null = null;
 let snapshot: RecommendationSnapshot | null = null;
 let conditionsRefreshed = false;
@@ -80,7 +83,9 @@ function hasNotifiableRemoval(
         application.endReason === 'STUDENT_RESPONSE_EXPIRED'
       );
     }
-    return batchExpired;
+    return (
+      hasStudentMatchingDeadlineExpired(job, application, now) || batchExpired
+    );
   });
 }
 

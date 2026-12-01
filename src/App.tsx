@@ -93,6 +93,7 @@ import {
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { resolveRecommendationHistory } from './utils/studentRecommendationHistory';
+import { hasStudentMatchingDeadlineExpired } from './utils/studentMatchingDeadline';
 import {
   replaceCompletedRecommendationSlot,
   replaceRecommendationSlots,
@@ -1469,8 +1470,11 @@ function StudentMatchingLayout() {
         let response = await studentDataSource.getRecommendations();
         if (!activeRef.current || getAuthSessionVersion() !== session) return;
         const previous = getRecommendationSnapshot(session);
-        let jobs = response.recommendations.map(
-          mapStudentRecommendationToRecommendedJob,
+        let jobs = response.recommendations.map((recommendation) =>
+          mapStudentRecommendationToRecommendedJob(
+            recommendation,
+            response.generatedAt,
+          ),
         );
         let history = activeApplications ?? [];
         let historyFailed = false;
@@ -1510,6 +1514,20 @@ function StudentMatchingLayout() {
         );
         if (
           response.refreshRequired ||
+          [
+            ...jobs,
+            ...(previous?.batchId === response.batchId
+              ? previous.jobs
+              : []
+            ).filter((job) => !incomingIds.has(job.jobPostingId)),
+          ].some((job) =>
+            hasStudentMatchingDeadlineExpired(
+              resolveRecommendationHistory(job, history),
+              history.find(
+                (application) => application.jobPostingId === job.jobPostingId,
+              ),
+            ),
+          ) ||
           jobs.some(
             (job) =>
               job.applicationStatus === 'ENDED' ||
@@ -1518,18 +1536,46 @@ function StudentMatchingLayout() {
         ) {
           await studentDataSource.refreshRecommendations();
           response = await studentDataSource.getRecommendations();
-          jobs = response.recommendations.map(
-            mapStudentRecommendationToRecommendedJob,
+          jobs = response.recommendations.map((recommendation) =>
+            mapStudentRecommendationToRecommendedJob(
+              recommendation,
+              response.generatedAt,
+            ),
           );
         }
         if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        // A new recommendation batch must not shorten an application/offer's own response window.
+        for (const job of previous?.jobs ?? []) {
+          const application = history.find(
+            (item) =>
+              item.jobPostingId === job.jobPostingId &&
+              (item.status === 'WAITING_RESPONSE' || item.status === 'OFFERED'),
+          );
+          if (
+            application &&
+            !hasStudentMatchingDeadlineExpired(job, application) &&
+            !jobs.some((incoming) => incoming.jobPostingId === job.jobPostingId)
+          )
+            jobs.push({
+              ...job,
+              applicationId: application.applicationId,
+              applicationStatus: application.status,
+            });
+        }
         jobs = jobs
           .map((job) => resolveRecommendationHistory(job, history))
           .filter(
             (job) =>
               job.applicationStatus !== 'ENDED' &&
               job.applicationStatus !== 'COMPLETED' &&
-              (job.jobPostingId == null || !endedIds.has(job.jobPostingId)),
+              (job.jobPostingId == null || !endedIds.has(job.jobPostingId)) &&
+              !hasStudentMatchingDeadlineExpired(
+                job,
+                history.find(
+                  (application) =>
+                    application.jobPostingId === job.jobPostingId,
+                ),
+              ),
           );
         const orderedJobs =
           completedJobPostingId === undefined
