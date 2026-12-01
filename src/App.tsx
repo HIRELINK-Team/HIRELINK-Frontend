@@ -591,9 +591,17 @@ function formatMatchingConditionWorkTime(workAvailability: WorkAvailability) {
 function StudentSessionBootstrap() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [popupSession, setPopupSession] = useState(getAuthSessionVersion);
   const [isSessionRestored, setIsSessionRestored] = useState<boolean | null>(
     () => (IS_DEMO_MODE || getAccessToken() ? true : null),
   );
+
+  useEffect(() => {
+    const unsubscribe = subscribeToAccessTokenChange(() => {
+      setPopupSession(getAuthSessionVersion());
+    });
+    return () => { unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     const interceptorId = apiClient.interceptors.response.use(
@@ -679,7 +687,20 @@ function StudentSessionBootstrap() {
     );
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      {(IS_DEMO_MODE || getAccessToken()) &&
+        !PUBLIC_STUDENT_ROUTES.has(location.pathname) &&
+        !location.pathname.startsWith('/student/onboarding') && (
+          <EmploymentPopups
+            key={popupSession}
+            session={popupSession}
+            reloadKey={location.pathname}
+          />
+        )}
+    </>
+  );
 }
 
 function StudentSplashRoute() {
@@ -1314,7 +1335,6 @@ function StudentHomeContent({ session }: { session: number }) {
     null,
   );
   const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
-  const [stayNoticeChecked, setStayNoticeChecked] = useState(false);
 
   useEffect(() => {
     if (IS_DEMO_MODE) return;
@@ -1326,7 +1346,6 @@ function StudentHomeContent({ session }: { session: number }) {
       stayNoticeRequest = null;
       completedNoticeSession = undefined;
       setStayNotice(null);
-      setStayNoticeChecked(false);
       setNoticeSession(getAuthSessionVersion());
     });
     if (getAccessToken())
@@ -1339,11 +1358,7 @@ function StudentHomeContent({ session }: { session: number }) {
           )
             setStayNotice(notice);
         })
-        .catch(() => {})
-        .finally(() => {
-          if (active && getAuthSessionVersion() === session)
-            setStayNoticeChecked(true);
-        });
+        .catch(() => {});
     return () => {
       active = false;
       unsubscribe();
@@ -1366,9 +1381,6 @@ function StudentHomeContent({ session }: { session: number }) {
         onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}
         onTabChange={handleTabChange}
       />
-      {!IS_DEMO_MODE && stayNoticeChecked && !stayNotice && (
-        <EmploymentPopups key={noticeSession} session={noticeSession} />
-      )}
       {stayNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
           <section

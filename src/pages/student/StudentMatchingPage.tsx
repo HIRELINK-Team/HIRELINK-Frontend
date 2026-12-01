@@ -13,9 +13,6 @@ import { ApplicationConfirmationStep } from '../../components/student/matching/A
 import { ApplicationCompleteStep } from '../../components/student/matching/ApplicationCompleteStep';
 import { RecommendationRefreshModal } from '../../components/student/matching/RecommendationRefreshModal';
 import { ResidenceExpiredModal } from '../../components/student/matching/ResidenceExpiredModal';
-import { EmploymentOfferModal } from '../../components/student/matching/EmploymentOfferModal';
-import { EmploymentPopups } from '../../components/student/notifications/EmploymentPopups';
-import { getAuthSessionVersion } from '../../api/accessToken';
 import { getStudentMatchScore } from '../../utils/studentMatchScores';
 import { WorkStartDateStep } from '../../components/student/matching/WorkStartDateStep';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
@@ -262,16 +259,12 @@ export default function StudentMatchingPage({
   );
   const [applicationsError, setApplicationsError] = useState(false);
   const [applicationsAttempt, setApplicationsAttempt] = useState(0);
-  const [applicationsPollVersion, setApplicationsPollVersion] = useState(0);
   const selectedJobRef = useRef<RecommendedJob | null>(initialSelectedJob);
   const latestRecommendationIdsRef = useRef<Set<number>>(new Set());
   const pendingApplicationIdsRef = useRef<Set<number>>(new Set());
   const isOfferActionSubmittingRef = useRef(false);
   const isApplicationPreparingRef = useRef(false);
   const applicationsRevisionRef = useRef(0);
-  const [dismissedDemoOfferIds, setDismissedDemoOfferIds] = useState<number[]>(
-    [],
-  );
   const recommendedJobs = recommendations
     .filter((job) => {
       const application = getApplicationForRecommendation(
@@ -322,9 +315,6 @@ export default function StudentMatchingPage({
       if (index >= 0) displayedJobs.splice(index, 1, offerJob);
     }
   }
-  const demoOffer = pendingOffers.find(
-    (application) => !dismissedDemoOfferIds.includes(application.offerId),
-  );
   const isResidenceExpired = hasResidenceExpired(
     studentProfile?.stayExpirationDate,
   );
@@ -381,7 +371,6 @@ export default function StudentMatchingPage({
         const response = await studentDataSource.getApplications();
         if (!isActive || revision !== applicationsRevisionRef.current) return;
         setApplicationsError(false);
-        setApplicationsPollVersion((value) => value + 1);
 
         setApplications((currentApplications) => {
           const serverApplicationIds = new Set(
@@ -852,30 +841,6 @@ export default function StudentMatchingPage({
         isFixed={isBottomNavigationFixed}
         onTabChange={handleTabChange}
       />
-      {!isResidenceExpired &&
-        !isRefreshPopupOpen &&
-        (matchingView === 'result' || matchingView === 'offer') &&
-        pendingOffers.length > 0 &&
-        (IS_DEMO_MODE ? (
-          demoOffer && (
-            <EmploymentOfferModal
-              companyName={demoOffer.workplaceName}
-              jobTitle={demoOffer.jobTitle}
-              onClose={() =>
-                setDismissedDemoOfferIds((current) => [
-                  ...current,
-                  demoOffer.offerId,
-                ])
-              }
-            />
-          )
-        ) : (
-          <EmploymentPopups
-            session={getAuthSessionVersion()}
-            offerApplications={pendingOffers}
-            reloadKey={applicationsPollVersion}
-          />
-        ))}
       {matchingView === 'result' && isRefreshPopupOpen ? (
         <RecommendationRefreshModal
           isSubmitting={isRecommendationRefreshing}

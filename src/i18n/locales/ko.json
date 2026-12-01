@@ -74,6 +74,7 @@
     "offerReceivedDescription": "{{companyName}}가 함께 일하고 싶대요.",
     "offerReceivedNotice": "도착한 채용제안 지금 바로 확인해보세요!",
     "closeOffer": "닫기",
+    "offerConfirmError": "알림을 확인하지 못했어요. 다시 시도해 주세요.",
     "offerPendingStatus": "채용 제안 확인 중",
     "backToDetail": "추천 근무지 상세로 돌아가기",
     "workStartTitle": "원하는 근무 시작일을\n적어주세요.",

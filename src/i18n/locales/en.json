@@ -74,6 +74,7 @@
     "offerReceivedDescription": "{{companyName}} wants to work with you.",
     "offerReceivedNotice": "Check your new job offer now!",
     "closeOffer": "Close",
+    "offerConfirmError": "We couldn't mark this notification as read. Please try again.",
     "offerPendingStatus": "Reviewing offer",
     "backToDetail": "Back to job details",
     "workStartTitle": "When would you like\nto start working?",

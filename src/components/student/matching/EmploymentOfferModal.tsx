@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import offerIllustration from '../../../assets/images/student/matching/offer-illustration.png';
@@ -20,8 +22,16 @@ export function EmploymentOfferModal({
 }: EmploymentOfferModalProps) {
   const { t } = useTranslation();
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/66 backdrop-blur-[14.35px]">
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/66 backdrop-blur-[14.35px]">
       <section
         role="dialog"
         aria-modal="true"
@@ -76,6 +86,7 @@ export function EmploymentOfferModal({
           {t('matching.closeOffer')}
         </button>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
