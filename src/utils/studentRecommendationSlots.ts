@@ -6,11 +6,18 @@ export function replaceCompletedRecommendationSlot(
   incoming: readonly RecommendedJob[],
   completedJobPostingId: number,
 ): RecommendedJob[] {
-  const remaining = incoming.filter(
-    (job) => job.jobPostingId !== completedJobPostingId,
+  return replaceRecommendationSlots(
+    current,
+    incoming.filter((job) => job.jobPostingId !== completedJobPostingId),
   );
+}
+
+export function replaceRecommendationSlots(
+  current: readonly RecommendedJob[],
+  incoming: readonly RecommendedJob[],
+): RecommendedJob[] {
+  const remaining = [...incoming];
   const slots = current.slice(0, 3).map((job) => {
-    if (job.jobPostingId === completedJobPostingId) return undefined;
     const index = remaining.findIndex(
       (candidate) => candidate.jobPostingId === job.jobPostingId,
     );

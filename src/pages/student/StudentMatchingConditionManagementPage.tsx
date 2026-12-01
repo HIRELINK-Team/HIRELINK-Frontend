@@ -1,5 +1,5 @@
 import backIcon from '../../assets/icons/student/documents/back.svg';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import matchingConditionChevronIcon from '../../assets/icons/student/my/matching-condition-chevron.svg';
 import matchingConditionNoticeImage from '../../assets/images/student/my/matching-condition-notice.png';
@@ -80,8 +80,17 @@ export default function StudentMatchingConditionManagementPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showRefreshPrompt, setShowRefreshPrompt] = useState(false);
   const [actionError, setActionError] = useState('');
+  const submittingRef = useRef(false);
   const handleApply = async () => {
-    if (!hasChanges || isLoading || isSubmitting || !onApply) return;
+    if (
+      !hasChanges ||
+      isLoading ||
+      isSubmitting ||
+      submittingRef.current ||
+      !onApply
+    )
+      return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     setActionError('');
     try {
@@ -90,18 +99,22 @@ export default function StudentMatchingConditionManagementPage({
     } catch {
       setActionError(t('my.matchingConditions.saveError'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
   const handleRefresh = async () => {
-    if (!onRefresh || isSubmitting) return;
+    if (!onRefresh || isSubmitting || submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     setActionError('');
     try {
-      if (!(await onRefresh())) setActionError('추천을 갱신하지 못했어요. 다시 시도해 주세요.');
+      if (!(await onRefresh()))
+        setActionError('추천을 갱신하지 못했어요. 다시 시도해 주세요.');
     } catch {
       setActionError('추천을 갱신하지 못했어요. 다시 시도해 주세요.');
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };

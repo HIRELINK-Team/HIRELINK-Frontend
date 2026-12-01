@@ -167,7 +167,9 @@ function mapOfferApplicationToRecommendedJob(
       application.recommendationReasons,
       application.recommendationReasons.join(' · '),
     ),
-    matchRate: recommendation?.matchRate ?? getStudentMatchScore(application.jobPostingId),
+    matchRate:
+      recommendation?.matchRate ??
+      getStudentMatchScore(application.jobPostingId),
     recommendationId: recommendation?.recommendationId,
     role: `직무 | ${application.jobTitle}`,
     showsApplyButton: false,
@@ -177,6 +179,9 @@ function mapOfferApplicationToRecommendedJob(
 type StudentMatchingPageProps = {
   isBottomNavigationFixed?: boolean;
   initialRefreshPopupOpen?: boolean;
+  isRefreshNoticeOpen?: boolean;
+  onDismissRefreshNotice?: () => void;
+  onApplicationsUpdated?: (applications: StudentApplication[]) => Promise<void>;
   initialSelectedJob?: RecommendedJob | null;
   initialView?: StudentMatchingView;
   isRecommendationsLoading?: boolean;
@@ -215,6 +220,9 @@ type StudentMatchingPageProps = {
 export default function StudentMatchingPage({
   isBottomNavigationFixed = false,
   initialRefreshPopupOpen = false,
+  isRefreshNoticeOpen = false,
+  onDismissRefreshNotice,
+  onApplicationsUpdated,
   initialSelectedJob = null,
   initialView = 'result',
   isRecommendationsLoading = false,
@@ -251,8 +259,6 @@ export default function StudentMatchingPage({
     initialRefreshPopupOpen,
   );
   const [isApplicationSubmitting, setIsApplicationSubmitting] = useState(false);
-  const [isRecommendationRefreshing, setIsRecommendationRefreshing] =
-    useState(false);
   const [isOfferActionSubmitting, setIsOfferActionSubmitting] = useState(false);
   const [applications, setApplications] = useState<RecommendationApplication[]>(
     [],
@@ -390,6 +396,7 @@ export default function StudentMatchingPage({
 
           return [...response.applications, ...pendingApplications];
         });
+        await onApplicationsUpdated?.(response.applications);
       } catch {
         if (isActive) {
           setApplicationsError(true);
@@ -418,7 +425,7 @@ export default function StudentMatchingPage({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [applicationsAttempt]);
+  }, [applicationsAttempt, onApplicationsUpdated]);
 
   const handleBack = () => {
     onBack?.();
@@ -654,22 +661,9 @@ export default function StudentMatchingPage({
     }
   };
 
-  const handleRecommendationRefreshConfirm = async () => {
-    if (isRecommendationRefreshing) return;
-
-    setIsRecommendationRefreshing(true);
-
-    try {
-      const didRefresh = onRecommendationRefresh
-        ? await onRecommendationRefresh()
-        : true;
-
-      if (didRefresh) {
-        setIsRefreshPopupOpen(false);
-      }
-    } finally {
-      setIsRecommendationRefreshing(false);
-    }
+  const handleRecommendationRefreshConfirm = () => {
+    setIsRefreshPopupOpen(false);
+    onDismissRefreshNotice?.();
   };
 
   if (matchingView === 'detail' && selectedJob) {
@@ -748,6 +742,8 @@ export default function StudentMatchingPage({
     !historyError &&
     !applicationsError &&
     displayedJobs.length === 0 &&
+    !isRefreshPopupOpen &&
+    !isRefreshNoticeOpen &&
     !isResidenceExpired
   ) {
     return (
@@ -841,9 +837,9 @@ export default function StudentMatchingPage({
         isFixed={isBottomNavigationFixed}
         onTabChange={handleTabChange}
       />
-      {matchingView === 'result' && isRefreshPopupOpen ? (
+      {matchingView === 'result' &&
+      (isRefreshPopupOpen || isRefreshNoticeOpen) ? (
         <RecommendationRefreshModal
-          isSubmitting={isRecommendationRefreshing}
           onConfirm={handleRecommendationRefreshConfirm}
         />
       ) : null}

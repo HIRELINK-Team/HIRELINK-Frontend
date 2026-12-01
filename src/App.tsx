@@ -93,7 +93,17 @@ import {
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { resolveRecommendationHistory } from './utils/studentRecommendationHistory';
-import { replaceCompletedRecommendationSlot } from './utils/studentRecommendationSlots';
+import {
+  replaceCompletedRecommendationSlot,
+  replaceRecommendationSlots,
+} from './utils/studentRecommendationSlots';
+import {
+  dismissRecommendationRefreshNotice,
+  getRecommendationSnapshot,
+  hasRecommendationRefreshNotice,
+  markMatchingConditionsRefreshed,
+  rememberRecommendationRefresh,
+} from './utils/studentRecommendationRefresh';
 import { getStudentMatchScore } from './utils/studentMatchScores';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
@@ -171,6 +181,7 @@ import StudentMatchingConditionWorkTimePage from './pages/student/StudentMatchin
 import type { StudentNavigationTab } from './types/studentHome';
 import type {
   AcceptStudentEmploymentOfferResponse,
+  StudentApplication,
   StudentApplicationCardModel,
 } from './types/studentApplication';
 import type { StudentDocument } from './types/studentDocument';
@@ -465,6 +476,9 @@ type StudentMatchingRouteContext = {
   recommendations: RecommendedJob[];
   refreshRecommendations: (completedJobPostingId?: number) => Promise<boolean>;
   reloadRecommendations: () => Promise<boolean>;
+  checkRecommendationUpdates: (applications: StudentApplication[]) => Promise<void>;
+  isRefreshNoticeOpen: boolean;
+  dismissRefreshNotice: () => void;
 };
 
 type StudentDocumentRouteConfig = {
@@ -1437,33 +1451,152 @@ function StudentMatchingLayout() {
   const [recommendationsError, setRecommendationsError] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const initialRecommendationRequestRef = useRef<Promise<unknown> | null>(null);
+  const recommendationRequestRef = useRef<Promise<void> | null>(null);
+  const activeRef = useRef(true);
+  const [isRefreshNoticeOpen, setIsRefreshNoticeOpen] = useState(() =>
+    hasRecommendationRefreshNotice(getAuthSessionVersion()),
+  );
 
-  const loadRecommendations = useCallback(async (completedJobPostingId?: number) => {
-    let response = await studentDataSource.getRecommendations();
+  const loadRecommendations = useCallback(
+    (
+      completedJobPostingId?: number,
+      activeApplications?: StudentApplication[],
+    ) => {
+      if (recommendationRequestRef.current)
+        return recommendationRequestRef.current;
+      const session = getAuthSessionVersion();
+      const request = (async () => {
+        let response = await studentDataSource.getRecommendations();
+        if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        const previous = getRecommendationSnapshot(session);
+        let jobs = response.recommendations.map(
+          mapStudentRecommendationToRecommendedJob,
+        );
+        let history = activeApplications ?? [];
+        let historyFailed = false;
+        const incomingIds = new Set(jobs.map((job) => job.jobPostingId));
+        const needsEndedHistory = [...(previous?.jobs ?? []), ...jobs].some(
+          (job) =>
+            !incomingIds.has(job.jobPostingId) ||
+            job.applicationStatus === 'ENDED' ||
+            ((job.applicationId != null ||
+              job.applicationStatus === 'WAITING_RESPONSE' ||
+              job.applicationStatus === 'OFFERED') &&
+              activeApplications !== undefined &&
+              !activeApplications.some(
+                (application) => application.jobPostingId === job.jobPostingId,
+              )),
+        );
+        try {
+          if (
+            jobs.some((job) => job.applicationStatus === undefined) ||
+            (needsEndedHistory && activeApplications === undefined)
+          )
+            history = await getCompleteApplicationHistory();
+          else if (needsEndedHistory) {
+            const ended = IS_DEMO_MODE
+              ? await studentDataSource.getApplications()
+              : await getMyStudentApplications({ status: 'ENDED' });
+            history = [...history, ...ended.applications];
+          }
+        } catch {
+          historyFailed = true;
+        }
+        if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        const endedIds = new Set(
+          history
+            .filter((application) => application.status === 'ENDED')
+            .map((application) => application.jobPostingId),
+        );
+        if (
+          response.refreshRequired ||
+          jobs.some(
+            (job) =>
+              job.applicationStatus === 'ENDED' ||
+              (job.jobPostingId != null && endedIds.has(job.jobPostingId)),
+          )
+        ) {
+          await studentDataSource.refreshRecommendations();
+          response = await studentDataSource.getRecommendations();
+          jobs = response.recommendations.map(
+            mapStudentRecommendationToRecommendedJob,
+          );
+        }
+        if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        jobs = jobs
+          .map((job) => resolveRecommendationHistory(job, history))
+          .filter(
+            (job) =>
+              job.applicationStatus !== 'ENDED' &&
+              job.applicationStatus !== 'COMPLETED' &&
+              (job.jobPostingId == null || !endedIds.has(job.jobPostingId)),
+          );
+        const orderedJobs =
+          completedJobPostingId === undefined
+            ? replaceRecommendationSlots(previous?.jobs ?? [], jobs)
+            : replaceCompletedRecommendationSlot(
+                previous?.jobs ?? [],
+                jobs,
+                completedJobPostingId,
+              );
+        // Retain the latest applied state when returning from another student page.
+        const snapshotJobs = orderedJobs.map((job) => {
+          const application = history.find(
+            (item) =>
+              item.jobPostingId === job.jobPostingId && item.status !== 'ENDED',
+          );
+          return application
+            ? {
+                ...job,
+                applicationId: application.applicationId,
+                applicationStatus: application.status,
+              }
+            : job;
+        });
+        if (!historyFailed)
+          setIsRefreshNoticeOpen(
+            rememberRecommendationRefresh(
+              session,
+              response,
+              snapshotJobs,
+              history,
+              completedJobPostingId !== undefined,
+            ),
+          );
+        setRecommendations((current) =>
+          JSON.stringify(current) === JSON.stringify(orderedJobs)
+            ? current
+            : orderedJobs,
+        );
+        setHistoryError(
+          historyFailed ||
+            jobs.some((job) => job.applicationStatus === undefined),
+        );
+        setRecommendationsError(false);
+      })().finally(() => {
+        if (recommendationRequestRef.current === request)
+          recommendationRequestRef.current = null;
+      });
+      recommendationRequestRef.current = request;
+      return request;
+    },
+    [],
+  );
 
-    if (response.refreshRequired) {
-      await studentDataSource.refreshRecommendations();
-      response = await studentDataSource.getRecommendations();
-    }
-
-    let jobs = response.recommendations.map(mapStudentRecommendationToRecommendedJob);
-    if (jobs.some((job) => job.applicationStatus === undefined)) {
+  const checkRecommendationUpdates = useCallback(
+    async (applications: StudentApplication[]) => {
       try {
-        const history = await getCompleteApplicationHistory();
-        jobs = jobs.map((job) => resolveRecommendationHistory(job, history));
-        setHistoryError(jobs.some((job) => job.applicationStatus === undefined));
+        await loadRecommendations(undefined, applications);
       } catch {
-        setHistoryError(true);
+        if (activeRef.current) setRecommendationsError(true);
       }
-    } else setHistoryError(false);
-    setRecommendations((current) => completedJobPostingId === undefined
-      ? jobs
-      : replaceCompletedRecommendationSlot(current, jobs, completedJobPostingId));
-    setRecommendationsError(false);
-  }, []);
+    },
+    [loadRecommendations],
+  );
 
   useEffect(() => {
     let isActive = true;
+    activeRef.current = true;
 
     const loadInitialRecommendations = async () => {
       try {
@@ -1518,12 +1651,19 @@ function StudentMatchingLayout() {
 
     return () => {
       isActive = false;
+      activeRef.current = false;
     };
   }, [loadRecommendations]);
 
   const refreshRecommendations = async (completedJobPostingId?: number) => {
+    const session = getAuthSessionVersion();
     try {
+      await recommendationRequestRef.current?.catch(() => {});
+      if (!activeRef.current || getAuthSessionVersion() !== session)
+        return false;
       await studentDataSource.refreshRecommendations();
+      if (!activeRef.current || getAuthSessionVersion() !== session)
+        return false;
       await loadRecommendations(completedJobPostingId);
       return true;
     } catch (error) {
@@ -1541,10 +1681,16 @@ function StudentMatchingLayout() {
       try {
         await loadRecommendations();
       } catch (error) {
-        if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
-        try { await studentDataSource.createRecommendations(); }
-        catch (creationError) {
-          if (!axios.isAxiosError(creationError) || creationError.response?.status !== 409) throw creationError;
+        if (!axios.isAxiosError(error) || error.response?.status !== 404)
+          throw error;
+        try {
+          await studentDataSource.createRecommendations();
+        } catch (creationError) {
+          if (
+            !axios.isAxiosError(creationError) ||
+            creationError.response?.status !== 409
+          )
+            throw creationError;
         }
         await loadRecommendations();
       }
@@ -1567,6 +1713,12 @@ function StudentMatchingLayout() {
           recommendations,
           refreshRecommendations,
           reloadRecommendations,
+          checkRecommendationUpdates,
+          isRefreshNoticeOpen,
+          dismissRefreshNotice: () => {
+            dismissRecommendationRefreshNotice(getAuthSessionVersion());
+            setIsRefreshNoticeOpen(false);
+          },
         } satisfies StudentMatchingRouteContext
       }
     />
@@ -1584,6 +1736,9 @@ function StudentMatchingRoute() {
     recommendations,
     refreshRecommendations,
     reloadRecommendations,
+    checkRecommendationUpdates,
+    isRefreshNoticeOpen,
+    dismissRefreshNotice,
   } = useOutletContext<StudentMatchingRouteContext>();
 
   useEffect(() => {
@@ -1613,6 +1768,9 @@ function StudentMatchingRoute() {
       recommendationsError={recommendationsError}
       historyError={historyError}
       onRetryRecommendations={reloadRecommendations}
+      isRefreshNoticeOpen={isRefreshNoticeOpen}
+      onDismissRefreshNotice={dismissRefreshNotice}
+      onApplicationsUpdated={checkRecommendationUpdates}
       onApplicationSubmit={async (job, desiredStartDate) => {
         if (
           job.recommendationId === undefined ||
@@ -3019,8 +3177,11 @@ function StudentMatchingConditionRoute() {
         return true;
       }}
       onRefresh={async () => {
+        const session = getAuthSessionVersion();
         try {
           await studentDataSource.refreshRecommendations();
+          if (getAuthSessionVersion() !== session) return false;
+          markMatchingConditionsRefreshed(session);
           navigate('/student/matching');
           return true;
         } catch {
