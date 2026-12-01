@@ -17,13 +17,11 @@ type EntryStep = 'start' | 'language' | 'socialLogin';
 type Language = 'en' | 'ko';
 
 type StudentEntryOnboardingPageProps = {
-  onEmailLogin?: () => void;
   onStart?: (provider: SocialProvider) => void;
 };
 
 /** Renders the Student onboarding entry, language selection, and social login flow. */
 export default function StudentEntryOnboardingPage({
-  onEmailLogin,
   onStart,
 }: StudentEntryOnboardingPageProps) {
   const { i18n, t } = useTranslation();
@@ -205,13 +203,6 @@ export default function StudentEntryOnboardingPage({
               className="pointer-events-none absolute top-[18.3px] left-[27.28%] size-[21px]"
               src={kakaoIcon}
             />
-          </button>
-          <button
-            className="h-[57px] rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-black"
-            type="button"
-            onClick={onEmailLogin}
-          >
-            {t('entry.email')}
           </button>
         </div>
       </section>

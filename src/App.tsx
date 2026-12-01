@@ -53,10 +53,8 @@ import {
 } from './api/student/studentRegistrationRenewal';
 import LandingPage from './pages/LandingPage';
 import {
-  loginStudent,
   logoutStudent,
   refreshAccessToken,
-  signupStudent,
   getMyTermAgreements,
   updateMyTermAgreements,
 } from './api/student';
@@ -131,8 +129,6 @@ import { EmployerTermsPage, EmployerTermDetailPage } from './pages/employer/Empl
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentApplicationDetailPage from './pages/student/StudentApplicationDetailPage';
 import StudentHiringCompletePage from './pages/student/StudentHiringCompletePage';
-import StudentEmailLoginPage from './pages/student/StudentEmailLoginPage';
-import StudentEmailSignupPage from './pages/student/StudentEmailSignupPage';
 import StudentEntryOnboardingPage from './pages/student/StudentEntryOnboardingPage';
 import StudentCustomerCenterPage from './pages/student/StudentCustomerCenterPage';
 import StudentDeveloperInquiryPage from './pages/student/StudentDeveloperInquiryPage';
@@ -678,7 +674,7 @@ function StudentSessionBootstrap() {
         state={{
           from: `${location.pathname}${location.search}${location.hash}`,
         }}
-        to="/student/login"
+        to="/student/entry"
       />
     );
   }
@@ -805,7 +801,7 @@ function StudentSocialAuthCallback() {
               ? t('studentSocialAuth.withdrawn')
               : t('studentSocialAuth.failed'),
         );
-        navigate(wasDemo ? '/student/demo/onboarding' : '/student/login', { replace: true });
+        navigate(wasDemo ? '/student/demo/onboarding' : '/student/entry', { replace: true });
       }
     };
 
@@ -819,93 +815,11 @@ function StudentSocialAuthCallback() {
 }
 
 function StudentEntryRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <StudentEntryOnboardingPage
-      onEmailLogin={() => navigate('/student/login')}
-      onStart={startStudentSocialLogin}
-    />
-  );
-}
-
-function StudentLoginRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <StudentEmailLoginPage
-      onBack={() => navigate('/student/entry')}
-      onLogin={async (request) => {
-        clearStudentSocialSignup();
-        if (IS_DEMO_MODE) {
-          navigate('/student/home');
-          return;
-        }
-
-        const response = await loginStudent(request);
-        if (response.role !== 'STUDENT') {
-          throw new Error('유학생 계정으로 로그인해 주세요.');
-        }
-
-        setAccessToken(response.accessToken);
-
-        const onboarding = await getOnboardingStatus();
-        if (onboarding.role !== 'STUDENT') {
-          throw new Error('유학생 온보딩 상태를 확인할 수 없습니다.');
-        }
-
-        if (onboarding.status === 'REQUIRED') {
-          navigate('/student/onboarding');
-        } else if (onboarding.status === 'COMPLETED') {
-          navigate('/student/home');
-        } else if (
-          onboarding.status === 'NOT_APPLICABLE' &&
-          onboarding.nextStep === 'EXISTING_FLOW'
-        ) {
-          try {
-            await studentDataSource.getProfile();
-            navigate('/student/home');
-          } catch (error) {
-            if (axios.isAxiosError(error) && error.response?.status === 404) {
-              navigate('/student/onboarding');
-            } else {
-              throw error;
-            }
-          }
-        } else {
-          throw new Error('유학생 온보딩 상태를 확인할 수 없습니다.');
-        }
-      }}
-      onSignup={() => navigate('/student/signup')}
-      onSocialLogin={startStudentSocialLogin}
-    />
-  );
-}
-
-function StudentSignupRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <StudentEmailSignupPage
-      onBack={() => navigate('/student/login')}
-      onSignup={async (request) => {
-        clearStudentSocialSignup();
-        if (IS_DEMO_MODE) {
-          navigate('/student/onboarding/terms');
-          return;
-        }
-
-        const { accessToken } = await signupStudent(request);
-        setAccessToken(accessToken);
-        navigate('/student/onboarding/terms');
-      }}
-    />
-  );
+  return <StudentEntryOnboardingPage onStart={startStudentSocialLogin} />;
 }
 
 function StudentTermsAgreementRoute() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [isSocialSignup] = useState(hasStudentSocialSignup);
   const [socialTerms, setSocialTerms] = useState<SocialSignupTerm[] | null>(
     null,
@@ -940,7 +854,7 @@ function StudentTermsAgreementRoute() {
             ? '이미 가입된 계정이에요. 다시 로그인해 주세요.'
             : '가입 정보가 만료되었어요. 다시 로그인해 주세요.'),
       );
-      navigate('/student/login', { replace: true });
+      navigate('/student/entry', { replace: true });
       return true;
     },
     [navigate],
@@ -972,12 +886,6 @@ function StudentTermsAgreementRoute() {
       isActive = false;
     };
   }, [isSocialSignup, termsLoadAttempt, handleSocialSessionError]);
-
-  const cameFromStudentEntry =
-    typeof location.state === 'object' &&
-    location.state !== null &&
-    'fromStudentEntry' in location.state &&
-    location.state.fromStudentEntry === true;
 
   const mappedSocialTerms = socialTerms
     ? mapStudentSocialTerms(socialTerms)
@@ -1038,9 +946,7 @@ function StudentTermsAgreementRoute() {
         ?.filter((term) => term.isRequired)
         .map((term) => term.agreementId)}
       initialAgreements={initialAgreements}
-      onBack={() =>
-        navigate(cameFromStudentEntry ? '/student/entry' : '/student/signup')
-      }
+      onBack={() => navigate('/student/entry')}
       onContinue={async (agreements) => {
         if (isSocialSignup && mappedSocialTerms) {
           if (isSocialSignupPending.current) return;
@@ -1181,7 +1087,7 @@ function StudentOnboardingRoute({
       : undefined;
 
   if (isDemoRegistrationStep && !hasStudentSocialSignup()) {
-    return <Navigate replace to="/student/login" />;
+    return <Navigate replace to="/student/entry" />;
   }
   if (isDemoRegistrationStep && !demoRegistration) {
     return <Navigate replace to="/student/onboarding/terms" />;
@@ -1208,7 +1114,7 @@ function StudentOnboardingRoute({
         }
         onSessionExpired={() => {
           clearStudentSocialSignup();
-          navigate('/student/login', { replace: true });
+          navigate('/student/entry', { replace: true });
         }}
       />
     );
@@ -1230,7 +1136,7 @@ function StudentOnboardingRoute({
       }
       onSocialSignupExpired={() => {
         clearStudentSocialSignup();
-        navigate('/student/login', { replace: true });
+        navigate('/student/entry', { replace: true });
       }}
       onSocialSignupComplete={async (response) => {
         clearStudentSocialSignup();
@@ -1238,7 +1144,7 @@ function StudentOnboardingRoute({
           window.alert(
             '유학생 계정 정보를 확인하지 못했어요. 다시 로그인해 주세요.',
           );
-          navigate('/student/login', { replace: true });
+          navigate('/student/entry', { replace: true });
           return;
         }
         setAccessToken(response.accessToken);
@@ -1277,7 +1183,7 @@ function StudentOnboardingRoute({
           window.alert(
             '계정은 생성되었지만 온보딩 상태를 확인하지 못했어요. 다시 로그인해 주세요.',
           );
-          navigate('/student/login', { replace: true });
+          navigate('/student/entry', { replace: true });
         }
       }}
       onBack={() =>
@@ -2418,7 +2324,7 @@ function StudentMyRoute() {
       clearStudentSocialSignup();
       clearPendingStudentSocialLogin();
       clearTemporaryOnboardingDemo();
-      navigate('/student/login', { replace: true });
+      navigate('/student/entry', { replace: true });
     } catch {
       setLogoutError(t('studentLogout.error'));
       isLogoutPending.current = false;
@@ -3466,8 +3372,8 @@ function App() {
           <Route element={<StudentSessionBootstrap />}>
             <Route path="/student" element={<StudentSplashRoute />} />
             <Route path="/student/entry" element={<StudentEntryRoute />} />
-            <Route path="/student/login" element={<StudentLoginRoute />} />
-            <Route path="/student/signup" element={<StudentSignupRoute />} />
+            <Route path="/student/login" element={<Navigate replace to="/student/entry" />} />
+            <Route path="/student/signup" element={<Navigate replace to="/student/entry" />} />
             <Route
               path="/student/onboarding/terms"
               element={<StudentTermsAgreementRoute />}
