@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import backIcon from '../../assets/icons/student/terms-privacy-back.svg';
@@ -17,6 +17,8 @@ import type { SocialProvider } from '../../types/auth';
 type EntryStep = 'start' | 'language' | 'socialLogin';
 type Language = 'en' | 'ko';
 
+const ENTRY_AUTO_ADVANCE_DELAY_MS = 1_000;
+
 type StudentEntryOnboardingPageProps = {
   initialStep?: EntryStep;
   onStart?: (provider: SocialProvider) => void;
@@ -34,6 +36,18 @@ export default function StudentEntryOnboardingPage({
     i18n.resolvedLanguage === 'en' ? 'en' : 'ko',
   );
   const [isEmployerNoticeOpen, setIsEmployerNoticeOpen] = useState(false);
+
+  useEffect(() => {
+    if (entryStep !== 'start') return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      setEntryStep((currentStep) =>
+        currentStep === 'start' ? 'language' : currentStep,
+      );
+    }, ENTRY_AUTO_ADVANCE_DELAY_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [entryStep]);
 
   const handleStart = () => {
     setEntryStep('language');
