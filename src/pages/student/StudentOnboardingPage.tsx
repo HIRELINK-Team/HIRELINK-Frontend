@@ -989,6 +989,9 @@ export default function StudentOnboardingPage({
           values={alienRegistrationBackValues}
         />
         <AlienRegistrationValidationModal
+          onClose={
+            isExpired ? () => setStep('alienRegistrationBackInfo') : undefined
+          }
           onUploadPdf={
             isExpired ? () => setStep('alienRegistrationBUpload') : undefined
           }

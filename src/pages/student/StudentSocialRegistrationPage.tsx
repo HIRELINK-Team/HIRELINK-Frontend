@@ -303,6 +303,7 @@ export default function StudentSocialRegistrationPage({
         />
         <AlienRegistrationValidationModal
           type={step === 'expired' ? 'expired' : 'invalid'}
+          onClose={step === 'expired' ? () => setStep('backInfo') : undefined}
           expirationDate={backValues.expirationDate}
           onRetry={restartFront}
           onUploadPdf={() => {
