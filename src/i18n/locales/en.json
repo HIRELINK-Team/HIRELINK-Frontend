@@ -12,8 +12,7 @@
     "korean": "한국어",
     "employer": "Are you an employer?",
     "google": "Continue with Google",
-    "kakao": "Continue with Kakao",
-    "email": "Continue with email"
+    "kakao": "Continue with Kakao"
   },
   "home": {
     "resource": {"profile": "Profile", "recommendations": "Recommendations", "preferences": "Matching preferences", "applications": "Applications"},

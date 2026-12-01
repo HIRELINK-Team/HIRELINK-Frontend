@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import backIcon from '../../assets/icons/student/terms-privacy-back.svg';
+import socialBackIcon from '../../assets/icons/student/entry-social-back.svg';
 import socialLoginIllustration from '../../assets/images/student/entry/figma-social-background.png';
 import googleIcon from '../../assets/images/student/entry/figma-social-google.png';
 import kakaoIcon from '../../assets/images/student/entry/figma-social-kakao.png';
@@ -153,6 +154,15 @@ export default function StudentEntryOnboardingPage({
         src={socialLoginIllustration}
       />
 
+      <button
+        aria-label={t('common.back')}
+        className="absolute top-[max(calc(env(safe-area-inset-top)+0.5rem),min(61px,7.23dvh))] left-[14px] z-10 grid size-8 place-items-center border-0 bg-transparent p-0"
+        type="button"
+        onClick={() => setEntryStep('language')}
+      >
+        <img alt="" src={socialBackIcon} />
+      </button>
+
       <img
         alt=""
         className="pointer-events-none absolute top-[clamp(110px,19.55dvh,165px)] left-[calc(50%-103px)] z-10 size-[42px]"
@@ -164,18 +174,18 @@ export default function StudentEntryOnboardingPage({
         src={socialLoginWordmark}
       />
 
-      <section className="absolute right-0 bottom-0 left-0 z-10 h-[298px] overflow-hidden rounded-t-[30px] bg-[#F5F5F5] px-6 pt-6 shadow-[0_-6px_20px_rgba(0,0,0,0.05)]">
+      <section className="absolute right-0 bottom-0 left-0 z-10 h-[290px] overflow-hidden rounded-t-[30px] bg-[#F5F5F5] px-6 pt-10 shadow-[0_-6px_20px_rgba(0,0,0,0.05)]">
         <button
-          className="mx-auto block border-0 bg-transparent p-0 text-[15px] leading-normal underline"
+          className="mx-auto block border-0 bg-transparent p-0 text-[15px] leading-[18px] underline"
           type="button"
           onClick={() => setIsEmployerNoticeOpen(true)}
         >
           {t('entry.employer')}
         </button>
 
-        <div className="mt-5 grid gap-[14px]">
+        <div className="mt-[39px] grid gap-[13px]">
           <button
-            className="relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-black"
+            className="relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20]"
             type="button"
             onClick={() => onStart?.('google')}
           >
@@ -191,7 +201,7 @@ export default function StudentEntryOnboardingPage({
             </span>
           </button>
           <button
-            className="relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-black"
+            className="relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20]"
             type="button"
             onClick={() => onStart?.('kakao')}
           >
