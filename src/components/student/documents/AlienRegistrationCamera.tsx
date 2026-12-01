@@ -182,7 +182,7 @@ export function AlienRegistrationCamera({
       </section>
 
       <DocumentCaptureActions
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         className="mt-auto shrink-0 pt-6 [@media(max-height:700px)]:pt-3"
         isTakePhotoDisabled={
           !isCameraReady || isCapturing || Boolean(cameraError)

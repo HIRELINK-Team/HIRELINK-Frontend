@@ -447,16 +447,18 @@ function StudentDocumentManagementContent({
     }
   };
   const validateRenewalFile = (file: File, pdf = false) => {
+    if (file.size > 5 * 1024 * 1024)
+      throw new Error('파일 크기는 5MB 이하여야 해요.');
     if (
-      !(pdf ? ['application/pdf'] : ['image/jpeg', 'image/png']).includes(
-        file.type,
-      ) ||
-      file.size > 5 * 1024 * 1024
+      !(pdf
+        ? ['application/pdf']
+        : ['image/jpeg', 'image/png', 'image/webp']
+      ).includes(file.type)
     )
       throw new Error(
         pdf
-          ? '5MB 이하 PDF 파일을 선택해 주세요.'
-          : '5MB 이하 JPG 또는 PNG 파일을 선택해 주세요.',
+          ? 'PDF 파일을 선택해 주세요.'
+          : 'JPG, PNG 또는 WEBP 파일을 선택해 주세요.',
       );
   };
   const uploadFront = (file: File) =>

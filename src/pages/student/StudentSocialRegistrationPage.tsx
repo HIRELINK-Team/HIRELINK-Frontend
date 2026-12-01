@@ -80,16 +80,19 @@ export default function StudentSocialRegistrationPage({
 
   const handleFile = async (file: File, side: 'front' | 'back' | 'pdf') => {
     if (demoResponse || isPending.current) return;
+    if (file.size > 5 * 1024 * 1024) {
+      window.alert('파일 크기는 5MB 이하여야 해요.');
+      return;
+    }
     if (
-      file.size > 5 * 1024 * 1024 ||
-      (side === 'pdf'
+      side === 'pdf'
         ? file.type !== 'application/pdf'
-        : !['image/jpeg', 'image/png'].includes(file.type))
+        : !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
     ) {
       window.alert(
         side === 'pdf'
-          ? '5MB 이하의 PDF 파일을 선택해 주세요.'
-          : '5MB 이하의 JPG 또는 PNG 파일을 선택해 주세요.',
+          ? 'PDF 파일을 선택해 주세요.'
+          : 'JPG, PNG 또는 WEBP 파일을 선택해 주세요.',
       );
       return;
     }
