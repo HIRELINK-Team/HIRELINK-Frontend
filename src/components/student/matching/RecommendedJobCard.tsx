@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import timerActiveIcon from '../../../assets/icons/student/matching/timer-active.svg';
+import timerInactiveIcon from '../../../assets/icons/student/matching/timer-inactive.svg';
 import type { StudentApplication } from '../../../types/studentApplication';
 import type {
   RecommendedJob,
@@ -46,8 +47,10 @@ function formatRemainingTime(deadline: string, currentTime: number | null) {
 
 function ResponseDeadlineTimer({
   application,
+  hasApplied,
 }: {
   application?: RecommendationApplication;
+  hasApplied: boolean;
 }) {
   const deadline =
     application?.status === 'WAITING_RESPONSE'
@@ -67,15 +70,20 @@ function ResponseDeadlineTimer({
     return () => window.clearInterval(intervalId);
   }, [deadline]);
 
-  const label = deadline ? formatRemainingTime(deadline, currentTime) : null;
-  if (!label) return null;
+  // Before applying, display the response window, not a fabricated countdown.
+  const label = hasApplied
+    ? ((deadline ? formatRemainingTime(deadline, currentTime) : null) ??
+      '--:--')
+    : '24:00';
 
   return (
-    <div className="flex h-[30px] items-center gap-[6px] whitespace-nowrap text-[#009376]">
+    <div
+      className={`flex h-[30px] shrink-0 items-center gap-[6px] whitespace-nowrap ${hasApplied ? 'text-[#009376]' : 'text-[#909597]'}`}
+    >
       <img
         alt=""
         className="block h-[19px] w-[19px] shrink-0"
-        src={timerActiveIcon}
+        src={hasApplied ? timerActiveIcon : timerInactiveIcon}
       />
       <span className="text-[20px] leading-[1.5] font-semibold tabular-nums">
         {label}
@@ -97,7 +105,10 @@ export function RecommendedJobCard({
   showApplyButton = false,
 }: RecommendedJobCardProps) {
   const { t } = useTranslation();
-  const isExpanded = isSelected || isOffer;
+  const isExpanded = isSelected;
+  const applicationStatus = application?.status ?? job.applicationStatus;
+  const hasApplied =
+    applicationStatus === 'WAITING_RESPONSE' || applicationStatus === 'OFFERED';
 
   return (
     <article
@@ -108,16 +119,19 @@ export function RecommendedJobCard({
         isSelected
           ? 'border-[1.5px] border-[#00B894] px-[22.5px] pt-[19.5px]'
           : 'border border-transparent'
-      } ${isOffer ? 'cursor-default' : 'cursor-pointer'}`}
-      onClick={() => {
-        if (!isOffer) onCardClick?.(job);
-      }}
+      } cursor-pointer`}
+      onClick={() => onCardClick?.(job)}
     >
       <div className="flex min-w-0 items-start justify-between gap-3">
         <h2 className="m-0 min-w-0 truncate text-[20px] leading-[1.5] font-semibold tracking-[-0.02em]">
           {job.companyName}
         </h2>
-        <ResponseDeadlineTimer application={application} />
+        {applicationStatus !== 'ENDED' && applicationStatus !== 'COMPLETED' && (
+          <ResponseDeadlineTimer
+            application={application}
+            hasApplied={hasApplied}
+          />
+        )}
       </div>
 
       <p className="mt-[1px] mb-0 text-[15px] leading-[1.5] whitespace-nowrap">
@@ -143,13 +157,16 @@ export function RecommendedJobCard({
         </button>
       </div>
 
-      {isOffer ? (
+      {isSelected && isOffer ? (
         <div className="absolute right-[23px] bottom-[19px] left-[23px] grid h-[50px] grid-cols-2 gap-[7px]">
           <button
             className="rounded-[15px] border-0 bg-[#B8EBDD] text-[17px] leading-[1.5] font-medium text-[#006E59] disabled:opacity-60"
             disabled={isSubmitting}
             type="button"
-            onClick={() => onOfferAction?.('decline')}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOfferAction?.('decline');
+            }}
           >
             {t('common.decline')}
           </button>
@@ -157,7 +174,10 @@ export function RecommendedJobCard({
             className="rounded-[15px] border-0 bg-[#00B894] text-[17px] leading-[1.5] font-medium text-[#F5F5F5] disabled:opacity-60"
             disabled={isSubmitting}
             type="button"
-            onClick={() => onOfferAction?.('accept')}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOfferAction?.('accept');
+            }}
           >
             {t('common.accept')}
           </button>
@@ -172,6 +192,21 @@ export function RecommendedJobCard({
           }}
         >
           {t('common.apply')}
+        </button>
+      ) : isSelected ? (
+        <button
+          className="absolute right-[22.5px] bottom-[16.5px] left-[22.5px] h-[51px] rounded-[15px] border-0 bg-[#909597] text-[17px] leading-[1.5] font-medium text-[#F5F5F5]"
+          disabled
+          type="button"
+        >
+          {t(
+            applicationStatus === 'WAITING_RESPONSE' ||
+              applicationStatus === 'OFFERED'
+              ? 'matching.applicationCompleteStatus'
+              : applicationStatus === 'ENDED'
+                ? 'matching.applicationEndedStatus'
+                : 'matching.applicationUnavailableStatus',
+          )}
         </button>
       ) : null}
     </article>

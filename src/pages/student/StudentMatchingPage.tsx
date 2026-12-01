@@ -13,12 +13,17 @@ import { ApplicationConfirmationStep } from '../../components/student/matching/A
 import { ApplicationCompleteStep } from '../../components/student/matching/ApplicationCompleteStep';
 import { RecommendationRefreshModal } from '../../components/student/matching/RecommendationRefreshModal';
 import { ResidenceExpiredModal } from '../../components/student/matching/ResidenceExpiredModal';
+import { EmploymentOfferModal } from '../../components/student/matching/EmploymentOfferModal';
+import { EmploymentPopups } from '../../components/student/notifications/EmploymentPopups';
+import { getAuthSessionVersion } from '../../api/accessToken';
 import { WorkStartDateStep } from '../../components/student/matching/WorkStartDateStep';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
 import type { StudentNavigationTab } from '../../types/studentHome';
 import type {
   CreateStudentApplicationResponse,
   StudentApplication,
+  AcceptStudentEmploymentOfferResponse,
+  RejectStudentEmploymentOfferResponse,
 } from '../../types/studentApplication';
 import type {
   RecommendedJob,
@@ -59,8 +64,9 @@ type RecommendationApplication = Pick<
     >
   >;
 
-type PendingOfferApplication = RecommendationApplication &
-  Pick<
+type PendingOfferApplication = RecommendationApplication & {
+  offerId: number;
+} & Pick<
     StudentApplication,
     | 'jobTitle'
     | 'workplaceName'
@@ -79,7 +85,7 @@ function getRecommendationKey(job: RecommendedJob) {
   return String(job.recommendationId ?? job.id);
 }
 
-function getWaitingApplicationForRecommendation(
+function getApplicationForRecommendation(
   applications: readonly RecommendationApplication[],
   jobPostingId: string | number | undefined,
 ) {
@@ -89,11 +95,15 @@ function getWaitingApplicationForRecommendation(
   return applications
     .filter(
       (application) =>
-        application.status === 'WAITING_RESPONSE' &&
         getJobPostingIdKey(application.jobPostingId) === jobPostingIdKey,
     )
     .reduce<RecommendationApplication | undefined>((latest, application) => {
       if (!latest) return application;
+
+      if (application.status === 'COMPLETED') return application;
+      if (latest.status === 'COMPLETED') return latest;
+      if (isPendingOfferApplication(application)) return application;
+      if (isPendingOfferApplication(latest)) return latest;
 
       return (application.employerResponseDeadline
         ? new Date(application.employerResponseDeadline).getTime()
@@ -114,6 +124,8 @@ function isPendingOfferApplication(
     application.offerStatus === 'PENDING' &&
     application.offerId !== null &&
     application.offerId !== undefined &&
+    Number.isSafeInteger(application.offerId) &&
+    application.offerId > 0 &&
     typeof application.jobTitle === 'string' &&
     typeof application.workplaceName === 'string' &&
     application.wageType !== undefined &&
@@ -136,6 +148,7 @@ function mapOfferApplicationToRecommendedJob(
   );
 
   return {
+    ...recommendation,
     applicationId: application.applicationId,
     applicationStatus: 'OFFERED',
     countdownLabel: '',
@@ -149,7 +162,7 @@ function mapOfferApplicationToRecommendedJob(
       metrics: [{ label: '급여', value: wageLabel }],
       tags: [],
     },
-    id: `offer:${application.applicationId}`,
+    id: recommendation?.id ?? `offer:${application.applicationId}`,
     isCountdownActive: false,
     jobPostingId: application.jobPostingId,
     matchDescription: formatMatchingSummary(
@@ -183,8 +196,14 @@ type StudentMatchingPageProps = {
   onOfferAction?: (
     offerId: number,
     action: 'accept' | 'decline',
-  ) => Promise<StudentApplication[] | null>;
-  onRecommendationRefresh?: () => Promise<boolean>;
+  ) => Promise<
+    | AcceptStudentEmploymentOfferResponse
+    | RejectStudentEmploymentOfferResponse
+    | null
+  >;
+  onRecommendationRefresh?: (
+    completedJobPostingId?: number,
+  ) => Promise<boolean>;
   onResidenceUpdate?: () => void;
   onTabChange?: (tab: StudentNavigationTab) => void;
   onViewChange?: (
@@ -242,36 +261,69 @@ export default function StudentMatchingPage({
   );
   const [applicationsError, setApplicationsError] = useState(false);
   const [applicationsAttempt, setApplicationsAttempt] = useState(0);
+  const [applicationsPollVersion, setApplicationsPollVersion] = useState(0);
   const selectedJobRef = useRef<RecommendedJob | null>(initialSelectedJob);
   const latestRecommendationIdsRef = useRef<Set<number>>(new Set());
   const pendingApplicationIdsRef = useRef<Set<number>>(new Set());
   const isOfferActionSubmittingRef = useRef(false);
   const isApplicationPreparingRef = useRef(false);
-  const recommendedJobs = recommendations.slice(0, MAX_RECOMMENDED_JOBS);
-  const offeredApplication = applications.find(isPendingOfferApplication);
-  const offeredJob = offeredApplication
-    ? mapOfferApplicationToRecommendedJob(
-        offeredApplication,
-        recommendations.find(
-          (job) =>
-            getJobPostingIdKey(job.jobPostingId) ===
-            getJobPostingIdKey(offeredApplication.jobPostingId),
-        ),
-        t,
+  const applicationsRevisionRef = useRef(0);
+  const [dismissedDemoOfferIds, setDismissedDemoOfferIds] = useState<number[]>(
+    [],
+  );
+  const recommendedJobs = recommendations
+    .filter((job) => {
+      const application = getApplicationForRecommendation(
+        applications,
+        job.jobPostingId,
+      );
+      return (application?.status ?? job.applicationStatus) !== 'COMPLETED';
+    })
+    .map((job) => {
+      const application = getApplicationForRecommendation(
+        applications,
+        job.jobPostingId,
+      );
+      return application
+        ? {
+            ...job,
+            applicationId: application.applicationId,
+            applicationStatus: application.status,
+            showsApplyButton: false,
+          }
+        : job;
+    });
+  const pendingOffers = applications.filter(isPendingOfferApplication);
+  const displayedJobs = recommendedJobs.slice(0, MAX_RECOMMENDED_JOBS);
+  for (const application of pendingOffers) {
+    if (
+      displayedJobs.some(
+        (job) =>
+          getJobPostingIdKey(job.jobPostingId) ===
+          getJobPostingIdKey(application.jobPostingId),
       )
-    : null;
-  const displayedJobs = offeredJob
-    ? [
-        ...recommendedJobs
-          .filter(
-            (job) =>
-              getJobPostingIdKey(job.jobPostingId) !==
-              getJobPostingIdKey(offeredJob.jobPostingId),
-          )
-          .slice(0, 1),
-        offeredJob,
-      ]
-    : recommendedJobs;
+    )
+      continue;
+    const offerJob = mapOfferApplicationToRecommendedJob(
+      application,
+      undefined,
+      t,
+    );
+    if (displayedJobs.length < MAX_RECOMMENDED_JOBS)
+      displayedJobs.push(offerJob);
+    else {
+      const index = displayedJobs.findLastIndex(
+        (job) =>
+          !pendingOffers.some(
+            (offer) => offer.jobPostingId === job.jobPostingId,
+          ),
+      );
+      if (index >= 0) displayedJobs.splice(index, 1, offerJob);
+    }
+  }
+  const demoOffer = pendingOffers.find(
+    (application) => !dismissedDemoOfferIds.includes(application.offerId),
+  );
   const isResidenceExpired = hasResidenceExpired(
     studentProfile?.stayExpirationDate,
   );
@@ -292,7 +344,9 @@ export default function StudentMatchingPage({
     if (!currentSelectedJob) return;
 
     const latestSelectedJob = recommendations.find(
-      (job) => job.recommendationId === currentSelectedJob.recommendationId,
+      (job) =>
+        getJobPostingIdKey(job.jobPostingId) ===
+        getJobPostingIdKey(currentSelectedJob.jobPostingId),
     );
 
     if (!latestSelectedJob) {
@@ -320,26 +374,13 @@ export default function StudentMatchingPage({
       }
 
       isApplicationsRequestInFlight = true;
+      const revision = applicationsRevisionRef.current;
 
       try {
         const response = await studentDataSource.getApplications();
-        if (!isActive) return;
+        if (!isActive || revision !== applicationsRevisionRef.current) return;
         setApplicationsError(false);
-
-        const pendingOffer = response.applications.find(
-          isPendingOfferApplication,
-        );
-        if (pendingOffer) {
-          setMatchingView((currentView) =>
-            currentView === 'result' || currentView === 'offer'
-              ? 'offer'
-              : currentView,
-          );
-        } else if (!pendingOffer) {
-          setMatchingView((currentView) =>
-            currentView === 'offer' ? 'result' : currentView,
-          );
-        }
+        setApplicationsPollVersion((value) => value + 1);
 
         setApplications((currentApplications) => {
           const serverApplicationIds = new Set(
@@ -440,7 +481,12 @@ export default function StudentMatchingPage({
   };
 
   const handleApply = async (job: RecommendedJob) => {
-    if (isApplicationPreparingRef.current) return;
+    if (
+      isApplicationPreparingRef.current ||
+      !job.showsApplyButton ||
+      getApplicationForRecommendation(applications, job.jobPostingId)
+    )
+      return;
     isApplicationPreparingRef.current = true;
     try {
       // 목록에는 근무 시작일이 없으므로 바로 지원하는 경우에도 기존 상세 조회를 재사용한다.
@@ -553,31 +599,62 @@ export default function StudentMatchingPage({
     onTabChange?.('home');
   };
 
-  const handleOfferAction = async (action: 'accept' | 'decline') => {
+  const handleOfferAction = async (
+    job: RecommendedJob,
+    action: 'accept' | 'decline',
+  ) => {
+    const offeredApplication = pendingOffers.find(
+      (application) =>
+        getJobPostingIdKey(application.jobPostingId) ===
+        getJobPostingIdKey(job.jobPostingId),
+    );
     if (
       !offeredApplication ||
       offeredApplication.offerId === null ||
       offeredApplication.offerId === undefined ||
-      isOfferActionSubmitting
+      isOfferActionSubmittingRef.current
     ) {
       return;
     }
 
     setIsOfferActionSubmitting(true);
     isOfferActionSubmittingRef.current = true;
+    applicationsRevisionRef.current += 1;
 
     try {
-      const nextApplications = onOfferAction
+      const response = onOfferAction
         ? await onOfferAction(offeredApplication.offerId, action)
         : null;
 
-      if (!nextApplications) return;
+      if (!response) return;
 
-      setApplications(nextApplications);
+      // Keep the API-confirmed state while polling catches up (ENDED is omitted by default).
+      pendingApplicationIdsRef.current.add(response.applicationId);
+      setApplications((current) =>
+        current.map((application) =>
+          application.applicationId === response.applicationId
+            ? {
+                ...application,
+                status: response.applicationStatus,
+                offerStatus: response.offerStatus,
+                employerResponseDeadline: null,
+                studentResponseDeadline: null,
+              }
+            : application,
+        ),
+      );
+      setExpandedRecommendationKey(null);
+      setSelectedJob(null);
       setMatchingView('result');
+      if (response.applicationStatus === 'COMPLETED') {
+        setIsRefreshPopupOpen(false);
+        await onRecommendationRefresh?.(offeredApplication.jobPostingId);
+      }
     } finally {
+      applicationsRevisionRef.current += 1;
       isOfferActionSubmittingRef.current = false;
       setIsOfferActionSubmitting(false);
+      setApplicationsAttempt((value) => value + 1);
     }
   };
 
@@ -711,17 +788,19 @@ export default function StudentMatchingPage({
           </div>
         )}
         {displayedJobs.map((job) => {
-          const isOffer = offeredJob?.id === job.id;
-          const application = isOffer
-            ? offeredApplication
-            : getWaitingApplicationForRecommendation(
-                applications,
-                job.jobPostingId,
-              );
+          const application = getApplicationForRecommendation(
+            applications,
+            job.jobPostingId,
+          );
+          const isOffer =
+            application !== undefined && isPendingOfferApplication(application);
           const isSelected =
             expandedRecommendationKey === getRecommendationKey(job);
           const showApplyButton =
-            job.showsApplyButton && application === undefined;
+            job.showsApplyButton &&
+            application === undefined &&
+            !historyError &&
+            !applicationsError;
 
           return (
             <RecommendedJobCard
@@ -734,7 +813,7 @@ export default function StudentMatchingPage({
               onApply={handleApply}
               onCardClick={handleCardClick}
               onDetailClick={handleDetailClick}
-              onOfferAction={(action) => void handleOfferAction(action)}
+              onOfferAction={(action) => void handleOfferAction(job, action)}
               showApplyButton={showApplyButton}
             />
           );
@@ -747,6 +826,30 @@ export default function StudentMatchingPage({
         isFixed={isBottomNavigationFixed}
         onTabChange={handleTabChange}
       />
+      {!isResidenceExpired &&
+        !isRefreshPopupOpen &&
+        (matchingView === 'result' || matchingView === 'offer') &&
+        pendingOffers.length > 0 &&
+        (IS_DEMO_MODE ? (
+          demoOffer && (
+            <EmploymentOfferModal
+              companyName={demoOffer.workplaceName}
+              jobTitle={demoOffer.jobTitle}
+              onClose={() =>
+                setDismissedDemoOfferIds((current) => [
+                  ...current,
+                  demoOffer.offerId,
+                ])
+              }
+            />
+          )
+        ) : (
+          <EmploymentPopups
+            session={getAuthSessionVersion()}
+            offerApplications={pendingOffers}
+            reloadKey={applicationsPollVersion}
+          />
+        ))}
       {matchingView === 'result' && isRefreshPopupOpen ? (
         <RecommendationRefreshModal
           isSubmitting={isRecommendationRefreshing}
