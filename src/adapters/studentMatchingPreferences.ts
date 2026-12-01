@@ -1,3 +1,7 @@
+import {
+  isValidWorkLocation,
+  roundCoordinateForRequest,
+} from '../utils/workLocation';
 import type { IndustryId } from '../types/industry';
 import type { MatchingPriorityId } from '../types/matchingPriority';
 import type {
@@ -189,7 +193,7 @@ export function mapWorkLocationToUpdateRequest(
   const locationName = workLocation.address.trim();
 
   if (
-    !locationName ||
+    !isValidWorkLocation(workLocation) ||
     workLocation.latitude === undefined ||
     workLocation.longitude === undefined
   )
@@ -197,9 +201,9 @@ export function mapWorkLocationToUpdateRequest(
 
   return {
     preferredLocation: {
-      latitude: workLocation.latitude,
+      latitude: roundCoordinateForRequest(workLocation.latitude),
       locationName,
-      longitude: workLocation.longitude,
+      longitude: roundCoordinateForRequest(workLocation.longitude),
       radiusM: workLocation.radius,
     },
   };

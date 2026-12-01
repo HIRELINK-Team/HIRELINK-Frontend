@@ -1,5 +1,9 @@
 import type { WorkLocation } from '../types/workLocation';
 
+export function roundCoordinateForRequest(coordinate: number): number {
+  return Number(coordinate.toFixed(7));
+}
+
 export function isValidWorkLocation(location: WorkLocation): boolean {
   return (
     location.address.trim().length > 0 &&

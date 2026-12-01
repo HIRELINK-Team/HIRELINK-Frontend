@@ -3,6 +3,10 @@ import {
   mapIndustrySelectionToUpdateRequest,
   mapPriorityOrderToUpdateRequest,
 } from './studentMatchingPreferences';
+import {
+  isValidWorkLocation,
+  roundCoordinateForRequest,
+} from '../utils/workLocation';
 
 import type { KoreanLevel } from '../constants/studentOnboardingOptions';
 import type { Experience } from '../types/experience';
@@ -134,6 +138,8 @@ export function mapStudentOnboardingRequest(input: {
     !('priorities' in priority) ||
     !priority.priorities ||
     !address.trim() ||
+    ((latitude !== undefined || longitude !== undefined) &&
+      !isValidWorkLocation(input.workLocation)) ||
     !hasOneHourWorkTime(preferredWorkTimes) ||
     careers.some((career) => !career?.description)
   )
@@ -157,8 +163,12 @@ export function mapStudentOnboardingRequest(input: {
       preferredWorkTimes,
       preferredLocation: {
         locationName: address.trim(),
-        ...(latitude === undefined ? {} : { latitude }),
-        ...(longitude === undefined ? {} : { longitude }),
+        ...(latitude === undefined
+          ? {}
+          : { latitude: roundCoordinateForRequest(latitude) }),
+        ...(longitude === undefined
+          ? {}
+          : { longitude: roundCoordinateForRequest(longitude) }),
         radiusM: radius,
       },
       priorities: priority.priorities,
