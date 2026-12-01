@@ -18,6 +18,8 @@ import {
 } from '../api/student';
 import { getStudentJobPosting as getStudentJobPostingApi } from '../api/jobPostings';
 import { IS_DEMO_MODE } from '../config/demoMode';
+import { getAuthSessionVersion } from '../api/accessToken';
+import { rememberStudentMatchScores } from '../utils/studentMatchScores';
 import {
   acceptDemoStudentEmploymentOffer,
   createDemoStudentApplication,
@@ -65,12 +67,24 @@ export const studentDataSource = {
     ? getDemoStudentMatchingPreferences
     : getStudentMatchingPreferencesApi,
   getProfile: IS_DEMO_MODE ? getDemoStudentProfile : getStudentProfileApi,
-  getRecommendation: IS_DEMO_MODE
-    ? getDemoStudentRecommendation
-    : getStudentRecommendationApi,
-  getRecommendations: IS_DEMO_MODE
-    ? getDemoStudentRecommendations
-    : getStudentRecommendationsApi,
+  getRecommendation: async (recommendationId: string | number) => {
+    const session = getAuthSessionVersion();
+    const response = await (
+      IS_DEMO_MODE ? getDemoStudentRecommendation : getStudentRecommendationApi
+    )(recommendationId);
+    rememberStudentMatchScores(session, [response]);
+    return response;
+  },
+  getRecommendations: async () => {
+    const session = getAuthSessionVersion();
+    const response = await (
+      IS_DEMO_MODE
+        ? getDemoStudentRecommendations
+        : getStudentRecommendationsApi
+    )();
+    rememberStudentMatchScores(session, response.recommendations);
+    return response;
+  },
   refreshRecommendations: IS_DEMO_MODE
     ? refreshDemoStudentRecommendations
     : refreshStudentRecommendationsApi,

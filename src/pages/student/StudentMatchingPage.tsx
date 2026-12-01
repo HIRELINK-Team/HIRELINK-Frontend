@@ -16,6 +16,7 @@ import { ResidenceExpiredModal } from '../../components/student/matching/Residen
 import { EmploymentOfferModal } from '../../components/student/matching/EmploymentOfferModal';
 import { EmploymentPopups } from '../../components/student/notifications/EmploymentPopups';
 import { getAuthSessionVersion } from '../../api/accessToken';
+import { getStudentMatchScore } from '../../utils/studentMatchScores';
 import { WorkStartDateStep } from '../../components/student/matching/WorkStartDateStep';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
 import type { StudentNavigationTab } from '../../types/studentHome';
@@ -158,7 +159,7 @@ function mapOfferApplicationToRecommendedJob(
       announcement: null,
       comparisonTags: application.recommendationReasons,
       locationAndDistance: '',
-      matchRate: 0,
+      matchRate: getStudentMatchScore(application.jobPostingId),
       metrics: [{ label: '급여', value: wageLabel }],
       tags: [],
     },
@@ -169,7 +170,7 @@ function mapOfferApplicationToRecommendedJob(
       application.recommendationReasons,
       application.recommendationReasons.join(' · '),
     ),
-    matchRate: recommendation?.matchRate ?? 0,
+    matchRate: recommendation?.matchRate ?? getStudentMatchScore(application.jobPostingId),
     recommendationId: recommendation?.recommendationId,
     role: `직무 | ${application.jobTitle}`,
     showsApplyButton: false,

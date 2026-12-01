@@ -105,7 +105,7 @@ export function StudentApplicationCard({
         className={`absolute left-[24px] flex items-baseline gap-[5px] ${scorePosition}`}
       >
         <strong className="text-[15px] font-semibold text-[#00A884]">
-          {application.job.matchRate || 0}%
+          {application.job.matchRate ?? '—'}%
         </strong>
         <span className="text-[15px] text-[#909597]">{t('common.match')}</span>
       </div>

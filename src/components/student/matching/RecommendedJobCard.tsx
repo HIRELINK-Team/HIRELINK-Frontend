@@ -135,7 +135,9 @@ export function RecommendedJobCard({
       </div>
 
       <p className="mt-[1px] mb-0 text-[15px] leading-[1.5] whitespace-nowrap">
-        <span className="font-semibold text-[#009376]">{job.matchRate}% </span>
+        <span className="font-semibold text-[#009376]">
+          {job.matchRate ?? '—'}%{' '}
+        </span>
         <span className="text-[#909597]">{t('common.match')}</span>
       </p>
 

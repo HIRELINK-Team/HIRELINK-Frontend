@@ -171,7 +171,7 @@ export function RecommendedJobDetail({
             </div>
             <p className="m-0 flex shrink-0 items-baseline gap-1 whitespace-nowrap">
               <span className="text-[26px] leading-[1.5] font-semibold text-[#009376]">
-                {job.detail.matchRate}%
+                {job.detail.matchRate ?? '—'}%
               </span>
               <span className="text-[13px] leading-[1.5] text-[#909597]">
                 {t('matching.matchFit')}
