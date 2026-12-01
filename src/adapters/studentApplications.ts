@@ -55,27 +55,24 @@ function mapEndedStatus(
   return 'CANCELED';
 }
 
-function formatDeadline(deadline: string | null) {
-  if (!deadline) return undefined;
-
-  const remainingMilliseconds = Math.max(
-    0,
-    new Date(deadline).getTime() - Date.now(),
-  );
-  const remainingHours = Math.floor(remainingMilliseconds / 3_600_000);
-  const remainingMinutes = Math.floor(
-    (remainingMilliseconds % 3_600_000) / 60_000,
-  );
-
-  return `${String(remainingHours).padStart(2, '0')}:${String(remainingMinutes).padStart(2, '0')}`;
+function getResponseDeadline(
+  application: Pick<
+    StudentApplication,
+    'status' | 'employerResponseDeadline' | 'studentResponseDeadline'
+  >,
+) {
+  return application.status === 'WAITING_RESPONSE'
+    ? application.employerResponseDeadline
+    : application.status === 'OFFERED'
+      ? application.studentResponseDeadline
+      : null;
 }
 
 export function mapStudentApplicationToCardModel(
   application: StudentApplication,
   matchScore: number | null = null,
 ): StudentApplicationCardModel {
-  const responseDeadline =
-    application.studentResponseDeadline ?? application.employerResponseDeadline;
+  const responseDeadline = getResponseDeadline(application);
   const wageLabel = `${WAGE_TYPE_LABELS[application.wageType]} ${application.wageAmount.toLocaleString('ko-KR')}원`;
 
   return {
@@ -115,7 +112,6 @@ export function mapStudentApplicationToCardModel(
     startedAt: application.offeredAt ?? application.appliedAt,
     status: mapApplicationStatus(application),
     studentResponseDeadline: application.studentResponseDeadline,
-    timerLabel: formatDeadline(responseDeadline),
   };
 }
 
@@ -200,8 +196,7 @@ export function mapStudentApplicationDetailToCardModel(
     ({ dayOfWeek, startTime, endTime }) =>
       `${DAY_LABELS[dayOfWeek]} ${startTime}-${endTime}`,
   );
-  const responseDeadline =
-    application.studentResponseDeadline ?? application.employerResponseDeadline;
+  const responseDeadline = getResponseDeadline(application);
 
   return {
     apiStatus: application.status,
@@ -244,6 +239,5 @@ export function mapStudentApplicationDetailToCardModel(
     startedAt: application.offeredAt ?? application.appliedAt,
     status: mapDetailStatus(application),
     studentResponseDeadline: application.studentResponseDeadline,
-    timerLabel: formatDeadline(responseDeadline),
   };
 }

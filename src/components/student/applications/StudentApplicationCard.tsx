@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import CountdownTimer from '../../common/CountdownTimer';
 import activeTimerIcon from '../../../assets/icons/student/matching/timer-active.svg';
 import type { StudentApplicationCardModel } from '../../../types/studentApplication';
 
@@ -12,39 +12,16 @@ type StudentApplicationCardProps = {
   onAcceptOffer?: (application: StudentApplicationCardModel) => void;
 };
 
-function formatRemainingTime(deadline: string, now: number | null) {
-  if (now === null) return null;
-  const deadlineTime = new Date(deadline).getTime();
-  if (Number.isNaN(deadlineTime)) return null;
-  const seconds = Math.max(0, Math.floor((deadlineTime - now) / 1000));
-  return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}`;
-}
-
-function ApplicationDeadlineTimer({
-  deadline,
-  fallbackLabel,
-}: {
-  deadline?: string | null;
-  fallbackLabel?: string;
-}) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    if (!deadline) return undefined;
-    const update = () => setNow(Date.now());
-    update();
-    const interval = window.setInterval(update, 1000);
-    return () => window.clearInterval(interval);
-  }, [deadline]);
-  const label = deadline
-    ? formatRemainingTime(deadline, now)
-    : (fallbackLabel ?? null);
-  if (!label) return null;
+function ApplicationDeadlineTimer({ deadline }: { deadline?: string | null }) {
+  if (!deadline || !Number.isFinite(Date.parse(deadline))) return null;
   return (
     <div className="flex items-center gap-[6px] whitespace-nowrap text-[#00A884]">
       <img alt="" className="h-[18px] w-[18px]" src={activeTimerIcon} />
-      <span className="text-[20px] leading-none font-semibold tabular-nums">
-        {label}
-      </span>
+      <CountdownTimer
+        expiresAt={deadline}
+        unstyled
+        className="text-[20px] leading-none font-semibold tabular-nums"
+      />
     </div>
   );
 }
@@ -60,6 +37,10 @@ export function StudentApplicationCard({
   const isOffer = application.status === 'OFFER_WAITING';
   const isHired =
     application.status === 'HIRED' || application.apiStatus === 'COMPLETED';
+  const showsTimer =
+    !isHired &&
+    application.apiStatus !== 'ENDED' &&
+    (application.status === 'REVIEWING' || isOffer);
   const canRespond =
     !isHired &&
     isOffer &&
@@ -93,12 +74,9 @@ export function StudentApplicationCard({
       >
         {application.job.companyName}
       </h2>
-      {!isHired && (
+      {showsTimer && (
         <div className="absolute top-[26px] right-[24px]">
-          <ApplicationDeadlineTimer
-            deadline={application.expiresAt}
-            fallbackLabel={application.timerLabel}
-          />
+          <ApplicationDeadlineTimer deadline={application.expiresAt} />
         </div>
       )}
       <div

@@ -41,8 +41,9 @@ function formatRemainingTime(deadline: string, currentTime: number | null) {
   );
   const hours = Math.floor(remainingSeconds / 3_600);
   const minutes = Math.floor((remainingSeconds % 3_600) / 60);
+  const seconds = remainingSeconds % 60;
 
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function ResponseDeadlineTimer({
@@ -73,8 +74,8 @@ function ResponseDeadlineTimer({
   // Before applying, display the response window, not a fabricated countdown.
   const label = hasApplied
     ? ((deadline ? formatRemainingTime(deadline, currentTime) : null) ??
-      '--:--')
-    : '24:00';
+      '--:--:--')
+    : '24:00:00';
 
   return (
     <div
