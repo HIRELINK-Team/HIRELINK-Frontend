@@ -442,8 +442,14 @@ export default function StudentMatchingPage({
         if (!detailedJob) return;
 
         if (
-          detailedJob.recommendationId === undefined ||
-          !latestRecommendationIdsRef.current.has(detailedJob.recommendationId)
+          (detailedJob.recommendationId !== undefined &&
+            !latestRecommendationIdsRef.current.has(
+              detailedJob.recommendationId,
+            )) ||
+          getJobPostingIdKey(detailedJob.jobPostingId) !==
+            getJobPostingIdKey(job.jobPostingId) ||
+          (detailedJob.recommendationId === undefined &&
+            !getApplicationForRecommendation(applications, job.jobPostingId))
         ) {
           return;
         }
@@ -677,9 +683,28 @@ export default function StudentMatchingPage({
   };
 
   if (matchingView === 'detail' && selectedJob) {
+    const application = getApplicationForRecommendation(
+      applications,
+      selectedJob.jobPostingId,
+    );
+    // Polling owns the latest status; preserve the asynchronously loaded detail/map data.
+    const detailedJob = application
+      ? {
+          ...selectedJob,
+          applicationId: application.applicationId,
+          applicationStatus: application.status,
+          showsApplyButton: false,
+        }
+      : selectedJob;
     return (
       <RecommendedJobDetail
-        job={selectedJob}
+        job={detailedJob}
+        canRespondToOffer={
+          application !== undefined && isPendingOfferApplication(application)
+        }
+        isOfferActionPending={isOfferActionSubmitting}
+        onAcceptOffer={() => void handleOfferAction(detailedJob, 'accept')}
+        onDeclineOffer={() => void handleOfferAction(detailedJob, 'decline')}
         onApply={handleApply}
         onBack={handleDetailBack}
       />

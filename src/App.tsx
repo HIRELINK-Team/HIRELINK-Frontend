@@ -1767,10 +1767,8 @@ function StudentMatchingRoute() {
         }
       }}
       onRecommendationDetailRequest={async (job) => {
-        if (job.recommendationId === undefined) return null;
-
         try {
-          const recommendation = mapStudentRecommendationToRecommendedJob(
+          const recommendation = job.recommendationId === undefined ? job : mapStudentRecommendationToRecommendedJob(
             await studentDataSource.getRecommendation(job.recommendationId),
           );
 
@@ -1780,7 +1778,7 @@ function StudentMatchingRoute() {
             recommendation.jobPostingId,
           );
 
-          if (response.status !== 'RECRUITING') return null;
+          if (response.status !== 'RECRUITING' && job.applicationId == null) return null;
 
           return mapStudentJobPostingToRecommendedJob(
             mergeRecommendationApplicationState(recommendation, job),
