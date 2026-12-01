@@ -8,13 +8,13 @@ import detailBackIcon from '../../../assets/icons/student/matching/detail-back.s
 import detailMapPinIcon from '../../../assets/icons/student/matching/detail-map-pin.svg';
 import detailContactPhoneIcon from '../../../assets/icons/student/matching/detail-contact-phone.svg';
 import detailCallPhoneIcon from '../../../assets/icons/student/matching/detail-call-phone.svg';
-import detailMapImage from '../../../assets/images/student/matching/detail-map.png';
 import type { RecommendedJob } from '../../../types/studentMatching';
 import {
   formatDistrictAndWalkingTime,
   formatMatchingComparisonTags,
 } from '../../../utils/studentMatchingDisplay';
 import { translateMatchingText } from './translateMatchingText';
+import { RecommendedJobMap } from './RecommendedJobMap';
 
 type RecommendedJobDetailProps = {
   job: RecommendedJob;
@@ -108,11 +108,11 @@ export function RecommendedJobDetail({
 
   return (
     <main className="relative mx-auto h-[min(844px,100dvh)] w-full max-w-[390px] overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#1D1F20]">
-      <div className={`absolute top-0 w-full overflow-hidden ${isHired ? 'h-[369px]' : 'h-[392px]'}`}>
-        <img
-          alt={t('matching.nearbyMap')}
-          className="absolute top-0 left-[-88px] h-[874px] w-[557px] max-w-none"
-          src={detailMapImage}
+      <div className={`absolute top-0 z-0 w-full overflow-hidden ${isHired ? 'h-[369px]' : 'h-[392px]'}`}>
+        <RecommendedJobMap
+          address={job.detail.locationAndDistance}
+          latitude={job.latitude}
+          longitude={job.longitude}
         />
       </div>
 
