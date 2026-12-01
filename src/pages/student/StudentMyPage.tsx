@@ -18,7 +18,7 @@ import type { StudentNavigationTab } from '../../types/studentHome';
 import type { StudentMyMenu, StudentMyMenuId } from '../../types/studentMy';
 import type { StudentProfileResponse } from '../../types/studentProfile';
 import type { StudentMyDocumentStatus } from '../../hooks/useStudentMyDocumentStatus';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 type StudentMyPageProps = {
   documentStatus?: StudentMyDocumentStatus & { retry: () => void };
@@ -71,7 +71,8 @@ export default function StudentMyPage({
   isLoggingOut = false,
   logoutError,
 }: StudentMyPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isEnglish = i18n.resolvedLanguage === 'en';
   const profileName = studentProfile?.name || t('my.member');
   const badgeState = documentStatus?.badge;
   const completionState = documentStatus?.completion;
@@ -147,7 +148,7 @@ export default function StudentMyPage({
         </section>
 
         <section
-          className={`relative mt-[13px] overflow-hidden rounded-[20px] bg-white shadow-[1px_1px_20px_rgba(0,0,0,0.04)] ${isBadgeIssued ? 'h-[223px]' : 'h-[283px]'}`}
+          className={`relative mt-[13px] overflow-hidden rounded-[20px] bg-white shadow-[1px_1px_20px_rgba(0,0,0,0.04)] ${isBadgeIssued ? (isEnglish ? 'h-[243px]' : 'h-[223px]') : isEnglish ? 'h-[323px]' : 'h-[283px]'}`}
         >
           {badgeState && badgeState.status !== 'ready' ? (
             <div
@@ -181,15 +182,11 @@ export default function StudentMyPage({
                     src={verifiedWorkConditionIllustration}
                   />
                   <div className="absolute top-8 right-[22px] left-[125px]">
-                    <h2 className="m-0 text-[20px] leading-[1.5] font-semibold">
-                      내 근무가능 조건이
-                      <br />
-                      확인되었어요!
+                    <h2 className="m-0 whitespace-pre-line text-[20px] leading-[1.5] font-semibold">
+                      {t('my.workEligibilityCard.verifiedTitle')}
                     </h2>
-                    <p className="m-0 mt-[7px] text-[13px] leading-[1.5] text-[#909597]">
-                      나의 근무 가능 조건을 확인하고
-                      <br />
-                      나에게 딱 맞는 일자리를 찾아보세요.
+                    <p className="m-0 mt-[7px] whitespace-pre-line text-[13px] leading-[1.5] text-[#909597]">
+                      {t('my.workEligibilityCard.verifiedDescription')}
                     </p>
                   </div>
                 </>
@@ -200,20 +197,18 @@ export default function StudentMyPage({
                     className="absolute top-[35px] left-[33px] size-[42px] object-contain"
                     src={matchingConditionMenuIcon}
                   />
-                  <h2 className="absolute top-[25px] right-[22px] left-[100px] m-0 text-[20px] leading-[1.5] font-bold">
-                    근무 가능 시간 확인부터
-                    <br />
-                    인증 배지까지!
+                  <h2 className="absolute top-[25px] right-[22px] left-[100px] m-0 whitespace-pre-line text-[20px] leading-[1.5] font-bold">
+                    {t('my.workEligibilityCard.pendingTitle')}
                   </h2>
                   <p className="absolute top-[100px] right-[22px] left-[22px] m-0 text-[13px] leading-[1.5] text-[#909597]">
-                    법적 기준에 따른{' '}
-                    <strong className="font-bold">근무 가능 시간</strong>을
-                    안내해 드려요. 모든 서류 등록 시,{' '}
-                    <strong className="font-bold">인증 배지</strong>가 발급되어
-                    사업주에게 신뢰를 높이고, 채용 과정에서 경쟁력을 높일 수
-                    있어요.
+                    <Trans
+                      i18nKey="my.workEligibilityCard.pendingDescription"
+                      components={{ strong: <strong className="font-bold" /> }}
+                    />
                   </p>
-                  <div className="absolute top-[145px] right-[22px] left-[22px]">
+                  <div
+                    className={`absolute right-[22px] left-[22px] ${isEnglish ? 'top-[185px]' : 'top-[145px]'}`}
+                  >
                     <p
                       className={`m-0 text-right leading-[1.5] font-semibold text-[#009376] ${progress === null ? 'text-[13px]' : 'text-[20px]'}`}
                     >

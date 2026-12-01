@@ -115,6 +115,12 @@
   "studentApiStatus": {"loading": "불러오는 중이에요.", "loadFailed": "정보를 불러오지 못했어요.", "retry": "다시 시도"},
   "studentInquiry": {"title": "개발자에게 문의하기", "type": "문의유형", "usage": "사용 방법", "problem": "오류 신고", "other": "기타 문의", "email": "답변 받을 이메일", "emailPlaceholder": "이메일을 입력해주세요.", "subject": "제목", "subjectPlaceholder": "문의 제목을 입력해주세요.", "content": "내용", "contentPlaceholder": "어떤 점이 궁금하거나 불편한지 적어주세요", "cancel": "취소", "back": "돌아가기", "submit": "문의 보내기", "submitting": "전송 중...", "success": "문의가 접수되었습니다.", "errors": {"required": "필수 항목을 모두 입력해 주세요.", "invalid": "입력 내용을 확인하고 다시 시도해 주세요.", "unauthorized": "로그인 상태를 확인한 후 다시 시도해 주세요.", "forbidden": "문의를 접수할 수 없는 계정입니다.", "failure": "문의 접수에 실패했어요. 잠시 후 다시 시도해 주세요.", "busy": "이전 문의를 전송 중입니다. 잠시 기다려 주세요."}, "demoSuccess": "데모 화면입니다. 실제 문의는 발송되지 않았습니다."},
   "my": {
+    "workEligibilityCard": {
+      "verifiedTitle": "내 근무가능 조건이\n확인되었어요!",
+      "verifiedDescription": "나의 근무 가능 조건을 확인하고\n나에게 딱 맞는 일자리를 찾아보세요.",
+      "pendingTitle": "근무 가능 시간 확인부터\n인증 배지까지!",
+      "pendingDescription": "법적 기준에 따른 <strong>근무 가능 시간</strong>을 안내해 드려요. 모든 서류 등록 시, <strong>인증 배지</strong>가 발급되어 사업주에게 신뢰를 높이고, 채용 과정에서 경쟁력을 높일 수 있어요."
+    },
     "documentStatusLoading": "서류 상태를 불러오는 중이에요.", "documentStatusError": "서류 상태를 불러오지 못했어요.", "documentStatusRetry": "다시 시도",
     "workPermit": "시간제 취업 허가",
     "alienFlow": {"frontDone": "인증이 완료되었어요.", "frontDoneDescription": "이제 체류기간 만료일만\n확인하면 정보확인이 끝나요!", "frontDoneImage": "앞면 인증 완료", "frontReview": "인식된 외국인등록증 앞면 정보", "backReview": "인식된 외국인등록증 뒷면 정보", "registrationCard": "외국인등록증", "backPrompt": "뒷면을 촬영해주세요.", "backDescription": "최신 만료일과 주소를 확인해요.", "backGuide": "외국인등록증 뒷면 촬영 안내", "frontFields": ["이름", "국적", "체류자격", "등록번호", "발급일자"], "backFields": ["허가일자", "만료일자", "신고일", "일련번호"]},

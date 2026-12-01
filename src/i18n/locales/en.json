@@ -115,6 +115,12 @@
   "studentApiStatus": {"loading": "Loading.", "loadFailed": "Could not load the information.", "retry": "Try again"},
   "studentInquiry": {"title": "Contact the developers", "type": "Inquiry type", "usage": "How to use", "problem": "Report a problem", "other": "Other inquiry", "email": "Reply email", "emailPlaceholder": "Enter your email address.", "subject": "Subject", "subjectPlaceholder": "Enter a subject.", "content": "Message", "contentPlaceholder": "Tell us what you need help with.", "cancel": "Cancel", "back": "Back", "submit": "Send inquiry", "submitting": "Sending...", "success": "Your inquiry has been received.", "errors": {"required": "Please complete all required fields.", "invalid": "Please check your entries and try again.", "unauthorized": "Please check your sign-in status and try again.", "forbidden": "This account cannot submit an inquiry.", "failure": "Could not send your inquiry. Please try again later.", "busy": "Another inquiry is being sent. Please wait."}, "demoSuccess": "Demo mode: no inquiry was sent."},
   "my": {
+    "workEligibilityCard": {
+      "verifiedTitle": "Your work eligibility\nis confirmed!",
+      "verifiedDescription": "Check your work eligibility\nand find a job that fits you.",
+      "pendingTitle": "From work hours\nto a verified badge!",
+      "pendingDescription": "See your <strong>permitted work hours</strong> under applicable rules. Upload all documents to earn a <strong>verified badge</strong>, build employer trust, and stand out in hiring."
+    },
     "documentStatusLoading": "Loading document status.", "documentStatusError": "Could not load document status.", "documentStatusRetry": "Try again",
     "workPermit": "Part-time work permit",
     "alienFlow": {"frontDone": "Verification complete.", "frontDoneDescription": "Just confirm your visa expiry date\nto finish checking your information!", "frontDoneImage": "Front verified", "frontReview": "Recognized front-side information", "backReview": "Recognized back-side information", "registrationCard": "Alien Registration Card", "backPrompt": "Take a photo of the back.", "backDescription": "We'll check your latest expiry date and address.", "backGuide": "Guide to photographing the back of the registration card", "frontFields": ["Name", "Nationality", "Visa status", "Registration number", "Issue date"], "backFields": ["Permit date", "Expiry date", "Report date", "Serial number"]},
