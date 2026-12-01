@@ -55,26 +55,24 @@ function mapEndedStatus(
   return 'CANCELED';
 }
 
-function formatDeadline(deadline: string | null) {
-  if (!deadline) return undefined;
-
-  const remainingMilliseconds = Math.max(
-    0,
-    new Date(deadline).getTime() - Date.now(),
-  );
-  const remainingHours = Math.floor(remainingMilliseconds / 3_600_000);
-  const remainingMinutes = Math.floor(
-    (remainingMilliseconds % 3_600_000) / 60_000,
-  );
-
-  return `${String(remainingHours).padStart(2, '0')}:${String(remainingMinutes).padStart(2, '0')}`;
+function getResponseDeadline(
+  application: Pick<
+    StudentApplication,
+    'status' | 'employerResponseDeadline' | 'studentResponseDeadline'
+  >,
+) {
+  return application.status === 'WAITING_RESPONSE'
+    ? application.employerResponseDeadline
+    : application.status === 'OFFERED'
+      ? application.studentResponseDeadline
+      : null;
 }
 
 export function mapStudentApplicationToCardModel(
   application: StudentApplication,
+  matchScore: number | null = null,
 ): StudentApplicationCardModel {
-  const responseDeadline =
-    application.studentResponseDeadline ?? application.employerResponseDeadline;
+  const responseDeadline = getResponseDeadline(application);
   const wageLabel = `${WAGE_TYPE_LABELS[application.wageType]} ${application.wageAmount.toLocaleString('ko-KR')}원`;
 
   return {
@@ -95,7 +93,7 @@ export function mapStudentApplicationToCardModel(
         announcement: null,
         comparisonTags: application.recommendationReasons,
         locationAndDistance: '',
-        matchRate: 0,
+        matchRate: matchScore,
         metrics: [{ label: '급여', value: wageLabel }],
         tags: [],
       },
@@ -103,7 +101,7 @@ export function mapStudentApplicationToCardModel(
       isCountdownActive: false,
       jobPostingId: application.jobPostingId,
       matchDescription: application.recommendationReasons.join(' · '),
-      matchRate: 0,
+      matchRate: matchScore,
       role: `직무 | ${application.jobTitle}`,
       showsApplyButton: false,
     },
@@ -114,12 +112,12 @@ export function mapStudentApplicationToCardModel(
     startedAt: application.offeredAt ?? application.appliedAt,
     status: mapApplicationStatus(application),
     studentResponseDeadline: application.studentResponseDeadline,
-    timerLabel: formatDeadline(responseDeadline),
   };
 }
 
 export function mapStudentEmploymentMatchToCardModel(
   match: StudentEmploymentMatchListItem | StudentEmploymentMatchResponse,
+  matchScore: number | null = null,
 ): StudentApplicationCardModel {
   const wageLabel = `${WAGE_TYPE_LABELS[match.wageType]} ${match.wageAmount.toLocaleString('ko-KR')}원`;
   const workTimeLabels =
@@ -152,7 +150,7 @@ export function mapStudentEmploymentMatchToCardModel(
         comparisonTags: [],
         locationAndDistance:
           'workplaceAddress' in match ? match.workplaceAddress : '',
-        matchRate: 0,
+        matchRate: matchScore,
         metrics: [
           { label: '급여', value: wageLabel },
           ...(match.desiredStartDate
@@ -169,7 +167,7 @@ export function mapStudentEmploymentMatchToCardModel(
       isCountdownActive: false,
       jobPostingId: match.jobPostingId,
       matchDescription: '',
-      matchRate: 0,
+      matchRate: matchScore,
       role: match.jobTitle,
       showsApplyButton: false,
     },
@@ -191,14 +189,14 @@ function mapDetailStatus(
 
 export function mapStudentApplicationDetailToCardModel(
   application: StudentApplicationDetail,
+  matchScore: number | null = null,
 ): StudentApplicationCardModel {
   const wageLabel = `${WAGE_TYPE_LABELS[application.wageType]} ${application.wageAmount.toLocaleString('ko-KR')}원`;
   const workTimeLabels = application.workTimes.map(
     ({ dayOfWeek, startTime, endTime }) =>
       `${DAY_LABELS[dayOfWeek]} ${startTime}-${endTime}`,
   );
-  const responseDeadline =
-    application.studentResponseDeadline ?? application.employerResponseDeadline;
+  const responseDeadline = getResponseDeadline(application);
 
   return {
     apiStatus: application.status,
@@ -218,7 +216,7 @@ export function mapStudentApplicationDetailToCardModel(
         announcement: null,
         comparisonTags: [],
         locationAndDistance: application.workplaceAddress,
-        matchRate: 0,
+        matchRate: matchScore,
         metrics: [
           { label: '급여', value: wageLabel },
           { label: '시작일', value: application.desiredStartDate },
@@ -229,7 +227,7 @@ export function mapStudentApplicationDetailToCardModel(
       isCountdownActive: false,
       jobPostingId: application.jobPostingId,
       matchDescription: workTimeLabels.join(' · '),
-      matchRate: 0,
+      matchRate: matchScore,
       role: application.jobTitle,
       showsApplyButton: false,
     },
@@ -241,6 +239,5 @@ export function mapStudentApplicationDetailToCardModel(
     startedAt: application.offeredAt ?? application.appliedAt,
     status: mapDetailStatus(application),
     studentResponseDeadline: application.studentResponseDeadline,
-    timerLabel: formatDeadline(responseDeadline),
   };
 }

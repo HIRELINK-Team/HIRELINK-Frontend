@@ -56,7 +56,7 @@ export default function StudentHiringCompletePage({
         <h2 className="absolute top-[20px] right-[60px] left-[23px] m-0 truncate text-[20px] leading-[1.5] font-semibold tracking-[-0.02em] text-[#191F28]">
           {job.companyName}
         </h2>
-        <p className="absolute top-[57px] left-[23px] m-0 text-[15px] leading-[1.5]"><span className="font-semibold text-[#009376]">{job.matchRate}%</span> <span className="text-[#909597]">{t('matching.matchFit')}</span></p>
+        <p className="absolute top-[57px] left-[23px] m-0 text-[15px] leading-[1.5]"><span className="font-semibold text-[#009376]">{job.matchRate ?? '—'}%</span> <span className="text-[#909597]">{t('matching.matchFit')}</span></p>
         <span aria-label={t('applications.hired')} className="absolute top-6 right-[26px] grid size-[27px] place-items-center rounded-full bg-[#E5F8F3] text-[#00B894]">✓</span>
         {contactPhone ? (
           <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`} className="absolute top-[87px] left-[23px] text-[15px] leading-[1.5] font-medium tracking-[-0.02em] text-[#009376] underline underline-offset-2">

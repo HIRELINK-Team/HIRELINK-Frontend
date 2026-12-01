@@ -7,7 +7,7 @@ export type RecommendedJobDetail = {
   announcement: string | null;
   comparisonTags: string[];
   locationAndDistance: string;
-  matchRate: number;
+  matchRate: number | null;
   metrics: RecommendedJobDetailMetric[];
   tags: string[];
   walkingTimeMinutes?: number | null;
@@ -28,9 +28,10 @@ export type RecommendedJob = {
   latitude?: number;
   longitude?: number;
   matchDescription: string;
-  matchRate: number;
+  matchRate: number | null;
   rank?: number;
   recommendationId?: number;
+  recommendationExpiresAt?: string;
   workStartDate?: string | null;
   role: string;
   showsApplyButton: boolean;

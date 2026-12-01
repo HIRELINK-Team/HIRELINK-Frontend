@@ -56,7 +56,7 @@ export function ApplicationCompleteStep({
         </h2>
         <p className="absolute top-[58px] right-[23px] left-[24px] m-0 truncate text-[15px] leading-[1.5]">
           <span className="font-semibold text-[#009376]">
-            {job.matchRate}%{' '}
+            {job.matchRate ?? '—'}%{' '}
           </span>
           <span className="text-[#909597]">{t('common.match')}</span>
         </p>

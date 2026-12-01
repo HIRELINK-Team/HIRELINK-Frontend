@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
 interface CountdownTimerProps {
   expiresAt: string;
   urgentThresholdHours?: number;
   sizeClassName?: string;
   className?: string;
+  unstyled?: boolean;
 }
 
 function formatRemainingTime(expiresAt: string, now: number) {
@@ -18,8 +19,8 @@ function formatRemainingTime(expiresAt: string, now: number) {
 
   return {
     label: [hours, minutes, seconds]
-      .map((value) => String(value).padStart(2, "0"))
-      .join(":"),
+      .map((value) => String(value).padStart(2, '0'))
+      .join(':'),
     remainingSeconds,
   };
 }
@@ -27,8 +28,9 @@ function formatRemainingTime(expiresAt: string, now: number) {
 function CountdownTimer({
   expiresAt,
   urgentThresholdHours = 2,
-  sizeClassName = "text-xl",
-  className = "",
+  sizeClassName = 'text-xl',
+  className = '',
+  unstyled = false,
 }: CountdownTimerProps) {
   const [now, setNow] = useState(Date.now);
 
@@ -42,9 +44,13 @@ function CountdownTimer({
 
   return (
     <span
-      className={`${sizeClassName} leading-normal font-medium tabular-nums ${
-        isUrgent ? "text-[#ff4242]" : "text-[#171719]"
-      } ${className}`}
+      className={
+        unstyled
+          ? className
+          : `${sizeClassName} leading-normal font-medium tabular-nums ${
+              isUrgent ? 'text-[#ff4242]' : 'text-[#171719]'
+            } ${className}`
+      }
       aria-label={`${label} 남음`}
     >
       {label}

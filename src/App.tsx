@@ -53,10 +53,8 @@ import {
 } from './api/student/studentRegistrationRenewal';
 import LandingPage from './pages/LandingPage';
 import {
-  loginStudent,
   logoutStudent,
   refreshAccessToken,
-  signupStudent,
   getMyTermAgreements,
   updateMyTermAgreements,
 } from './api/student';
@@ -95,7 +93,19 @@ import {
 } from './adapters/studentRecommendations';
 import { mapStudentJobPostingToRecommendedJob } from './adapters/studentJobPostings';
 import { resolveRecommendationHistory } from './utils/studentRecommendationHistory';
-import { replaceCompletedRecommendationSlot } from './utils/studentRecommendationSlots';
+import { hasStudentMatchingDeadlineExpired } from './utils/studentMatchingDeadline';
+import {
+  replaceCompletedRecommendationSlot,
+  replaceRecommendationSlots,
+} from './utils/studentRecommendationSlots';
+import {
+  dismissRecommendationRefreshNotice,
+  getRecommendationSnapshot,
+  hasRecommendationRefreshNotice,
+  markMatchingConditionsRefreshed,
+  rememberRecommendationRefresh,
+} from './utils/studentRecommendationRefresh';
+import { getStudentMatchScore } from './utils/studentMatchScores';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
@@ -130,8 +140,6 @@ import { EmployerTermsPage, EmployerTermDetailPage } from './pages/employer/Empl
 import StudentApplicationsPage from './pages/student/StudentApplicationsPage';
 import StudentApplicationDetailPage from './pages/student/StudentApplicationDetailPage';
 import StudentHiringCompletePage from './pages/student/StudentHiringCompletePage';
-import StudentEmailLoginPage from './pages/student/StudentEmailLoginPage';
-import StudentEmailSignupPage from './pages/student/StudentEmailSignupPage';
 import StudentEntryOnboardingPage from './pages/student/StudentEntryOnboardingPage';
 import StudentCustomerCenterPage from './pages/student/StudentCustomerCenterPage';
 import StudentDeveloperInquiryPage from './pages/student/StudentDeveloperInquiryPage';
@@ -174,6 +182,7 @@ import StudentMatchingConditionWorkTimePage from './pages/student/StudentMatchin
 import type { StudentNavigationTab } from './types/studentHome';
 import type {
   AcceptStudentEmploymentOfferResponse,
+  StudentApplication,
   StudentApplicationCardModel,
 } from './types/studentApplication';
 import type { StudentDocument } from './types/studentDocument';
@@ -468,6 +477,9 @@ type StudentMatchingRouteContext = {
   recommendations: RecommendedJob[];
   refreshRecommendations: (completedJobPostingId?: number) => Promise<boolean>;
   reloadRecommendations: () => Promise<boolean>;
+  checkRecommendationUpdates: (applications: StudentApplication[]) => Promise<void>;
+  isRefreshNoticeOpen: boolean;
+  dismissRefreshNotice: () => void;
 };
 
 type StudentDocumentRouteConfig = {
@@ -594,9 +606,17 @@ function formatMatchingConditionWorkTime(workAvailability: WorkAvailability) {
 function StudentSessionBootstrap() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [popupSession, setPopupSession] = useState(getAuthSessionVersion);
   const [isSessionRestored, setIsSessionRestored] = useState<boolean | null>(
     () => (IS_DEMO_MODE || getAccessToken() ? true : null),
   );
+
+  useEffect(() => {
+    const unsubscribe = subscribeToAccessTokenChange(() => {
+      setPopupSession(getAuthSessionVersion());
+    });
+    return () => { unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     const interceptorId = apiClient.interceptors.response.use(
@@ -677,12 +697,25 @@ function StudentSessionBootstrap() {
         state={{
           from: `${location.pathname}${location.search}${location.hash}`,
         }}
-        to="/student/login"
+        to="/student/entry"
       />
     );
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      {(IS_DEMO_MODE || getAccessToken()) &&
+        !PUBLIC_STUDENT_ROUTES.has(location.pathname) &&
+        !location.pathname.startsWith('/student/onboarding') && (
+          <EmploymentPopups
+            key={popupSession}
+            session={popupSession}
+            reloadKey={location.pathname}
+          />
+        )}
+    </>
+  );
 }
 
 function StudentSplashRoute() {
@@ -804,7 +837,7 @@ function StudentSocialAuthCallback() {
               ? t('studentSocialAuth.withdrawn')
               : t('studentSocialAuth.failed'),
         );
-        navigate(wasDemo ? '/student/demo/onboarding' : '/student/login', { replace: true });
+        navigate(wasDemo ? '/student/demo/onboarding' : '/student/entry', { replace: true });
       }
     };
 
@@ -818,93 +851,11 @@ function StudentSocialAuthCallback() {
 }
 
 function StudentEntryRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <StudentEntryOnboardingPage
-      onEmailLogin={() => navigate('/student/login')}
-      onStart={startStudentSocialLogin}
-    />
-  );
-}
-
-function StudentLoginRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <StudentEmailLoginPage
-      onBack={() => navigate('/student/entry')}
-      onLogin={async (request) => {
-        clearStudentSocialSignup();
-        if (IS_DEMO_MODE) {
-          navigate('/student/home');
-          return;
-        }
-
-        const response = await loginStudent(request);
-        if (response.role !== 'STUDENT') {
-          throw new Error('유학생 계정으로 로그인해 주세요.');
-        }
-
-        setAccessToken(response.accessToken);
-
-        const onboarding = await getOnboardingStatus();
-        if (onboarding.role !== 'STUDENT') {
-          throw new Error('유학생 온보딩 상태를 확인할 수 없습니다.');
-        }
-
-        if (onboarding.status === 'REQUIRED') {
-          navigate('/student/onboarding');
-        } else if (onboarding.status === 'COMPLETED') {
-          navigate('/student/home');
-        } else if (
-          onboarding.status === 'NOT_APPLICABLE' &&
-          onboarding.nextStep === 'EXISTING_FLOW'
-        ) {
-          try {
-            await studentDataSource.getProfile();
-            navigate('/student/home');
-          } catch (error) {
-            if (axios.isAxiosError(error) && error.response?.status === 404) {
-              navigate('/student/onboarding');
-            } else {
-              throw error;
-            }
-          }
-        } else {
-          throw new Error('유학생 온보딩 상태를 확인할 수 없습니다.');
-        }
-      }}
-      onSignup={() => navigate('/student/signup')}
-      onSocialLogin={startStudentSocialLogin}
-    />
-  );
-}
-
-function StudentSignupRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <StudentEmailSignupPage
-      onBack={() => navigate('/student/login')}
-      onSignup={async (request) => {
-        clearStudentSocialSignup();
-        if (IS_DEMO_MODE) {
-          navigate('/student/onboarding/terms');
-          return;
-        }
-
-        const { accessToken } = await signupStudent(request);
-        setAccessToken(accessToken);
-        navigate('/student/onboarding/terms');
-      }}
-    />
-  );
+  return <StudentEntryOnboardingPage onStart={startStudentSocialLogin} />;
 }
 
 function StudentTermsAgreementRoute() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [isSocialSignup] = useState(hasStudentSocialSignup);
   const [socialTerms, setSocialTerms] = useState<SocialSignupTerm[] | null>(
     null,
@@ -939,7 +890,7 @@ function StudentTermsAgreementRoute() {
             ? '이미 가입된 계정이에요. 다시 로그인해 주세요.'
             : '가입 정보가 만료되었어요. 다시 로그인해 주세요.'),
       );
-      navigate('/student/login', { replace: true });
+      navigate('/student/entry', { replace: true });
       return true;
     },
     [navigate],
@@ -971,12 +922,6 @@ function StudentTermsAgreementRoute() {
       isActive = false;
     };
   }, [isSocialSignup, termsLoadAttempt, handleSocialSessionError]);
-
-  const cameFromStudentEntry =
-    typeof location.state === 'object' &&
-    location.state !== null &&
-    'fromStudentEntry' in location.state &&
-    location.state.fromStudentEntry === true;
 
   const mappedSocialTerms = socialTerms
     ? mapStudentSocialTerms(socialTerms)
@@ -1037,9 +982,7 @@ function StudentTermsAgreementRoute() {
         ?.filter((term) => term.isRequired)
         .map((term) => term.agreementId)}
       initialAgreements={initialAgreements}
-      onBack={() =>
-        navigate(cameFromStudentEntry ? '/student/entry' : '/student/signup')
-      }
+      onBack={() => navigate('/student/entry')}
       onContinue={async (agreements) => {
         if (isSocialSignup && mappedSocialTerms) {
           if (isSocialSignupPending.current) return;
@@ -1180,7 +1123,7 @@ function StudentOnboardingRoute({
       : undefined;
 
   if (isDemoRegistrationStep && !hasStudentSocialSignup()) {
-    return <Navigate replace to="/student/login" />;
+    return <Navigate replace to="/student/entry" />;
   }
   if (isDemoRegistrationStep && !demoRegistration) {
     return <Navigate replace to="/student/onboarding/terms" />;
@@ -1207,7 +1150,7 @@ function StudentOnboardingRoute({
         }
         onSessionExpired={() => {
           clearStudentSocialSignup();
-          navigate('/student/login', { replace: true });
+          navigate('/student/entry', { replace: true });
         }}
       />
     );
@@ -1229,7 +1172,7 @@ function StudentOnboardingRoute({
       }
       onSocialSignupExpired={() => {
         clearStudentSocialSignup();
-        navigate('/student/login', { replace: true });
+        navigate('/student/entry', { replace: true });
       }}
       onSocialSignupComplete={async (response) => {
         clearStudentSocialSignup();
@@ -1237,7 +1180,7 @@ function StudentOnboardingRoute({
           window.alert(
             '유학생 계정 정보를 확인하지 못했어요. 다시 로그인해 주세요.',
           );
-          navigate('/student/login', { replace: true });
+          navigate('/student/entry', { replace: true });
           return;
         }
         setAccessToken(response.accessToken);
@@ -1276,7 +1219,7 @@ function StudentOnboardingRoute({
           window.alert(
             '계정은 생성되었지만 온보딩 상태를 확인하지 못했어요. 다시 로그인해 주세요.',
           );
-          navigate('/student/login', { replace: true });
+          navigate('/student/entry', { replace: true });
         }
       }}
       onBack={() =>
@@ -1407,7 +1350,6 @@ function StudentHomeContent({ session }: { session: number }) {
     null,
   );
   const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
-  const [stayNoticeChecked, setStayNoticeChecked] = useState(false);
 
   useEffect(() => {
     if (IS_DEMO_MODE) return;
@@ -1419,7 +1361,6 @@ function StudentHomeContent({ session }: { session: number }) {
       stayNoticeRequest = null;
       completedNoticeSession = undefined;
       setStayNotice(null);
-      setStayNoticeChecked(false);
       setNoticeSession(getAuthSessionVersion());
     });
     if (getAccessToken())
@@ -1432,11 +1373,7 @@ function StudentHomeContent({ session }: { session: number }) {
           )
             setStayNotice(notice);
         })
-        .catch(() => {})
-        .finally(() => {
-          if (active && getAuthSessionVersion() === session)
-            setStayNoticeChecked(true);
-        });
+        .catch(() => {});
     return () => {
       active = false;
       unsubscribe();
@@ -1459,9 +1396,6 @@ function StudentHomeContent({ session }: { session: number }) {
         onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}
         onTabChange={handleTabChange}
       />
-      {!IS_DEMO_MODE && stayNoticeChecked && !stayNotice && (
-        <EmploymentPopups key={noticeSession} session={noticeSession} />
-      )}
       {stayNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
           <section
@@ -1518,33 +1452,197 @@ function StudentMatchingLayout() {
   const [recommendationsError, setRecommendationsError] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const initialRecommendationRequestRef = useRef<Promise<unknown> | null>(null);
+  const recommendationRequestRef = useRef<Promise<void> | null>(null);
+  const activeRef = useRef(true);
+  const [isRefreshNoticeOpen, setIsRefreshNoticeOpen] = useState(() =>
+    hasRecommendationRefreshNotice(getAuthSessionVersion()),
+  );
 
-  const loadRecommendations = useCallback(async (completedJobPostingId?: number) => {
-    let response = await studentDataSource.getRecommendations();
+  const loadRecommendations = useCallback(
+    (
+      completedJobPostingId?: number,
+      activeApplications?: StudentApplication[],
+    ) => {
+      if (recommendationRequestRef.current)
+        return recommendationRequestRef.current;
+      const session = getAuthSessionVersion();
+      const request = (async () => {
+        let response = await studentDataSource.getRecommendations();
+        if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        const previous = getRecommendationSnapshot(session);
+        let jobs = response.recommendations.map((recommendation) =>
+          mapStudentRecommendationToRecommendedJob(
+            recommendation,
+            response.generatedAt,
+          ),
+        );
+        let history = activeApplications ?? [];
+        let historyFailed = false;
+        const incomingIds = new Set(jobs.map((job) => job.jobPostingId));
+        const needsEndedHistory = [...(previous?.jobs ?? []), ...jobs].some(
+          (job) =>
+            !incomingIds.has(job.jobPostingId) ||
+            job.applicationStatus === 'ENDED' ||
+            ((job.applicationId != null ||
+              job.applicationStatus === 'WAITING_RESPONSE' ||
+              job.applicationStatus === 'OFFERED') &&
+              activeApplications !== undefined &&
+              !activeApplications.some(
+                (application) => application.jobPostingId === job.jobPostingId,
+              )),
+        );
+        try {
+          if (
+            jobs.some((job) => job.applicationStatus === undefined) ||
+            (needsEndedHistory && activeApplications === undefined)
+          )
+            history = await getCompleteApplicationHistory();
+          else if (needsEndedHistory) {
+            const ended = IS_DEMO_MODE
+              ? await studentDataSource.getApplications()
+              : await getMyStudentApplications({ status: 'ENDED' });
+            history = [...history, ...ended.applications];
+          }
+        } catch {
+          historyFailed = true;
+        }
+        if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        const endedIds = new Set(
+          history
+            .filter((application) => application.status === 'ENDED')
+            .map((application) => application.jobPostingId),
+        );
+        if (
+          response.refreshRequired ||
+          [
+            ...jobs,
+            ...(previous?.batchId === response.batchId
+              ? previous.jobs
+              : []
+            ).filter((job) => !incomingIds.has(job.jobPostingId)),
+          ].some((job) =>
+            hasStudentMatchingDeadlineExpired(
+              resolveRecommendationHistory(job, history),
+              history.find(
+                (application) => application.jobPostingId === job.jobPostingId,
+              ),
+            ),
+          ) ||
+          jobs.some(
+            (job) =>
+              job.applicationStatus === 'ENDED' ||
+              (job.jobPostingId != null && endedIds.has(job.jobPostingId)),
+          )
+        ) {
+          await studentDataSource.refreshRecommendations();
+          response = await studentDataSource.getRecommendations();
+          jobs = response.recommendations.map((recommendation) =>
+            mapStudentRecommendationToRecommendedJob(
+              recommendation,
+              response.generatedAt,
+            ),
+          );
+        }
+        if (!activeRef.current || getAuthSessionVersion() !== session) return;
+        // A new recommendation batch must not shorten an application/offer's own response window.
+        for (const job of previous?.jobs ?? []) {
+          const application = history.find(
+            (item) =>
+              item.jobPostingId === job.jobPostingId &&
+              (item.status === 'WAITING_RESPONSE' || item.status === 'OFFERED'),
+          );
+          if (
+            application &&
+            !hasStudentMatchingDeadlineExpired(job, application) &&
+            !jobs.some((incoming) => incoming.jobPostingId === job.jobPostingId)
+          )
+            jobs.push({
+              ...job,
+              applicationId: application.applicationId,
+              applicationStatus: application.status,
+            });
+        }
+        jobs = jobs
+          .map((job) => resolveRecommendationHistory(job, history))
+          .filter(
+            (job) =>
+              job.applicationStatus !== 'ENDED' &&
+              job.applicationStatus !== 'COMPLETED' &&
+              (job.jobPostingId == null || !endedIds.has(job.jobPostingId)) &&
+              !hasStudentMatchingDeadlineExpired(
+                job,
+                history.find(
+                  (application) =>
+                    application.jobPostingId === job.jobPostingId,
+                ),
+              ),
+          );
+        const orderedJobs =
+          completedJobPostingId === undefined
+            ? replaceRecommendationSlots(previous?.jobs ?? [], jobs)
+            : replaceCompletedRecommendationSlot(
+                previous?.jobs ?? [],
+                jobs,
+                completedJobPostingId,
+              );
+        // Retain the latest applied state when returning from another student page.
+        const snapshotJobs = orderedJobs.map((job) => {
+          const application = history.find(
+            (item) =>
+              item.jobPostingId === job.jobPostingId && item.status !== 'ENDED',
+          );
+          return application
+            ? {
+                ...job,
+                applicationId: application.applicationId,
+                applicationStatus: application.status,
+              }
+            : job;
+        });
+        if (!historyFailed)
+          setIsRefreshNoticeOpen(
+            rememberRecommendationRefresh(
+              session,
+              response,
+              snapshotJobs,
+              history,
+              completedJobPostingId !== undefined,
+            ),
+          );
+        setRecommendations((current) =>
+          JSON.stringify(current) === JSON.stringify(orderedJobs)
+            ? current
+            : orderedJobs,
+        );
+        setHistoryError(
+          historyFailed ||
+            jobs.some((job) => job.applicationStatus === undefined),
+        );
+        setRecommendationsError(false);
+      })().finally(() => {
+        if (recommendationRequestRef.current === request)
+          recommendationRequestRef.current = null;
+      });
+      recommendationRequestRef.current = request;
+      return request;
+    },
+    [],
+  );
 
-    if (response.refreshRequired) {
-      await studentDataSource.refreshRecommendations();
-      response = await studentDataSource.getRecommendations();
-    }
-
-    let jobs = response.recommendations.map(mapStudentRecommendationToRecommendedJob);
-    if (jobs.some((job) => job.applicationStatus === undefined)) {
+  const checkRecommendationUpdates = useCallback(
+    async (applications: StudentApplication[]) => {
       try {
-        const history = await getCompleteApplicationHistory();
-        jobs = jobs.map((job) => resolveRecommendationHistory(job, history));
-        setHistoryError(jobs.some((job) => job.applicationStatus === undefined));
+        await loadRecommendations(undefined, applications);
       } catch {
-        setHistoryError(true);
+        if (activeRef.current) setRecommendationsError(true);
       }
-    } else setHistoryError(false);
-    setRecommendations((current) => completedJobPostingId === undefined
-      ? jobs
-      : replaceCompletedRecommendationSlot(current, jobs, completedJobPostingId));
-    setRecommendationsError(false);
-  }, []);
+    },
+    [loadRecommendations],
+  );
 
   useEffect(() => {
     let isActive = true;
+    activeRef.current = true;
 
     const loadInitialRecommendations = async () => {
       try {
@@ -1599,12 +1697,19 @@ function StudentMatchingLayout() {
 
     return () => {
       isActive = false;
+      activeRef.current = false;
     };
   }, [loadRecommendations]);
 
   const refreshRecommendations = async (completedJobPostingId?: number) => {
+    const session = getAuthSessionVersion();
     try {
+      await recommendationRequestRef.current?.catch(() => {});
+      if (!activeRef.current || getAuthSessionVersion() !== session)
+        return false;
       await studentDataSource.refreshRecommendations();
+      if (!activeRef.current || getAuthSessionVersion() !== session)
+        return false;
       await loadRecommendations(completedJobPostingId);
       return true;
     } catch (error) {
@@ -1622,10 +1727,16 @@ function StudentMatchingLayout() {
       try {
         await loadRecommendations();
       } catch (error) {
-        if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
-        try { await studentDataSource.createRecommendations(); }
-        catch (creationError) {
-          if (!axios.isAxiosError(creationError) || creationError.response?.status !== 409) throw creationError;
+        if (!axios.isAxiosError(error) || error.response?.status !== 404)
+          throw error;
+        try {
+          await studentDataSource.createRecommendations();
+        } catch (creationError) {
+          if (
+            !axios.isAxiosError(creationError) ||
+            creationError.response?.status !== 409
+          )
+            throw creationError;
         }
         await loadRecommendations();
       }
@@ -1648,6 +1759,12 @@ function StudentMatchingLayout() {
           recommendations,
           refreshRecommendations,
           reloadRecommendations,
+          checkRecommendationUpdates,
+          isRefreshNoticeOpen,
+          dismissRefreshNotice: () => {
+            dismissRecommendationRefreshNotice(getAuthSessionVersion());
+            setIsRefreshNoticeOpen(false);
+          },
         } satisfies StudentMatchingRouteContext
       }
     />
@@ -1665,6 +1782,9 @@ function StudentMatchingRoute() {
     recommendations,
     refreshRecommendations,
     reloadRecommendations,
+    checkRecommendationUpdates,
+    isRefreshNoticeOpen,
+    dismissRefreshNotice,
   } = useOutletContext<StudentMatchingRouteContext>();
 
   useEffect(() => {
@@ -1694,6 +1814,9 @@ function StudentMatchingRoute() {
       recommendationsError={recommendationsError}
       historyError={historyError}
       onRetryRecommendations={reloadRecommendations}
+      isRefreshNoticeOpen={isRefreshNoticeOpen}
+      onDismissRefreshNotice={dismissRefreshNotice}
+      onApplicationsUpdated={checkRecommendationUpdates}
       onApplicationSubmit={async (job, desiredStartDate) => {
         if (
           job.recommendationId === undefined ||
@@ -1767,10 +1890,8 @@ function StudentMatchingRoute() {
         }
       }}
       onRecommendationDetailRequest={async (job) => {
-        if (job.recommendationId === undefined) return null;
-
         try {
-          const recommendation = mapStudentRecommendationToRecommendedJob(
+          const recommendation = job.recommendationId === undefined ? job : mapStudentRecommendationToRecommendedJob(
             await studentDataSource.getRecommendation(job.recommendationId),
           );
 
@@ -1780,7 +1901,7 @@ function StudentMatchingRoute() {
             recommendation.jobPostingId,
           );
 
-          if (response.status !== 'RECRUITING') return null;
+          if (response.status !== 'RECRUITING' && job.applicationId == null) return null;
 
           return mapStudentJobPostingToRecommendedJob(
             mergeRecommendationApplicationState(recommendation, job),
@@ -1823,9 +1944,10 @@ function StudentApplicationsLayout() {
     const [applicationsResponse, matchesResponse] = await Promise.all([
       studentDataSource.getApplications(),
       studentDataSource.getMatches(),
+      studentDataSource.getRecommendations().catch(() => null),
     ]);
     const nonHiredApplications = applicationsResponse.applications
-      .map(mapStudentApplicationToCardModel)
+      .map((application) => mapStudentApplicationToCardModel(application, getStudentMatchScore(application.jobPostingId)))
       .filter(
         (application) =>
           application.status !== 'HIRED' ||
@@ -1837,13 +1959,13 @@ function StudentApplicationsLayout() {
     return [
       ...nonHiredApplications,
       ...matchesResponse.matches.map((match) => {
-        const card = mapStudentEmploymentMatchToCardModel(match);
+        const card = mapStudentEmploymentMatchToCardModel(match, getStudentMatchScore(match.jobPostingId));
         const application = applicationsResponse.applications.find(
           (item) => item.applicationId === match.applicationId,
         );
 
         return {
-          ...(application ? mapStudentApplicationToCardModel(application) : {}),
+          ...(application ? mapStudentApplicationToCardModel(application, getStudentMatchScore(application.jobPostingId)) : {}),
           ...card,
           job: {
             ...card.job,
@@ -2083,7 +2205,7 @@ function StudentApplicationDetailRoute() {
         if (!isActive) return;
 
         let mappedApplication =
-          mapStudentApplicationDetailToCardModel(response);
+          mapStudentApplicationDetailToCardModel(response, getStudentMatchScore(response.jobPostingId));
         mappedApplication.job.detail.metrics.push(
           ...mappedApplication.job.detail.tags.map((value, index) => ({ label: `근무${index + 1}`, value })),
         );
@@ -2112,7 +2234,7 @@ function StudentApplicationDetailRoute() {
           job: mapStudentJobPostingToRecommendedJob(mappedApplication.job, jobPosting),
         };
         if (match) {
-          const matchedApplication = mapStudentEmploymentMatchToCardModel(match);
+          const matchedApplication = mapStudentEmploymentMatchToCardModel(match, getStudentMatchScore(match.jobPostingId));
           mappedApplication = {
             ...mappedApplication,
             ...matchedApplication,
@@ -2316,7 +2438,7 @@ function StudentHiringCompleteRoute() {
   const match = loadedMatch?.matchId === matchId ? loadedMatch : null;
   const application =
     cachedApplication ??
-    (match ? mapStudentEmploymentMatchToCardModel(match) : null);
+    (match ? mapStudentEmploymentMatchToCardModel(match, getStudentMatchScore(match.jobPostingId)) : null);
 
   if ((isApplicationsLoading || isMatchDetailLoading) && !application) {
     return (
@@ -2418,7 +2540,7 @@ function StudentMyRoute() {
       clearStudentSocialSignup();
       clearPendingStudentSocialLogin();
       clearTemporaryOnboardingDemo();
-      navigate('/student/login', { replace: true });
+      navigate('/student/entry', { replace: true });
     } catch {
       setLogoutError(t('studentLogout.error'));
       isLogoutPending.current = false;
@@ -3101,8 +3223,11 @@ function StudentMatchingConditionRoute() {
         return true;
       }}
       onRefresh={async () => {
+        const session = getAuthSessionVersion();
         try {
           await studentDataSource.refreshRecommendations();
+          if (getAuthSessionVersion() !== session) return false;
+          markMatchingConditionsRefreshed(session);
           navigate('/student/matching');
           return true;
         } catch {
@@ -3466,8 +3591,8 @@ function App() {
           <Route element={<StudentSessionBootstrap />}>
             <Route path="/student" element={<StudentSplashRoute />} />
             <Route path="/student/entry" element={<StudentEntryRoute />} />
-            <Route path="/student/login" element={<StudentLoginRoute />} />
-            <Route path="/student/signup" element={<StudentSignupRoute />} />
+            <Route path="/student/login" element={<Navigate replace to="/student/entry" />} />
+            <Route path="/student/signup" element={<Navigate replace to="/student/entry" />} />
             <Route
               path="/student/onboarding/terms"
               element={<StudentTermsAgreementRoute />}

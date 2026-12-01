@@ -30,6 +30,8 @@ import type {
 import type { StudentJobPostingDetail } from '../types/studentJobPosting';
 
 const now = () => new Date().toISOString();
+let demoRecommendationBatchId = 1;
+let demoRecommendationGeneratedAt = now();
 const future = (hours: number) =>
   new Date(Date.now() + hours * 60 * 60 * 1_000).toISOString();
 
@@ -334,8 +336,8 @@ export async function updateDemoStudentMatchingPreferences(
 
 export async function getDemoStudentRecommendations(): Promise<StudentRecommendationsResponse> {
   return {
-    batchId: 1,
-    generatedAt: now(),
+    batchId: demoRecommendationBatchId,
+    generatedAt: demoRecommendationGeneratedAt,
     recommendations: structuredClone(demoRecommendations),
     refreshRequired: false,
   };
@@ -348,21 +350,27 @@ export async function getDemoStudentRecommendation(
     (item) => item.recommendationId === Number(recommendationId),
   );
   if (!recommendation) throw new Error('Demo recommendation not found.');
-  return { ...structuredClone(recommendation), batchId: 1, generatedAt: now() };
+  return {
+    ...structuredClone(recommendation),
+    batchId: demoRecommendationBatchId,
+    generatedAt: demoRecommendationGeneratedAt,
+  };
 }
 
 export async function createDemoStudentRecommendations(): Promise<CreateStudentRecommendationsResponse> {
   return {
-    batchId: 1,
-    generatedAt: now(),
+    batchId: demoRecommendationBatchId,
+    generatedAt: demoRecommendationGeneratedAt,
     recommendationCount: demoRecommendations.length,
   };
 }
 
 export async function refreshDemoStudentRecommendations(): Promise<StudentRecommendationRefreshResponse> {
+  demoRecommendationBatchId += 1;
+  demoRecommendationGeneratedAt = now();
   return {
-    batchId: 1,
-    generatedAt: now(),
+    batchId: demoRecommendationBatchId,
+    generatedAt: demoRecommendationGeneratedAt,
     recommendationCount: demoRecommendations.length,
     refreshed: true,
   };

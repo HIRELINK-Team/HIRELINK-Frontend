@@ -4,6 +4,7 @@ import type {
   StudentRecommendationWorkTime,
 } from '../types/studentRecommendation';
 import type { RecommendedJob } from '../types/studentMatching';
+import { getRecommendationExpiresAt } from '../utils/studentMatchingDeadline';
 import {
   formatMatchingComparisonTags,
   formatMatchingSummary,
@@ -38,6 +39,8 @@ export function mergeRecommendationApplicationState(
     ...detail,
     applicationId,
     applicationStatus,
+    recommendationExpiresAt:
+      detail.recommendationExpiresAt ?? selected.recommendationExpiresAt,
     showsApplyButton: applicationStatus === null && applicationId == null,
   };
 }
@@ -50,6 +53,7 @@ function formatWage(recommendation: RecommendationDisplayData) {
 
 export function mapStudentRecommendationToRecommendedJob(
   recommendation: RecommendationDisplayData,
+  batchGeneratedAt?: string,
 ): RecommendedJob {
   const workTimeLabels = recommendation.workTimes.map(formatWorkTime);
   const wageLabel = formatWage(recommendation);
@@ -100,6 +104,11 @@ export function mapStudentRecommendationToRecommendedJob(
     matchRate: recommendation.matchScore,
     rank: recommendation.rank,
     recommendationId: recommendation.recommendationId,
+    recommendationExpiresAt: getRecommendationExpiresAt(
+      'generatedAt' in recommendation
+        ? recommendation.generatedAt
+        : batchGeneratedAt,
+    ),
     role: `직무 | ${recommendation.jobTitle}`,
     showsApplyButton: applicationStatus === null && applicationId == null,
   };
