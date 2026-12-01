@@ -25,6 +25,7 @@ type StudentMyPageProps = {
   isBottomNavigationFixed?: boolean;
   onDocumentManagementClick?: () => void;
   onMatchingClick?: () => void;
+  onLogoutClick?: () => void;
   onMenuClick?: (menuId: StudentMyMenuId) => void;
   onNotificationClick?: () => void;
   onProfileEditClick?: () => void;
@@ -33,6 +34,8 @@ type StudentMyPageProps = {
   onWorkConditionClick?: () => void;
   onWithdrawalClick?: () => void;
   studentProfile?: StudentProfileResponse | null;
+  isLoggingOut?: boolean;
+  logoutError?: string;
 };
 
 const PRIMARY_MENU_ICONS: Record<StudentMyMenuId, string | undefined> = {
@@ -57,6 +60,7 @@ export default function StudentMyPage({
   isBottomNavigationFixed = false,
   onDocumentManagementClick,
   onMatchingClick,
+  onLogoutClick,
   onMenuClick,
   onProfileEditClick,
   onTabChange,
@@ -64,6 +68,8 @@ export default function StudentMyPage({
   onWithdrawalClick,
   studentProfile,
   documentStatus,
+  isLoggingOut = false,
+  logoutError,
 }: StudentMyPageProps) {
   const { t } = useTranslation();
   const profileName = studentProfile?.name || t('my.member');
@@ -332,12 +338,19 @@ export default function StudentMyPage({
           </button>
         </section>
 
-        <div
-          aria-disabled="true"
-          className="mt-[60px] flex h-[57px] items-center justify-center rounded-[15px] border border-[#E05260] text-[20px] font-medium text-[#E05260]"
+        <button
+          type="button"
+          disabled={isLoggingOut}
+          onClick={onLogoutClick}
+          className="mt-[60px] flex h-[57px] w-full items-center justify-center rounded-[15px] border border-[#E05260] bg-transparent text-[20px] font-medium text-[#E05260] disabled:opacity-60"
         >
-          {t('my.logout')}
-        </div>
+          {isLoggingOut ? t('studentLogout.pending') : t('my.logout')}
+        </button>
+        {logoutError ? (
+          <p role="alert" className="mt-2 text-center text-sm text-[#E05260]">
+            {logoutError}
+          </p>
+        ) : null}
       </div>
 
       {isBottomNavigationFixed ? (
