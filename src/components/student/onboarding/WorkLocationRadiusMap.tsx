@@ -1,10 +1,19 @@
-import backIcon from '../../../assets/icons/student/back.svg';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import detailMapImage from '../../../assets/images/student/matching/detail-map.png';
+
+import backIcon from '../../../assets/icons/student/back.svg';
 import type { WorkLocationRadius } from '../../../types/workLocation';
+import {
+  loadKakaoMapsSdk,
+  type KakaoCircle,
+  type KakaoMap,
+} from '../../../utils/kakaoMaps';
+import { isValidWorkLocation } from '../../../utils/workLocation';
 
 type WorkLocationRadiusMapProps = {
   address: string;
+  latitude: number | undefined;
+  longitude: number | undefined;
   errorMessage?: string;
   isConfirming?: boolean;
   onBack: () => void;
@@ -14,10 +23,10 @@ type WorkLocationRadiusMapProps = {
   radiusOptions: readonly WorkLocationRadius[];
 };
 
-const RADIUS_CIRCLE_SIZE_BY_METERS: Record<number, number> = {
-  100: 276,
-  500: 196,
-  1000: 276,
+const MAP_LEVEL_BY_RADIUS: Readonly<Record<number, number>> = {
+  100: 3,
+  500: 5,
+  1000: 6,
 };
 
 const RADIUS_SLIDER_POSITION_BY_METERS: Record<number, number> = {
@@ -28,6 +37,8 @@ const RADIUS_SLIDER_POSITION_BY_METERS: Record<number, number> = {
 
 export function WorkLocationRadiusMap({
   address,
+  latitude,
+  longitude,
   errorMessage,
   isConfirming = false,
   onBack,
@@ -37,17 +48,108 @@ export function WorkLocationRadiusMap({
   radiusOptions,
 }: WorkLocationRadiusMapProps) {
   const { t } = useTranslation();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<KakaoMap | null>(null);
+  const circleRef = useRef<KakaoCircle | null>(null);
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const [isMapReady, setIsMapReady] = useState(false);
+  const [mapError, setMapError] = useState('');
+  const hasValidLocation =
+    isValidWorkLocation({ address, latitude, longitude, radius }) &&
+    Number.isFinite(radius) &&
+    radius > 0;
   const selectedRadiusIndex = radiusOptions.indexOf(radius);
-  const circleSize = RADIUS_CIRCLE_SIZE_BY_METERS[radius] ?? 196;
   const sliderPosition = RADIUS_SLIDER_POSITION_BY_METERS[radius] ?? 50;
+  const statusMessage = !hasValidLocation
+    ? t('workLocation.selectAddressResult')
+    : mapError || (!isMapReady ? t('workLocation.mapLoading') : '');
+
+  useEffect(() => {
+    if (
+      !hasValidLocation ||
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number'
+    )
+      return;
+    let isActive = true;
+    void loadKakaoMapsSdk()
+      .then((maps) => {
+        if (!isActive || !containerRef.current) return;
+        const center = new maps.LatLng(latitude, longitude);
+        const level = MAP_LEVEL_BY_RADIUS[radius] ?? 5;
+        if (!mapRef.current) {
+          mapRef.current = new maps.Map(containerRef.current, {
+            center,
+            level,
+          });
+          if (typeof ResizeObserver !== 'undefined') {
+            const map = mapRef.current;
+            observerRef.current = new ResizeObserver(() => {
+              const currentCenter = map.getCenter();
+              map.relayout();
+              map.setCenter(currentCenter);
+            });
+            observerRef.current.observe(containerRef.current);
+          }
+        } else {
+          mapRef.current.setLevel(level);
+          mapRef.current.setCenter(center);
+        }
+        if (!circleRef.current) {
+          circleRef.current = new maps.Circle({
+            map: mapRef.current,
+            center,
+            radius,
+            strokeWeight: 2,
+            strokeColor: '#00B894',
+            strokeOpacity: 1,
+            fillColor: '#00B894',
+            fillOpacity: 0.2,
+          });
+        } else {
+          circleRef.current.setPosition(center);
+          circleRef.current.setRadius(radius);
+        }
+        setMapError('');
+        setIsMapReady(true);
+      })
+      .catch(() => {
+        if (!isActive) return;
+        setMapError(t('workLocation.mapLoadError'));
+        setIsMapReady(false);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [hasValidLocation, latitude, longitude, radius, t]);
+
+  useEffect(
+    () => () => {
+      observerRef.current?.disconnect();
+      circleRef.current?.setMap(null);
+      observerRef.current = null;
+      circleRef.current = null;
+      mapRef.current = null;
+    },
+    [],
+  );
 
   return (
     <main className="relative mx-auto h-[100dvh] min-h-0 w-full max-w-[430px] overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28]">
-      <img
-        alt=""
-        className="absolute top-0 left-[-22.56%] h-[103.55%] w-[142.82%] max-w-none object-cover"
-        src={detailMapImage}
+      <div
+        ref={containerRef}
+        role="region"
+        aria-label={t('workLocation.mapLabel', { address })}
+        className="absolute inset-x-0 top-[241px] bottom-0 z-0"
       />
+      {statusMessage ? (
+        <div
+          role="status"
+          className="absolute inset-x-0 top-[241px] bottom-0 z-[1] flex items-center justify-center bg-[#F5F5F5] px-6 pb-[106px] text-center text-[15px] text-[#909597]"
+        >
+          {statusMessage}
+        </div>
+      ) : null}
       <header className="absolute top-0 right-0 left-0 z-10 h-[241px] overflow-hidden rounded-b-[20px] bg-[#F5F5F5] shadow-[2px_2px_5px_rgba(0,0,0,0.14)]">
         <button
           aria-label={t('my.experience.radiusBack')}
@@ -116,23 +218,20 @@ export function WorkLocationRadiusMap({
         </section>
       </header>
 
-      <div className="absolute top-[58.18%] left-[44.36%] -translate-x-1/2 -translate-y-1/2">
-        <span
-          aria-hidden="true"
-          className="absolute top-1/2 left-1/2 rounded-full border-2 border-[#00B894] bg-[#00B894]/20 -translate-x-1/2 -translate-y-1/2 transition-[width,height] duration-200"
-          style={{ height: circleSize, width: circleSize }}
-        />
-      </div>
-
       {errorMessage ? (
-        <p aria-live="polite" className="absolute right-6 bottom-[106px] left-6 z-10 m-0 text-[14px] text-[#E05260]">
+        <p
+          aria-live="polite"
+          className="absolute right-6 bottom-[106px] left-6 z-10 m-0 text-[14px] text-[#E05260]"
+        >
           {errorMessage}
         </p>
       ) : null}
 
       <button
         className="absolute right-6 bottom-[calc(37px+env(safe-area-inset-bottom))] left-6 z-10 h-[57px] rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-[#F5F5F5] shadow-[2px_2px_5px_rgba(0,0,0,0.14)] active:bg-[#009376]"
-        disabled={isConfirming}
+        disabled={
+          isConfirming || !hasValidLocation || !isMapReady || !!mapError
+        }
         type="button"
         onClick={onConfirm}
       >

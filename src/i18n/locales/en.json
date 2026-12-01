@@ -1,6 +1,9 @@
 {
   "workLocation": {
-    "selectAddressResult": "Please select an address from the search results."
+    "selectAddressResult": "Please select an address from the search results.",
+    "mapLoading": "Loading the map.",
+    "mapLoadError": "Could not load the map. Go back and try again.",
+    "mapLabel": "Preferred work location map: {{address}}"
   },
   "entry": {
     "language": "Language",

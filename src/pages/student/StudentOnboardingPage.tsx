@@ -1228,6 +1228,8 @@ export default function StudentOnboardingPage({
       return (
         <WorkLocationRadiusMap
           address={workLocation.address}
+          latitude={workLocation.latitude}
+          longitude={workLocation.longitude}
           radius={workLocation.radius}
           radiusOptions={WORK_LOCATION_RADIUS_OPTIONS}
           onBack={() => setIsWorkLocationRadiusSelectionOpen(false)}

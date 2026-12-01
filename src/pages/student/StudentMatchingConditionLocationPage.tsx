@@ -56,6 +56,8 @@ export default function StudentMatchingConditionLocationPage({
     return (
       <WorkLocationRadiusMap
         address={draftLocation.address}
+        latitude={draftLocation.latitude}
+        longitude={draftLocation.longitude}
         radius={draftLocation.radius}
         radiusOptions={[100, 500, 1000]}
         errorMessage={saveError}

@@ -5,8 +5,41 @@ export type KakaoAddressResult = {
   address?: { address_name: string } | null;
   road_address?: { address_name: string; zone_no?: string } | null;
 };
+export type KakaoLatLng = {
+  getLat: () => number;
+  getLng: () => number;
+};
+
+export type KakaoMap = {
+  getCenter: () => KakaoLatLng;
+  setCenter: (center: KakaoLatLng) => void;
+  setLevel: (level: number) => void;
+  relayout: () => void;
+};
+
+export type KakaoCircle = {
+  setMap: (map: KakaoMap | null) => void;
+  setPosition: (position: KakaoLatLng) => void;
+  setRadius: (radius: number) => void;
+};
+
 type KakaoMaps = {
   load: (callback: () => void) => void;
+  LatLng: new (latitude: number, longitude: number) => KakaoLatLng;
+  Map: new (
+    container: HTMLElement,
+    options: { center: KakaoLatLng; level: number },
+  ) => KakaoMap;
+  Circle: new (options: {
+    map: KakaoMap;
+    center: KakaoLatLng;
+    radius: number;
+    strokeWeight: number;
+    strokeColor: string;
+    strokeOpacity: number;
+    fillColor: string;
+    fillOpacity: number;
+  }) => KakaoCircle;
   services: {
     Geocoder: new () => {
       coord2Address: (
