@@ -89,8 +89,7 @@ export default function StudentHomePage({
   const { applications, greetingName } = homeSummary;
   const [showResidenceExpired, setShowResidenceExpired] = useState(false);
   const handleMatching = () => {
-    if (isResidenceExpired) setShowResidenceExpired(true);
-    else onMatchingClick?.();
+    if (!isResidenceExpired) onMatchingClick?.();
   };
 
   return (
@@ -281,6 +280,7 @@ export default function StudentHomePage({
           className={`absolute top-[21px] right-6 left-6 h-[57px] rounded-[15px] border-0 text-[20px] leading-[1.5] font-medium text-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#009376] ${isResidenceExpired ? 'bg-[#909597]' : 'bg-[#00B894]'}`}
           type="button"
           aria-disabled={isResidenceExpired}
+          disabled={isResidenceExpired}
           onClick={handleMatching}
         >
           {t('home.matchingCta')}
