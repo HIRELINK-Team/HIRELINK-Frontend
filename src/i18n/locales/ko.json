@@ -18,6 +18,8 @@
     "resource": {"profile": "???", "recommendations": "??", "preferences": "?? ??", "applications": "?? ??"},
 
     "greeting": "안녕하세요, {{name}}님!",
+    "greetingPrefix": "안녕하세요, ",
+    "greetingSuffix": "님!",
     "subtitle": "오늘도 좋은 일자리를 찾아볼까요?",
     "applications": "지원현황",
     "reviewing": "검토 중",

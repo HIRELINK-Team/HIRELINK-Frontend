@@ -53,7 +53,7 @@ let demoProfile: StudentProfileResponse = {
   gradeLevel: 2,
   hirelinkBadgeIssuedAt: null,
   koreanLevel: 'INTERMEDIATE',
-  name: '김유학생',
+  name: 'NGUYEN THI MINH ANH',
   nationality: '베트남',
   phoneNumber: '010-0000-0000',
   profileImageUrl: null,
