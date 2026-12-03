@@ -147,7 +147,8 @@ import StudentDocumentManagementPage from './pages/student/StudentDocumentManage
 import type { StudentDocumentManagementView } from './pages/student/StudentDocumentManagementPage';
 import StudentHomePage from './pages/student/StudentHomePage';
 import StudentMatchingPage from './pages/student/StudentMatchingPage';
-import { hasResidenceExpired } from './utils/studentResidence';
+import i18n from './i18n';
+import { getStudentHiringRestriction, type StudentHiringRestriction } from './utils/studentHiringRestriction';
 import StudentMatchingConditionManagementPage from './pages/student/StudentMatchingConditionManagementPage';
 import StudentMyPage from './pages/student/StudentMyPage';
 import { useStudentMyDocumentStatus } from './hooks/useStudentMyDocumentStatus';
@@ -473,6 +474,8 @@ function isStudentProfileUpdateResponse(
 type StudentMatchingRouteContext = {
   isRecommendationsLoading: boolean;
   recommendationsError: boolean;
+  hiringRestriction: StudentHiringRestriction | null;
+  setHiringRestriction: (value: StudentHiringRestriction) => void;
   historyError: boolean;
   recommendations: RecommendedJob[];
   refreshRecommendations: (completedJobPostingId?: number) => Promise<boolean>;
@@ -1350,7 +1353,6 @@ function StudentHomeContent({ session }: { session: number }) {
     recommendations: recommendations.data,
     applications: applications.data?.applications ?? null,
   });
-  const stayExpirationDate = profile.data?.stayExpirationDate ?? null;
   const resources: Record<HomeResourceName, { status: HomeResourceStatus; retry: () => void }> = {
     profile, preferences, recommendations, applications,
   };
@@ -1399,7 +1401,6 @@ function StudentHomeContent({ session }: { session: number }) {
         homeResources={resources}
         hasApplications={applications.data !== null}
         hasProfile={profile.data !== null}
-        isResidenceExpired={hasResidenceExpired(stayExpirationDate)}
         onMatchingClick={() => navigate('/student/matching')}
         onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}
         onTabChange={handleTabChange}
@@ -1458,6 +1459,7 @@ function StudentMatchingLayout() {
   const [isRecommendationsLoading, setIsRecommendationsLoading] =
     useState(true);
   const [recommendationsError, setRecommendationsError] = useState(false);
+  const [hiringRestriction, setHiringRestriction] = useState<StudentHiringRestriction | null>(null);
   const [historyError, setHistoryError] = useState(false);
   const initialRecommendationRequestRef = useRef<Promise<unknown> | null>(null);
   const recommendationRequestRef = useRef<Promise<void> | null>(null);
@@ -1627,7 +1629,12 @@ function StudentMatchingLayout() {
             jobs.some((job) => job.applicationStatus === undefined),
         );
         setRecommendationsError(false);
-      })().finally(() => {
+        setHiringRestriction(null);
+      })().catch((error: unknown) => {
+        const restriction = getStudentHiringRestriction(error);
+        if (restriction && activeRef.current && getAuthSessionVersion() === session) setHiringRestriction(restriction);
+        throw error;
+      }).finally(() => {
         if (recommendationRequestRef.current === request)
           recommendationRequestRef.current = null;
       });
@@ -1641,8 +1648,8 @@ function StudentMatchingLayout() {
     async (applications: StudentApplication[]) => {
       try {
         await loadRecommendations(undefined, applications);
-      } catch {
-        if (activeRef.current) setRecommendationsError(true);
+      } catch (error) {
+        if (activeRef.current && !getStudentHiringRestriction(error)) setRecommendationsError(true);
       }
     },
     [loadRecommendations],
@@ -1672,10 +1679,13 @@ function StudentMatchingLayout() {
               try {
                 await loadRecommendations();
                 return;
-              } catch {
+              } catch (retryError) {
+                if (getStudentHiringRestriction(retryError)) return;
                 // A 409 can also mean required matching data is incomplete.
               }
             }
+            const restriction = getStudentHiringRestriction(creationError);
+            if (restriction && isActive) { setHiringRestriction(restriction); return; }
             if (isActive) {
               setRecommendationsError(true);
               window.alert(
@@ -1687,6 +1697,7 @@ function StudentMatchingLayout() {
           return;
         }
 
+        if (getStudentHiringRestriction(error)) return;
         if (isActive) {
           setRecommendationsError(true);
           window.alert(
@@ -1721,6 +1732,8 @@ function StudentMatchingLayout() {
       await loadRecommendations(completedJobPostingId);
       return true;
     } catch (error) {
+      const restriction = getStudentHiringRestriction(error);
+      if (restriction && activeRef.current && getAuthSessionVersion() === session) { setHiringRestriction(restriction); return false; }
       window.alert(
         getApiErrorResponse(error)?.message ??
           '추천 공고를 갱신하지 못했어요. 다시 시도해 주세요.',
@@ -1749,8 +1762,10 @@ function StudentMatchingLayout() {
         await loadRecommendations();
       }
       return true;
-    } catch {
-      setRecommendationsError(true);
+    } catch (error) {
+      const restriction = getStudentHiringRestriction(error);
+      if (restriction) setHiringRestriction(restriction);
+      else setRecommendationsError(true);
       return false;
     } finally {
       setIsRecommendationsLoading(false);
@@ -1763,6 +1778,8 @@ function StudentMatchingLayout() {
         {
           isRecommendationsLoading,
           recommendationsError,
+          hiringRestriction,
+          setHiringRestriction,
           historyError,
           recommendations,
           refreshRecommendations,
@@ -1786,6 +1803,8 @@ function StudentMatchingRoute() {
   const {
     isRecommendationsLoading,
     recommendationsError,
+    hiringRestriction,
+    setHiringRestriction,
     historyError,
     recommendations,
     refreshRecommendations,
@@ -1820,6 +1839,7 @@ function StudentMatchingRoute() {
     <StudentMatchingPage
       isRecommendationsLoading={isRecommendationsLoading}
       recommendationsError={recommendationsError}
+      hiringRestriction={hiringRestriction}
       historyError={historyError}
       onRetryRecommendations={reloadRecommendations}
       isRefreshNoticeOpen={isRefreshNoticeOpen}
@@ -1860,6 +1880,8 @@ function StudentMatchingRoute() {
             recommendationId: latestRecommendationId,
           });
         } catch (error) {
+          const restriction = getStudentHiringRestriction(error);
+          if (restriction) { setHiringRestriction(restriction); return null; }
           if (axios.isAxiosError(error) && error.response?.status === 409) {
             const apiError = getApiErrorResponse(error);
             if (apiError?.code === 'APPLICATION_CAPACITY_EXCEEDED') {
@@ -1890,6 +1912,8 @@ function StudentMatchingRoute() {
             return await studentDataSource.rejectEmploymentOffer(offerId);
           }
         } catch (error) {
+          const restriction = getStudentHiringRestriction(error);
+          if (restriction && action === 'accept') { setHiringRestriction(restriction); return null; }
           window.alert(
             getApiErrorResponse(error)?.message ??
               `채용 제안 ${action === 'accept' ? '수락' : '거절'}에 실패했어요. 다시 시도해 주세요.`,
@@ -1916,6 +1940,8 @@ function StudentMatchingRoute() {
             response,
           );
         } catch (error) {
+          const restriction = getStudentHiringRestriction(error);
+          if (restriction) { setHiringRestriction(restriction); return null; }
           if (axios.isAxiosError(error) && error.response?.status === 409) {
             await refreshRecommendations();
             navigate('/student/matching');
@@ -2070,6 +2096,8 @@ function StudentApplicationsLayout() {
       return response;
     } catch (error) {
       await refreshApplications().catch(() => null);
+      const restriction = getStudentHiringRestriction(error);
+      if (restriction) { window.alert(i18n.t(`studentHiringRestriction.${restriction}`)); return null; }
       window.alert(
         getApiErrorResponse(error)?.message ??
           '채용 제안 수락에 실패했어요. 다시 시도해 주세요.',
@@ -3241,7 +3269,8 @@ function StudentMatchingConditionRoute() {
           markMatchingConditionsRefreshed(session);
           navigate('/student/matching');
           return true;
-        } catch {
+        } catch (error) {
+          if (getStudentHiringRestriction(error)) navigate('/student/matching');
           return false;
         }
       }}
