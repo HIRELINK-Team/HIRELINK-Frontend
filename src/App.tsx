@@ -106,6 +106,11 @@ import {
   rememberRecommendationRefresh,
 } from './utils/studentRecommendationRefresh';
 import { getStudentMatchScore } from './utils/studentMatchScores';
+import {
+  getStayExpirationNoticeState,
+  hasResidenceExpired,
+} from './utils/studentResidence';
+import StudentStayExpirationNoticePage from './pages/student/StudentStayExpirationNoticePage';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
@@ -1262,6 +1267,7 @@ function StudentOnboardingRoute({
 
 let stayNoticeRequest: {
   session: number;
+  generation: number;
   promise: Promise<StayExpirationNotice>;
 } | null = null;
 let pendingStayNotice: {
@@ -1269,8 +1275,10 @@ let pendingStayNotice: {
   notice: StayExpirationNotice;
 } | null = null;
 let completedNoticeSession: number | undefined;
+let stayNoticeGeneration = 0;
 function getStayNoticeOnce() {
   const session = getAuthSessionVersion();
+  const generation = stayNoticeGeneration;
   if (pendingStayNotice?.session === session)
     return Promise.resolve(pendingStayNotice.notice);
   pendingStayNotice = null;
@@ -1279,16 +1287,28 @@ function getStayNoticeOnce() {
   if (stayNoticeRequest?.session !== session)
     stayNoticeRequest = {
       session,
+      generation,
       promise: claimStayExpirationNotice()
         .then((notice) => {
-          if (getAuthSessionVersion() === session)
+          if (
+            getAuthSessionVersion() === session &&
+            stayNoticeGeneration === generation
+          )
             completedNoticeSession = session;
-          if (notice.show === true && getAuthSessionVersion() === session)
+          if (
+            notice.show === true &&
+            getAuthSessionVersion() === session &&
+            stayNoticeGeneration === generation
+          )
             pendingStayNotice = { session, notice };
           return notice;
         })
         .finally(() => {
-          if (stayNoticeRequest?.session === session) stayNoticeRequest = null;
+          if (
+            stayNoticeRequest?.session === session &&
+            stayNoticeRequest.generation === generation
+          )
+            stayNoticeRequest = null;
         }),
     };
   return stayNoticeRequest.promise;
@@ -1362,7 +1382,7 @@ function StudentHomeContent({ session }: { session: number }) {
   const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
 
   useEffect(() => {
-    if (IS_DEMO_MODE) return;
+    if (IS_DEMO_MODE || profile.status !== 'success' || !profile.data) return;
     let active = true;
     const session = getAuthSessionVersion();
     const unsubscribe = subscribeToAccessTokenChange(() => {
@@ -1388,7 +1408,34 @@ function StudentHomeContent({ session }: { session: number }) {
       active = false;
       unsubscribe();
     };
-  }, [noticeSession]);
+  }, [noticeSession, profile.status, profile.data]);
+
+  const handleDismissStayNotice = () => {
+    pendingStayNotice = null;
+    setStayNotice(null);
+  };
+  const noticeState = getStayExpirationNoticeState(stayNotice);
+  if (
+    noticeState &&
+    profile.status === 'success' &&
+    profile.data?.stayExpirationDate === noticeState.stayExpirationDate
+  ) {
+    return (
+      <StudentStayExpirationNoticePage
+        notice={noticeState}
+        visaCode={profile.data.visaCode}
+        onBack={handleDismissStayNotice}
+        onUpdate={() => {
+          handleDismissStayNotice();
+          navigate('/student/my/documents/alien-registration');
+        }}
+        onInquiry={() => {
+          handleDismissStayNotice();
+          navigate('/student/my/customer-center/inquiry');
+        }}
+      />
+    );
+  }
 
   const handleTabChange = (tab: StudentNavigationTab) => {
     navigate(STUDENT_TAB_ROUTES[tab]);
@@ -1401,43 +1448,11 @@ function StudentHomeContent({ session }: { session: number }) {
         homeResources={resources}
         hasApplications={applications.data !== null}
         hasProfile={profile.data !== null}
+        isResidenceExpired={hasResidenceExpired(profile.data?.stayExpirationDate)}
         onMatchingClick={() => navigate('/student/matching')}
         onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}
         onTabChange={handleTabChange}
       />
-      {stayNotice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="체류기간 만료 안내"
-            className="w-full max-w-[340px] rounded-[20px] bg-[#F5F5F5] p-6 text-center"
-          >
-            <p>{stayNotice.message || '체류기간 정보를 확인해 주세요.'}</p>
-            <button
-              type="button"
-              className="mt-4 h-12 w-full rounded-xl bg-[#00B894] text-white"
-              onClick={() => {
-                pendingStayNotice = null;
-                setStayNotice(null);
-                navigate('/student/my/documents/alien-registration');
-              }}
-            >
-              등록증 갱신
-            </button>
-            <button
-              type="button"
-              className="mt-2 h-12 w-full rounded-xl bg-[#B8EBDD]"
-              onClick={() => {
-                pendingStayNotice = null;
-                setStayNotice(null);
-              }}
-            >
-              닫기
-            </button>
-          </section>
-        </div>
-      )}
     </>
   );
 }
@@ -2725,6 +2740,13 @@ function StudentDocumentFlowRoute({
       initialView={initialView}
       onDocumentComplete={(_, registeredAt) => {
         completeDocument(documentId, registeredAt);
+        if (documentId === 'alien-registration-card') {
+          homeResourceCache.delete(`${getAuthSessionVersion()}:profile`);
+          stayNoticeGeneration += 1;
+          pendingStayNotice = null;
+          stayNoticeRequest = null;
+          completedNoticeSession = undefined;
+        }
       }}
       onBadgeConfirm={() => {
         registrationView();
