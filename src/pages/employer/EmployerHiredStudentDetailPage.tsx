@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import EmployerWorkingConditionsAnalysis from '../../components/employer/EmployerWorkingConditionsAnalysis';
 import PhoneNumber from '../../components/employer/PhoneNumber';
 import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
+import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import {
   getEmployerStudentDocument,
   type EmployerStudentDocumentKind,
@@ -12,6 +15,7 @@ import {
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import type { EmployerApplicationDetailResponse } from '../../types/application';
+import type { WorkingConditions } from '../../types/studentWorkingConditions';
 import {
   formatApplicationDate,
   formatApplicationWorkTimes,
@@ -21,7 +25,19 @@ import { formatWage } from '../../utils/jobPosting';
 
 type DetailTab = 'QUALIFICATION' | 'WORK_ELIGIBILITY_ANALYSIS';
 
-const CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS = false;
+type AnalysisState =
+  | { matchId: number; status: 'loading' }
+  | { matchId: number; status: 'success'; conditions: WorkingConditions }
+  | { matchId: number; status: 'error'; message: string; canRetry: boolean };
+
+const ANALYSIS_ERROR_CODES = [
+  'ACTIVE_BADGE_REQUIRED',
+  'FORBIDDEN',
+  'WITHDRAWN_ACCOUNT',
+  'EMPLOYMENT_MATCH_NOT_FOUND',
+  'WORKING_CONDITIONS_DATA_INCOMPLETE',
+  'ACCREDITED_UNIVERSITY_LIST_UNAVAILABLE',
+];
 const ORIGINAL_DOCUMENTS: {
   kind: EmployerStudentDocumentKind;
   name: string;
@@ -107,11 +123,13 @@ function QualificationCard({
   errorMessage,
   isLoading,
   onOpenAnalysis,
+  isAnalysisLoading,
 }: {
   application: EmployerApplicationDetailResponse | undefined;
   errorMessage: string | null;
   isLoading: boolean;
   onOpenAnalysis: () => void;
+  isAnalysisLoading: boolean;
 }) {
   if (isLoading) {
     return (
@@ -161,6 +179,8 @@ function QualificationCard({
         <button
           type="button"
           onClick={onOpenAnalysis}
+          disabled={isAnalysisLoading}
+          aria-busy={isAnalysisLoading}
           className="justify-self-start rounded-sm text-sm font-medium text-[#007a63] underline-offset-2 transition-colors hover:text-[#006653] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894]"
         >
           분석 보기 &gt;
@@ -187,26 +207,8 @@ function DocumentsEmptyCard({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function LockIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 18 18"
-      className="size-[18px] shrink-0"
-      fill="none"
-    >
-      <path
-        d="M5.25 8.25V5.625a3.75 3.75 0 0 1 7.5 0V6.75M4.5 8.25h9a1.5 1.5 0 0 1 1.5 1.5v5.25H3V9.75a1.5 1.5 0 0 1 1.5-1.5Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function EmployerHiredStudentDetailPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { matchId } = useParams();
   const { matchDetails, loadMatchDetail } = useEmployerMatches();
@@ -227,8 +229,22 @@ function EmployerHiredStudentDetailPage() {
     message: string;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('QUALIFICATION');
-  const [isAnalysisUnavailableModalOpen, setIsAnalysisUnavailableModalOpen] =
-    useState(false);
+  const [analysisState, setAnalysisState] = useState<AnalysisState | null>(
+    null,
+  );
+  if (analysisState && analysisState.matchId !== numericMatchId) {
+    // Do not retain another match's analysis when the route changes.
+    setAnalysisState(null);
+  }
+  const analysisRequestRef = useRef({ id: 0, inFlight: false });
+  const currentAnalysis =
+    analysisState?.matchId === numericMatchId ? analysisState : null;
+  const isAnalysisLoading = currentAnalysis?.status === 'loading';
+  const analysisConditions =
+    currentAnalysis?.status === 'success' ? currentAnalysis.conditions : null;
+  const analysisError =
+    currentAnalysis?.status === 'error' ? currentAnalysis : null;
+  const visibleTab = analysisConditions ? activeTab : 'QUALIFICATION';
   const [isDocumentsUnavailableModalOpen, setIsDocumentsUnavailableModalOpen] =
     useState(false);
   const [documentFiles, setDocumentFiles] = useState<
@@ -249,14 +265,94 @@ function EmployerHiredStudentDetailPage() {
       ? applicationLoadFailure.message
       : null;
 
-  const handleOpenAnalysis = () => {
-    if (CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS) {
-      setActiveTab('WORK_ELIGIBILITY_ANALYSIS');
+  const handleOpenAnalysis = async () => {
+    if (
+      analysisRequestRef.current.inFlight ||
+      visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'
+    )
+      return;
+    if (
+      !isValidMatchId ||
+      !detail ||
+      !Number.isSafeInteger(detail.matchId) ||
+      detail.matchId <= 0 ||
+      detail.matchId !== numericMatchId
+    ) {
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'error',
+        message: '올바른 채용 완료 번호가 아니에요.',
+        canRetry: false,
+      });
+      return;
+    }
+    if (IS_DEMO_MODE) {
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'error',
+        message: t('employerWorkingConditions.demoUnavailable'),
+        canRetry: false,
+      });
       return;
     }
 
-    setIsAnalysisUnavailableModalOpen(true);
+    const request = ++analysisRequestRef.current.id;
+    analysisRequestRef.current.inFlight = true;
+    setAnalysisState({ matchId: numericMatchId, status: 'loading' });
+    try {
+      const conditions = await getEmployerWorkingConditions(detail.matchId);
+      if (analysisRequestRef.current.id !== request) return;
+      if (!conditions.basicInformation) {
+        throw new Error('Invalid working conditions response');
+      }
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'success',
+        conditions,
+      });
+      setActiveTab('WORK_ELIGIBILITY_ANALYSIS');
+    } catch (error: unknown) {
+      if (analysisRequestRef.current.id !== request) return;
+      const status = getApiErrorStatus(error);
+      const apiError = getApiErrorResponse(error);
+      const isKnownCode = ANALYSIS_ERROR_CODES.includes(apiError?.code ?? '');
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'error',
+        message:
+          status === 400 || status === 401
+            ? getMatchErrorMessage(error)
+            : isKnownCode
+              ? t(`employerWorkingConditions.errors.${apiError?.code}`)
+              : (apiError?.message ??
+                t('employerWorkingConditions.errors.failed')),
+        canRetry:
+          status === 400 || status === 401
+            ? false
+            : isKnownCode
+              ? apiError?.code === 'ACCREDITED_UNIVERSITY_LIST_UNAVAILABLE'
+              : !status || status === 429 || status >= 500,
+      });
+    } finally {
+      if (analysisRequestRef.current.id === request) {
+        analysisRequestRef.current.inFlight = false;
+      }
+    }
   };
+
+  const handleShowQualification = () => {
+    if (analysisRequestRef.current.inFlight) return;
+    setAnalysisState(null);
+    setActiveTab('QUALIFICATION');
+  };
+
+  useEffect(() => {
+    const requestState = analysisRequestRef.current;
+    return () => {
+      requestState.id += 1;
+      requestState.inFlight = false;
+    };
+  }, [numericMatchId]);
 
   const handleCloseDocuments = () => {
     documentRequestRef.current += 1;
@@ -470,10 +566,11 @@ function EmployerHiredStudentDetailPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'QUALIFICATION'}
-          onClick={() => setActiveTab('QUALIFICATION')}
+          aria-selected={visibleTab === 'QUALIFICATION'}
+          onClick={handleShowQualification}
+          disabled={isAnalysisLoading}
           className={`px-3 pb-2 text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
-            activeTab === 'QUALIFICATION'
+            visibleTab === 'QUALIFICATION'
               ? 'border-b-2 border-[#00b894] font-semibold text-[#171719]'
               : 'text-[#8b95a1]'
           }`}
@@ -483,21 +580,31 @@ function EmployerHiredStudentDetailPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'WORK_ELIGIBILITY_ANALYSIS'}
-          aria-haspopup="dialog"
-          onClick={handleOpenAnalysis}
+          aria-selected={visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'}
+          aria-busy={isAnalysisLoading}
+          disabled={isAnalysisLoading}
+          onClick={() => void handleOpenAnalysis()}
           className={`flex items-center gap-1 px-3 pb-2 text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
-            activeTab === 'WORK_ELIGIBILITY_ANALYSIS'
+            visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'
               ? 'border-b-2 border-[#00b894] font-semibold text-[#171719]'
-              : 'text-[#b0b5bd] hover:text-[#8b95a1]'
+              : 'text-[#8b95a1] hover:text-[#70737c]'
           }`}
         >
           <span>근로자격 확인 분석</span>
-          {!CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS && <LockIcon />}
         </button>
       </div>
 
-      {activeTab === 'QUALIFICATION' && (
+      {isAnalysisLoading && (
+        <p role="status" className="mt-4 text-sm text-[#70737c]">
+          {t('employerWorkingConditions.loading')}
+        </p>
+      )}
+
+      {visibleTab === 'WORK_ELIGIBILITY_ANALYSIS' && analysisConditions && (
+        <EmployerWorkingConditionsAnalysis conditions={analysisConditions} />
+      )}
+
+      {visibleTab === 'QUALIFICATION' && (
         <div className="mt-6 grid items-stretch gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
           <section className="flex h-full min-w-0 flex-col">
             <h3 className="text-xl font-semibold text-[#171719]">자격 정보</h3>
@@ -506,7 +613,8 @@ function EmployerHiredStudentDetailPage() {
                 application={application}
                 errorMessage={applicationLoadError}
                 isLoading={isQualificationLoading}
-                onOpenAnalysis={handleOpenAnalysis}
+                onOpenAnalysis={() => void handleOpenAnalysis()}
+                isAnalysisLoading={isAnalysisLoading}
               />
             </div>
           </section>
@@ -535,15 +643,27 @@ function EmployerHiredStudentDetailPage() {
         </div>
       )}
 
-      {isAnalysisUnavailableModalOpen && (
+      {analysisError && (
         <ConfirmModal
-          title="근로자격 분석을 확인할 수 없어요"
-          confirmLabel="확인"
-          onCancel={() => setIsAnalysisUnavailableModalOpen(false)}
-          onConfirm={() => setIsAnalysisUnavailableModalOpen(false)}
+          title={t('employerWorkingConditions.errorTitle')}
+          cancelLabel={
+            analysisError.canRetry
+              ? t('employerWorkingConditions.close')
+              : undefined
+          }
+          confirmLabel={
+            analysisError.canRetry
+              ? t('employerWorkingConditions.retry')
+              : t('common.confirm')
+          }
+          onCancel={() => setAnalysisState(null)}
+          onConfirm={() => {
+            if (analysisError.canRetry) void handleOpenAnalysis();
+            else setAnalysisState(null);
+          }}
         >
-          <p className="mt-3 text-base leading-6 text-[#70737c]">
-            근로자격 분석 결과가 제공되지 않아 현재 확인할 수 없습니다.
+          <p role="alert" className="mt-3 text-base leading-6 text-[#70737c]">
+            {analysisError.message}
           </p>
         </ConfirmModal>
       )}

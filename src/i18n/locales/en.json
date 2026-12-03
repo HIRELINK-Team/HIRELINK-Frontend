@@ -1,4 +1,37 @@
 {
+  "employerWorkingConditions": {
+    "basicInformation": "Basic information",
+    "visa": "Visa",
+    "studyProgram": "Study program",
+    "gradeLevel": "Grade level",
+    "university": "University",
+    "topik": "TOPIK",
+    "gpa": "Latest registered GPA",
+    "hours": "Working hour limits",
+    "termWeekdays": "Term weekdays",
+    "weekendsAndHolidays": "Weekends and holidays",
+    "vacations": "Vacations",
+    "calculatedOn": "Calculated on",
+    "accreditationEffectiveFrom": "Accreditation effective from",
+    "weeklyHours": "{{hours}} hours/week",
+    "sharedWeeklyHours": "{{hours}} hours/week combined",
+    "noTimeCap": "No time cap",
+    "unavailable": "Unavailable",
+    "loading": "Loading work eligibility analysis.",
+    "errorTitle": "Work eligibility analysis is unavailable",
+    "retry": "Try again",
+    "close": "Close",
+    "demoUnavailable": "Live work eligibility analysis is not requested in demo mode.",
+    "errors": {
+      "ACTIVE_BADGE_REQUIRED": "The current document and badge requirements are not met, so work eligibility analysis is unavailable.",
+      "FORBIDDEN": "You do not have permission to view work eligibility analysis.",
+      "WITHDRAWN_ACCOUNT": "You do not have permission to view work eligibility analysis.",
+      "EMPLOYMENT_MATCH_NOT_FOUND": "The completed employment record could not be found.",
+      "WORKING_CONDITIONS_DATA_INCOMPLETE": "Academic or finalized document information required for work eligibility analysis is missing.",
+      "ACCREDITED_UNIVERSITY_LIST_UNAVAILABLE": "Could not load the work eligibility criteria. Please try again.",
+      "failed": "Could not load work eligibility analysis. Please try again."
+    }
+  },
   "studentLogout": {"pending": "Logging out...", "error": "Could not log out. Please try again."},
   "workLocation": {
     "selectAddressResult": "Please select an address from the search results.",
