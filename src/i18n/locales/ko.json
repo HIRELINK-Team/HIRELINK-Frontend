@@ -1,4 +1,36 @@
 {
+  "employerStudentDocuments": {
+    "title": "증빙 서류 상태",
+    "count": "{{total}}개 중 {{registered}}개 등록",
+    "registeredAt": "등록 {{date}}",
+    "submittedAt": "제출 {{date}}",
+    "registrationDateUnavailable": "등록일 확인 불가",
+    "notRegistered": "아직 등록되지 않음",
+    "expiresOn": "만료일",
+    "viewOriginal": "원본 보기",
+    "viewOriginalLabel": "{{name}} 원본 보기",
+    "loading": "서류 상태를 불러오는 중이에요.",
+    "retry": "다시 시도",
+    "originalTitle": "증빙 서류 확인",
+    "originalLoading": "서류를 불러오는 중이에요.",
+    "close": "닫기",
+    "kinds": {
+      "registration": "외국인등록증",
+      "enrollment": "재학증명서",
+      "transcript": "성적증명서",
+      "topik": "TOPIK 성적증명서"
+    },
+    "errors": {
+      "invalidMatch": "채용 완료 번호를 확인해 주세요.",
+      "unauthorized": "로그인 상태를 확인해 주세요.",
+      "forbidden": "서류 정보를 열람할 권한이 없습니다.",
+      "matchNotFound": "채용 완료 정보를 찾을 수 없습니다.",
+      "statusFailed": "서류 상태를 불러오지 못했어요. 다시 시도해 주세요.",
+      "originalNotFound": "서류 원본 파일을 찾을 수 없습니다.",
+      "originalUnavailable": "서류 원본을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      "originalFailed": "서류 원본을 표시하지 못했어요. 다시 시도해 주세요."
+    }
+  },
   "employerWorkingConditions": {
     "basicInformation": "기본 정보",
     "visa": "비자",

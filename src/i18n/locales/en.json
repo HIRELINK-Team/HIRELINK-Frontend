@@ -1,4 +1,36 @@
 {
+  "employerStudentDocuments": {
+    "title": "Supporting documents",
+    "count": "{{registered}} of {{total}} registered",
+    "registeredAt": "Registered {{date}}",
+    "submittedAt": "Submitted {{date}}",
+    "registrationDateUnavailable": "Registration date unavailable",
+    "notRegistered": "Not registered yet",
+    "expiresOn": "Expires on",
+    "viewOriginal": "View original",
+    "viewOriginalLabel": "View original {{name}}",
+    "loading": "Loading document status.",
+    "retry": "Try again",
+    "originalTitle": "Supporting document preview",
+    "originalLoading": "Loading document.",
+    "close": "Close",
+    "kinds": {
+      "registration": "Residence card",
+      "enrollment": "Certificate of enrollment",
+      "transcript": "Academic transcript",
+      "topik": "TOPIK certificate"
+    },
+    "errors": {
+      "invalidMatch": "Please check the completed employment match ID.",
+      "unauthorized": "Please check your login status.",
+      "forbidden": "You do not have permission to view these documents.",
+      "matchNotFound": "The completed employment match could not be found.",
+      "statusFailed": "Could not load document status. Please try again.",
+      "originalNotFound": "The original document could not be found.",
+      "originalUnavailable": "Could not load the original document. Please try again shortly.",
+      "originalFailed": "Could not display the original document. Please try again."
+    }
+  },
   "employerWorkingConditions": {
     "basicInformation": "Basic information",
     "visa": "Visa",

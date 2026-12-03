@@ -5,13 +5,10 @@ import ConfirmModal from '../../components/common/ConfirmModal';
 import EmployerWorkingConditionsAnalysis from '../../components/employer/EmployerWorkingConditionsAnalysis';
 import PhoneNumber from '../../components/employer/PhoneNumber';
 import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
+import EmployerHiredStudentDocuments from '../../components/employer/EmployerHiredStudentDocuments';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
-import {
-  getEmployerStudentDocument,
-  type EmployerStudentDocumentKind,
-} from '../../api/employerStudentDocuments';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import type { EmployerApplicationDetailResponse } from '../../types/application';
@@ -37,14 +34,6 @@ const ANALYSIS_ERROR_CODES = [
   'EMPLOYMENT_MATCH_NOT_FOUND',
   'WORKING_CONDITIONS_DATA_INCOMPLETE',
   'ACCREDITED_UNIVERSITY_LIST_UNAVAILABLE',
-];
-const ORIGINAL_DOCUMENTS: {
-  kind: EmployerStudentDocumentKind;
-  name: string;
-}[] = [
-  { kind: 'enrollment', name: '재학증명서' },
-  { kind: 'transcript', name: '성적증명서' },
-  { kind: 'topik', name: 'TOPIK 성적증명서' },
 ];
 const DEMO_DOCUMENTS = [
   {
@@ -190,23 +179,6 @@ function QualificationCard({
   );
 }
 
-function DocumentsEmptyCard({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className="flex h-full min-h-[271px] flex-col items-center justify-center gap-4 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 text-center shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-      <p className="text-sm leading-6 text-[#70737c]">
-        등록된 증빙 서류 정보를 확인할 수 없습니다.
-      </p>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="rounded-lg border border-[rgba(112,115,124,0.32)] px-4 py-2 text-sm font-medium text-[#171719] hover:bg-[#f4f4f5]"
-      >
-        서류 확인
-      </button>
-    </div>
-  );
-}
-
 function EmployerHiredStudentDetailPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -245,20 +217,6 @@ function EmployerHiredStudentDetailPage() {
   const analysisError =
     currentAnalysis?.status === 'error' ? currentAnalysis : null;
   const visibleTab = analysisConditions ? activeTab : 'QUALIFICATION';
-  const [isDocumentsUnavailableModalOpen, setIsDocumentsUnavailableModalOpen] =
-    useState(false);
-  const [documentFiles, setDocumentFiles] = useState<
-    {
-      kind: EmployerStudentDocumentKind;
-      name: string;
-      url: string;
-      mimeType: string;
-    }[]
-  >([]);
-  const [documentErrors, setDocumentErrors] = useState<string[]>([]);
-  const [isDocumentsLoading, setIsDocumentsLoading] = useState(false);
-  const documentRequestRef = useRef(0);
-  const documentUrlsRef = useRef<string[]>([]);
   const applicationLoadError =
     applicationLoadFailure &&
     applicationLoadFailure.applicationId === applicationId
@@ -351,70 +309,6 @@ function EmployerHiredStudentDetailPage() {
     return () => {
       requestState.id += 1;
       requestState.inFlight = false;
-    };
-  }, [numericMatchId]);
-
-  const handleCloseDocuments = () => {
-    documentRequestRef.current += 1;
-    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    documentUrlsRef.current = [];
-    setDocumentFiles([]);
-    setIsDocumentsLoading(false);
-    setIsDocumentsUnavailableModalOpen(false);
-  };
-
-  const handleOpenDocuments = async () => {
-    if (isDocumentsLoading) return;
-    setIsDocumentsUnavailableModalOpen(true);
-    setDocumentErrors([]);
-    if (
-      IS_DEMO_MODE ||
-      !detail ||
-      detail.studentDataMasked ||
-      !isValidMatchId
-    ) {
-      setDocumentErrors(['현재 확인할 수 있는 서류 파일 정보가 없습니다.']);
-      return;
-    }
-    const request = ++documentRequestRef.current;
-    setIsDocumentsLoading(true);
-    const results = await Promise.allSettled(
-      ORIGINAL_DOCUMENTS.map(({ kind }) =>
-        getEmployerStudentDocument(detail.matchId, kind),
-      ),
-    );
-    if (documentRequestRef.current !== request) return;
-
-    const files: typeof documentFiles = [];
-    const errors: string[] = [];
-    results.forEach((result, index) => {
-      const document = ORIGINAL_DOCUMENTS[index];
-      if (result.status === 'fulfilled') {
-        const url = URL.createObjectURL(result.value);
-        documentUrlsRef.current.push(url);
-        files.push({ ...document, url, mimeType: result.value.type });
-      } else {
-        const message =
-          getApiErrorResponse(result.reason)?.message ??
-          (result.reason instanceof Error
-            ? result.reason.message
-            : '서류를 불러오지 못했어요.');
-        errors.push(`${document.name}: ${message}`);
-      }
-    });
-    setDocumentFiles(files);
-    setDocumentErrors(errors);
-    setIsDocumentsLoading(false);
-  };
-
-  useEffect(() => {
-    setIsDocumentsUnavailableModalOpen(false);
-    setDocumentFiles([]);
-    setIsDocumentsLoading(false);
-    return () => {
-      documentRequestRef.current += 1;
-      documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      documentUrlsRef.current = [];
     };
   }, [numericMatchId]);
 
@@ -620,25 +514,31 @@ function EmployerHiredStudentDetailPage() {
           </section>
 
           <section className="flex h-full min-w-0 flex-col">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-semibold text-[#171719]">
-                증빙 서류 상태
-              </h3>
-              {IS_DEMO_MODE && (
-                <span className="text-sm text-[#70737c]">
-                  4개 중 4개 등록 · 데모
-                </span>
-              )}
-            </div>
-            <div className="mt-2 min-w-0 flex-1">
-              {IS_DEMO_MODE ? (
-                <div className="h-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-                  <ApplicantDocumentList documents={DEMO_DOCUMENTS} spacious />
+            {IS_DEMO_MODE ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xl font-semibold text-[#171719]">
+                    증빙 서류 상태
+                  </h3>
+                  <span className="text-sm text-[#70737c]">
+                    4개 중 4개 등록 · 데모
+                  </span>
                 </div>
-              ) : (
-                <DocumentsEmptyCard onOpen={() => void handleOpenDocuments()} />
-              )}
-            </div>
+                <div className="mt-2 min-w-0 flex-1">
+                  <div className="h-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+                    <ApplicantDocumentList
+                      documents={DEMO_DOCUMENTS}
+                      spacious
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <EmployerHiredStudentDocuments
+                key={detail.matchId}
+                matchId={detail.matchId}
+              />
+            )}
           </section>
         </div>
       )}
@@ -665,49 +565,6 @@ function EmployerHiredStudentDetailPage() {
           <p role="alert" className="mt-3 text-base leading-6 text-[#70737c]">
             {analysisError.message}
           </p>
-        </ConfirmModal>
-      )}
-      {isDocumentsUnavailableModalOpen && (
-        <ConfirmModal
-          title={
-            isDocumentsLoading || documentFiles.length
-              ? '증빙 서류 확인'
-              : '서류를 확인할 수 없어요'
-          }
-          confirmLabel="확인"
-          onCancel={handleCloseDocuments}
-          onConfirm={handleCloseDocuments}
-        >
-          <div className="mt-3 max-h-[60vh] space-y-4 overflow-y-auto">
-            {isDocumentsLoading && (
-              <p className="text-base text-[#70737c]">
-                서류를 불러오는 중이에요.
-              </p>
-            )}
-            {documentFiles.map((file) => (
-              <section key={file.kind}>
-                <h3 className="mb-2 text-base font-medium">{file.name}</h3>
-                {file.mimeType === 'application/pdf' ? (
-                  <iframe
-                    title={file.name}
-                    src={file.url}
-                    className="h-[400px] w-full border-0"
-                  />
-                ) : (
-                  <img
-                    alt={file.name}
-                    src={file.url}
-                    className="h-auto w-full"
-                  />
-                )}
-              </section>
-            ))}
-            {documentErrors.map((message) => (
-              <p key={message} role="alert" className="text-sm text-[#70737c]">
-                {message}
-              </p>
-            ))}
-          </div>
         </ConfirmModal>
       )}
     </div>
