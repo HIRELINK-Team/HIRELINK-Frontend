@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { hasResidenceExpired } from '../../utils/studentResidence';
+import type { StudentHiringRestriction } from '../../utils/studentHiringRestriction';
 
 import { studentDataSource } from '../../services/studentDataSource';
 import { IS_DEMO_MODE } from '../../config/demoMode';
@@ -12,7 +12,6 @@ import { RecommendedJobCard } from '../../components/student/matching/Recommende
 import { ApplicationConfirmationStep } from '../../components/student/matching/ApplicationConfirmationStep';
 import { ApplicationCompleteStep } from '../../components/student/matching/ApplicationCompleteStep';
 import { RecommendationRefreshModal } from '../../components/student/matching/RecommendationRefreshModal';
-import { ResidenceExpiredModal } from '../../components/student/matching/ResidenceExpiredModal';
 import { getStudentMatchScore } from '../../utils/studentMatchScores';
 import { WorkStartDateStep } from '../../components/student/matching/WorkStartDateStep';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
@@ -194,6 +193,7 @@ type StudentMatchingPageProps = {
   initialView?: StudentMatchingView;
   isRecommendationsLoading?: boolean;
   recommendationsError?: boolean;
+  hiringRestriction?: StudentHiringRestriction | null;
   historyError?: boolean;
   onRetryRecommendations?: () => Promise<boolean>;
   onBack?: () => void;
@@ -235,6 +235,7 @@ export default function StudentMatchingPage({
   initialView = 'result',
   isRecommendationsLoading = false,
   recommendationsError = false,
+  hiringRestriction = null,
   historyError = false,
   onRetryRecommendations,
   onBack,
@@ -342,9 +343,6 @@ export default function StudentMatchingPage({
       if (index >= 0) displayedJobs.splice(index, 1, applicationJob);
     }
   }
-  const isResidenceExpired = hasResidenceExpired(
-    studentProfile?.stayExpirationDate,
-  );
 
   useEffect(() => {
     selectedJobRef.current = selectedJob;
@@ -693,6 +691,37 @@ export default function StudentMatchingPage({
     onDismissRefreshNotice?.();
   };
 
+  if (hiringRestriction) {
+    return (
+      <main className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col bg-[#F5F5F5] px-6 pt-16 pb-28">
+        <button
+          type="button"
+          className="self-start underline"
+          onClick={handleBack}
+        >
+          {t('common.back')}
+        </button>
+        <section role="alert" className="mt-10 rounded-[20px] bg-white p-6">
+          <p className="whitespace-pre-line text-base">
+            {t(`studentHiringRestriction.${hiringRestriction}`)}
+          </p>
+          <button
+            type="button"
+            className="mt-5 w-full rounded-[15px] bg-[#00B894] p-3 text-white"
+            onClick={onResidenceUpdate}
+          >
+            {t('matching.updateResidence')}
+          </button>
+        </section>
+        <StudentBottomNavigation
+          activeTab="matching"
+          isFixed={isBottomNavigationFixed}
+          onTabChange={handleTabChange}
+        />
+      </main>
+    );
+  }
+
   if (matchingView === 'detail' && selectedJob) {
     const application = getApplicationForRecommendation(
       applications,
@@ -771,7 +800,7 @@ export default function StudentMatchingPage({
     displayedJobs.length === 0 &&
     !isRefreshPopupOpen &&
     !isRefreshNoticeOpen &&
-    !isResidenceExpired
+    !hiringRestriction
   ) {
     return (
       <main className="relative mx-auto h-[min(844px,100dvh)] w-full max-w-[390px] overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em]">
@@ -871,12 +900,6 @@ export default function StudentMatchingPage({
       (isRefreshPopupOpen || isRefreshNoticeOpen) ? (
         <RecommendationRefreshModal
           onConfirm={handleRecommendationRefreshConfirm}
-        />
-      ) : null}
-      {isResidenceExpired ? (
-        <ResidenceExpiredModal
-          onBack={handleBack}
-          onUpdate={() => onResidenceUpdate?.()}
         />
       ) : null}
     </main>
