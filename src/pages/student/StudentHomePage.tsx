@@ -8,6 +8,7 @@ import homeBackgroundImage from '../../assets/images/student/home/figma/home-bac
 import luggageImage from '../../assets/images/student/home/figma/luggage.png';
 import travelerImage from '../../assets/images/student/home/figma/traveler.png';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
+import { StudentHomeGreeting } from '../../components/student/home/StudentHomeGreeting';
 import { ResidenceExpiredModal } from '../../components/student/matching/ResidenceExpiredModal';
 import { useState } from 'react';
 import { STUDENT_HOME_MOCK } from '../../mocks/studentHome';
@@ -112,7 +113,7 @@ export default function StudentHomePage({
 
       <header className="absolute top-[96px] right-6 left-6 z-30">
         <h1 className="m-0 text-[26px] leading-[1.5] font-semibold">
-          {hasProfile ? t('home.greeting', { name: greetingName }) : '?'}
+          {hasProfile ? <StudentHomeGreeting name={greetingName} /> : '?'}
         </h1>
         <p className="mt-[3px] text-[15px] leading-[1.5] font-normal text-[#B3B8B9]">
           {t('home.subtitle')}

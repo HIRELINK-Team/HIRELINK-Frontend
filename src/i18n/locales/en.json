@@ -98,6 +98,8 @@
     "resource": {"profile": "Profile", "recommendations": "Recommendations", "preferences": "Matching preferences", "applications": "Applications"},
 
     "greeting": "Hello, {{name}}!",
+    "greetingPrefix": "Hello, ",
+    "greetingSuffix": "!",
     "subtitle": "Shall we find a great job today?",
     "applications": "Applications",
     "reviewing": "Reviewing",
