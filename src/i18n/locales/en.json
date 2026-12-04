@@ -1,4 +1,19 @@
 {
+  "stayExpiration": {
+    "expiringTitle": "Your period of stay expires\nin {{days}} days.",
+    "todayTitle": "Your period of stay\nexpires today.",
+    "expiredTitle": "Your registered period\nof stay has expired.",
+    "expiringDescription": "Upload your latest documents after extending your stay.",
+    "expiredDescription": "Job search and applications are restricted\nuntil your latest documents are verified.",
+    "visa": "Visa status",
+    "expirationDate": "Expiry date",
+    "restrictedFeatures": "Restricted features",
+    "applications": "New job applications",
+    "profileVisibility": "Job-seeking profile visibility",
+    "updateExpirationDate": "Update visa expiry date",
+    "registerDocuments": "Upload latest documents",
+    "inquiry": "Contact support"
+  },
   "employerStudentDocuments": {
     "title": "Supporting documents",
     "count": "{{registered}} of {{total}} registered",

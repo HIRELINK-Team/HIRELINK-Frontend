@@ -1,4 +1,19 @@
 {
+  "stayExpiration": {
+    "expiringTitle": "체류기간 만료까지\n{{days}}일 남았어요.",
+    "todayTitle": "오늘 체류기간이\n만료돼요.",
+    "expiredTitle": "등록된 만료일이\n지났어요.",
+    "expiringDescription": "연장 후 최신 서류를 등록해주세요.",
+    "expiredDescription": "최신 서류 확인 전까지\n구직·지원 기능이 제한돼요.",
+    "visa": "체류자격",
+    "expirationDate": "만료일",
+    "restrictedFeatures": "제한되는 기능",
+    "applications": "신규 공고 지원",
+    "profileVisibility": "구직 프로필 노출",
+    "updateExpirationDate": "비자 만료일 갱신",
+    "registerDocuments": "최신 서류 등록",
+    "inquiry": "문의하기"
+  },
   "employerStudentDocuments": {
     "title": "증빙 서류 상태",
     "count": "{{total}}개 중 {{registered}}개 등록",

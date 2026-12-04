@@ -541,6 +541,7 @@ function StudentDocumentManagementContent({
         return;
       }
       const result = await confirmRegistrationRenewal(renewalFront.renewalId);
+      onDocumentComplete?.('alien-registration-card', result.registeredAt);
       setRegistrationDateError(false);
       setRegistrationDateAttempt((attempt) => attempt + 1);
       if (result.serviceSupported === false)
