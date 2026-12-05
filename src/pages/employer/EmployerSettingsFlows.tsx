@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -238,6 +239,31 @@ export function EmployerWithdrawalPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const pending = useRef(false);
+  const otherReasonRef = useRef<HTMLTextAreaElement>(null);
+  const isOtherSelected = selected.includes('OTHER');
+
+  useLayoutEffect(() => {
+    const textarea = otherReasonRef.current;
+    if (!textarea) return;
+
+    const resizeToContent = () => {
+      // Reset first so deleting text can shrink the field back to three rows.
+      textarea.style.height = 'auto';
+      const borderHeight = textarea.offsetHeight - textarea.clientHeight;
+      textarea.style.height = `${textarea.scrollHeight + borderHeight}px`;
+    };
+
+    resizeToContent();
+    let previousWidth = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea.clientWidth === previousWidth) return;
+      previousWidth = textarea.clientWidth;
+      resizeToContent();
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [other, isOtherSelected]);
+
   const canWithdraw =
     agreed &&
     selected.length > 0 &&
@@ -361,7 +387,9 @@ export function EmployerWithdrawalPage() {
               {reason === 'OTHER' && selected.includes(reason) && (
                 <div className="ml-8 mt-3">
                   <textarea
-                    className={`${input} h-24 py-3`}
+                    ref={otherReasonRef}
+                    rows={3}
+                    className={`${input} h-auto min-h-24 resize-none overflow-hidden py-3`}
                     disabled={isSubmitting}
                     maxLength={100}
                     value={other}
