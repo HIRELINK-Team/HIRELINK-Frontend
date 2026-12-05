@@ -68,7 +68,10 @@ export function EmployerTermContent({ termId }: { termId: string }) {
 export function EmployerTermsPage() {
   return (
     <div className="mx-auto w-full max-w-[640px] pt-[45px] pb-16">
-      <EmployerTermsHeader title="약관 및 개인정보" />
+      <EmployerTermsHeader
+        title="약관 및 개인정보"
+        backTo="/employer/settings"
+      />
       <h2 className="mt-10 text-sm text-[#707577]">약관 및 정책</h2>
       <div className="mt-3 overflow-hidden rounded-xl border border-[#e6e8e9] bg-white">
         {EMPLOYER_TERMS.map((term) => (
@@ -91,7 +94,13 @@ export function EmployerTermsPage() {
   );
 }
 
-function EmployerTermsHeader({ title }: { title: string }) {
+function EmployerTermsHeader({
+  title,
+  backTo,
+}: {
+  title: string;
+  backTo: string;
+}) {
   const { t } = useTranslation();
   return (
     <header className="flex items-center justify-between gap-6">
@@ -99,7 +108,7 @@ function EmployerTermsHeader({ title }: { title: string }) {
         {title}
       </h1>
       <Link
-        to="/employer/settings"
+        to={backTo}
         className="flex h-12 w-40 shrink-0 items-center justify-center rounded-xl bg-[#00b894] text-base leading-[1.25] font-medium tracking-[-0.32px] text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007a63]"
       >
         {t('common.back')}
@@ -113,7 +122,10 @@ export function EmployerTermDetailPage() {
   const term = EMPLOYER_TERMS.find((item) => item.id === termId);
   return (
     <div className="mx-auto w-full max-w-[640px] pt-[45px] pb-16">
-      <EmployerTermsHeader title={term?.label ?? '약관을 찾을 수 없어요'} />
+      <EmployerTermsHeader
+        title={term?.label ?? '약관을 찾을 수 없어요'}
+        backTo="/employer/settings/terms"
+      />
       <section className="mt-8 rounded-xl border border-[#e6e8e9] bg-white p-8">
         {term ? (
           <EmployerTermContent termId={term.id} />
