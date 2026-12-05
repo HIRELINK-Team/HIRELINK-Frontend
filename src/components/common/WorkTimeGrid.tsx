@@ -1,20 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import {
   DAY_OF_WEEK_VALUES,
   type DayOfWeek,
   type WeeklySchedule,
-} from "../../types/workSchedule";
+} from '../../types/workSchedule';
 import {
   DAY_LABELS,
   formatMinutes,
   formatRange,
   formatScheduleSummary,
+  getWeeklyTotalHours,
   rangesToSlotSet,
   updateScheduleSlots,
-} from "../../utils/workSchedule";
+} from '../../utils/workSchedule';
 
-type TimeViewMode = "DAY" | "NIGHT";
+type TimeViewMode = 'DAY' | 'NIGHT';
 
 interface WorkTimeGridProps {
   value: WeeklySchedule;
@@ -27,7 +28,7 @@ interface DragState {
   day: DayOfWeek;
   startSlot: number;
   currentSlot: number;
-  action: "ADD" | "REMOVE";
+  action: 'ADD' | 'REMOVE';
 }
 
 const VIEW_CONFIG: Record<
@@ -50,15 +51,15 @@ const SLOT_HEIGHT_PX = 18;
 
 function getSlotLabel(slot: number) {
   return formatMinutes(slot * 30)
-    .replace("시 ", ":")
-    .replace("분", "");
+    .replace('시 ', ':')
+    .replace('분', '');
 }
 
 function WorkTimeGrid({
   value,
   onChange,
   readOnly = false,
-  initialViewMode = "DAY",
+  initialViewMode = 'DAY',
 }: WorkTimeGridProps) {
   const [viewMode, setViewMode] = useState<TimeViewMode>(initialViewMode);
   const [dragState, setDragState] = useState<DragState | null>(null);
@@ -102,12 +103,12 @@ function WorkTimeGrid({
       setDragState(null);
     };
 
-    window.addEventListener("pointerup", handlePointerEnd, { once: true });
-    window.addEventListener("pointercancel", handlePointerEnd, { once: true });
+    window.addEventListener('pointerup', handlePointerEnd, { once: true });
+    window.addEventListener('pointercancel', handlePointerEnd, { once: true });
 
     return () => {
-      window.removeEventListener("pointerup", handlePointerEnd);
-      window.removeEventListener("pointercancel", handlePointerEnd);
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
     };
   }, [dragState, onChange, value]);
 
@@ -125,7 +126,7 @@ function WorkTimeGrid({
       day,
       startSlot: slot,
       currentSlot: slot,
-      action: selectedSlots[day].has(slot) ? "REMOVE" : "ADD",
+      action: selectedSlots[day].has(slot) ? 'REMOVE' : 'ADD',
     });
   };
 
@@ -165,7 +166,9 @@ function WorkTimeGrid({
             요일별 근무시간
           </h3>
           <p className="text-xs leading-[18px] text-[#8b95a1]">
-            {readOnly ? '이 공고의 요일별 근무시간이에요' : '드래그해서 시간대를 선택하세요'}
+            {readOnly
+              ? '이 공고의 요일별 근무시간이에요'
+              : '드래그해서 시간대를 선택하세요'}
           </p>
         </div>
 
@@ -176,12 +179,12 @@ function WorkTimeGrid({
           <button
             type="button"
             aria-label="주간 시간 보기"
-            aria-pressed={viewMode === "DAY"}
-            onClick={() => setViewMode("DAY")}
+            aria-pressed={viewMode === 'DAY'}
+            onClick={() => setViewMode('DAY')}
             className={`flex h-7 w-[52px] cursor-pointer items-center justify-center rounded-lg transition-colors ${
-              viewMode === "DAY"
-                ? "bg-[#00b894] text-white"
-                : "text-[#70737c] hover:text-[#171719]"
+              viewMode === 'DAY'
+                ? 'bg-[#00b894] text-white'
+                : 'text-[#70737c] hover:text-[#171719]'
             }`}
           >
             <svg
@@ -208,12 +211,12 @@ function WorkTimeGrid({
           <button
             type="button"
             aria-label="야간 시간 보기"
-            aria-pressed={viewMode === "NIGHT"}
-            onClick={() => setViewMode("NIGHT")}
+            aria-pressed={viewMode === 'NIGHT'}
+            onClick={() => setViewMode('NIGHT')}
             className={`flex h-7 w-[52px] cursor-pointer items-center justify-center rounded-lg transition-colors ${
-              viewMode === "NIGHT"
-                ? "bg-[#00b894] text-white"
-                : "text-[#70737c] hover:text-[#171719]"
+              viewMode === 'NIGHT'
+                ? 'bg-[#00b894] text-white'
+                : 'text-[#70737c] hover:text-[#171719]'
             }`}
           >
             <svg
@@ -270,7 +273,7 @@ function WorkTimeGrid({
                 const selected = selectedSlots[day].has(slot);
                 const preview = isPreviewSlot(day, slot);
                 const previewRemoving =
-                  preview && dragState?.action === "REMOVE";
+                  preview && dragState?.action === 'REMOVE';
 
                 return (
                   <button
@@ -286,13 +289,13 @@ function WorkTimeGrid({
                     onPointerMove={() => handleSlotPointerMove(day, slot)}
                     className={`h-[18px] min-h-[18px] flex-none border-b border-dashed border-white/90 last:border-b-0 ${
                       previewRemoving
-                        ? "bg-[#b8bdc4]"
+                        ? 'bg-[#b8bdc4]'
                         : preview
-                          ? "bg-[#43cfb4]"
+                          ? 'bg-[#43cfb4]'
                           : selected
-                            ? "bg-[#00b894]"
-                            : "bg-transparent hover:bg-[#d2d6dc]"
-                    } ${readOnly ? "cursor-default" : "cursor-crosshair"}`}
+                            ? 'bg-[#00b894]'
+                            : 'bg-transparent hover:bg-[#d2d6dc]'
+                    } ${readOnly ? 'cursor-default' : 'cursor-crosshair'}`}
                   />
                 );
               })}
@@ -327,7 +330,9 @@ function WorkTimeGrid({
       </div>
 
       <p className="mt-4 text-sm leading-5 font-semibold text-[#171719]">
-        {formatScheduleSummary(value)}
+        {readOnly
+          ? formatScheduleSummary(value)
+          : `주 ${getWeeklyTotalHours(value)}시간`}
       </p>
       <p className="mt-1 text-xs leading-[18px] text-[#8b95a1]">
         주당 근무 시간은 지원자의 시간제취업 허용 시간과 비교돼요
