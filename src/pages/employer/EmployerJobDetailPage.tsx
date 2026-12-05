@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import WorkTimeGrid from '../../components/common/WorkTimeGrid';
+import { EMPLOYER_INDUSTRY_OPTIONS } from '../../data/employerProfileData';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import type { JobPostingDetailResponse } from '../../types/jobPosting';
 import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
@@ -26,10 +27,14 @@ export default function EmployerJobDetailPage() {
   if (!job) return <p className="pt-16 text-center text-[#70737c]">공고 정보를 불러오는 중이에요.</p>;
 
   const schedule = jobPostingWorkTimesToSchedule(job.workTimes);
+  const industryLabel =
+    EMPLOYER_INDUSTRY_OPTIONS.find(
+      (option) => option.value === job.businessTypeName,
+    )?.label ?? job.businessTypeName;
   const isNight = DAY_OF_WEEK_VALUES.some((day) => schedule[day].some((range) => range.startMinutes >= 1320 || range.endMinutes > 1440)) && !DAY_OF_WEEK_VALUES.some((day) => schedule[day].some((range) => range.startMinutes >= 360 && range.startMinutes < 1320));
   const rows = [
     ['직무', job.jobRole], ['상태', job.status === 'RECRUITING' ? '모집 중' : job.status === 'DRAFT' ? '임시 저장' : '마감'],
-    ['사업장', job.workplaceName], ['사업장 주소', job.workplaceAddress], ['업종', job.businessTypeName], ['채용 인원', job.recruitmentCount == null ? null : `${job.recruitmentCount}명`],
+    ['사업장', job.workplaceName], ['사업장 주소', job.workplaceAddress], ['업종', industryLabel], ['채용 인원', job.recruitmentCount == null ? null : `${job.recruitmentCount}명`],
     ['급여', job.wageAmount == null ? null : `${job.wageType === 'MONTHLY' ? '월급' : job.wageType === 'HOURLY' ? '시급' : ''} ${job.wageAmount.toLocaleString('ko-KR')}원`],
     ['근무 시작일', job.workStartDate?.replaceAll('-', '.')], ['한국어 수준', job.requiredKoreanLevel ? koreanLabels[job.requiredKoreanLevel] : null],
     ['모집 마감일', job.applicationDeadlineDate?.replaceAll('-', '.')],
