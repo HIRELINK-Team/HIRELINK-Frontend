@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isNewStudentBadgeActivation } from '../../utils/studentBadgeTransition';
 import { getAuthSessionVersion, subscribeToAccessTokenChange } from '../../api/accessToken';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { studentDataSource } from '../../services/studentDataSource';
@@ -179,7 +180,54 @@ function StudentDocumentManagementContent({
     useState<StudentDocumentCompletion | null>(null);
   const [completionError, setCompletionError] = useState(false);
   const [completionAttempt, setCompletionAttempt] = useState(0);
-  const initialBadgeActive = useRef<boolean | null>(null);
+  const beforeDocumentChange = useRef<{ completion: StudentDocumentCompletion; active: boolean } | null>(null);
+  const renewalConfirmed = useRef(false);
+  const pageActive = useRef(false);
+  const statusRevision = useRef(0);
+  useEffect(() => {
+    pageActive.current = true;
+    return () => { pageActive.current = false; };
+  }, []);
+  const captureBeforeDocumentChange = async () => {
+    const [completion, badge] = await Promise.all([getDocumentCompletion(), getStudentBadge()]);
+    if (!pageActive.current || getAuthSessionVersion() !== session) throw new Error('Session changed');
+    statusRevision.current += 1;
+    beforeDocumentChange.current = { completion, active: badge.active };
+  };
+  useEffect(() => {
+    if (view !== 'badge-issued' || IS_DEMO_MODE) return;
+    let active = true;
+    let pending = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      if (!active || pending || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const [completion, badge] = await Promise.all([getDocumentCompletion(), getStudentBadge()]);
+        if (!active || getAuthSessionVersion() !== session) return;
+        setServerCompletion(completion);
+        if (!badge.active || completion.completionPercentage !== 100) setView('registration');
+      } catch {
+        if (active && getAuthSessionVersion() === session) setView('registration');
+      } finally {
+        pending = false;
+        if (active) timer = setTimeout(() => void check(), 5000);
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        if (timer) clearTimeout(timer);
+        void check();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    timer = setTimeout(() => void check(), 5000);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [view, session]);
   const [registrationDate, setRegistrationDate] = useState<string | null>(null);
   const [registrationDateError, setRegistrationDateError] = useState(false);
   const [registrationDateAttempt, setRegistrationDateAttempt] = useState(0);
@@ -211,16 +259,10 @@ function StudentDocumentManagementContent({
   useEffect(() => {
     if (IS_DEMO_MODE) return;
     let active = true;
-    void getStudentBadge()
-      .then((badge) => {
-        if (active && getAuthSessionVersion() === session) initialBadgeActive.current = badge.active;
-      })
-      .catch(() => {
-        if (active && getAuthSessionVersion() === session) initialBadgeActive.current = null;
-      });
+    const revision = statusRevision.current;
     void getDocumentCompletion()
       .then((result) => {
-        if (active && getAuthSessionVersion() === session) {
+        if (active && revision === statusRevision.current && getAuthSessionVersion() === session) {
           setServerCompletion(result);
           setCompletionError(false);
         }
@@ -371,7 +413,7 @@ function StudentDocumentManagementContent({
         setView(kind === 'transcript' ? 'transcript-review' : 'topik-review');
       })
       .catch((error: unknown) => {
-        if (request === academicRequest.current)
+        if (pageActive.current && getAuthSessionVersion() === session && request === academicRequest.current)
           setAcademicError(
             getApiErrorResponse(error)?.message ??
               (error instanceof Error && !getApiErrorStatus(error)
@@ -392,7 +434,11 @@ function StudentDocumentManagementContent({
     setAcademicBusy(true);
     setAcademicError(null);
     const request = ++academicRequest.current;
-    void confirmAcademicDocument(kind, academicPreview.draftId)
+    void captureBeforeDocumentChange()
+      .then(() => {
+        if (request !== academicRequest.current || getAuthSessionVersion() !== session) throw new Error('Session changed');
+        return confirmAcademicDocument(kind, academicPreview.draftId!);
+      })
       .then(async (data) => {
         if (request !== academicRequest.current) return;
         if (
@@ -424,7 +470,7 @@ function StudentDocumentManagementContent({
         );
       })
       .catch((error: unknown) => {
-        if (request === academicRequest.current)
+        if (pageActive.current && getAuthSessionVersion() === session && request === academicRequest.current)
           setAcademicError(
             getApiErrorResponse(error)?.message ??
               (error instanceof Error && !getApiErrorStatus(error)
@@ -463,6 +509,7 @@ function StudentDocumentManagementContent({
     try {
       await action(isCurrent);
     } catch (error) {
+      if (!pageActive.current || getAuthSessionVersion() !== session) return;
       if (!isCurrent()) return;
       window.alert(
         getApiErrorResponse(error)?.message ??
@@ -574,7 +621,11 @@ function StudentDocumentManagementContent({
         setView('alien-pdf');
         return;
       }
+      await captureBeforeDocumentChange();
+      if (getAuthSessionVersion() !== session) return;
       const result = await confirmRegistrationRenewal(renewalFront.renewalId);
+      if (getAuthSessionVersion() !== session) return;
+      renewalConfirmed.current = true;
       if (!isCurrent()) return;
       onDocumentComplete?.('alien-registration-card', result.registeredAt);
       setRegistrationDateError(false);
@@ -592,9 +643,7 @@ function StudentDocumentManagementContent({
         const completion = await getDocumentCompletion();
         if (!isCurrent()) return;
         setServerCompletion(completion);
-        const badge = await getStudentBadge();
-        if (!isCurrent()) return;
-        initialBadgeActive.current = badge.active;
+        await getStudentBadge();
       } catch {
         if (!isCurrent()) return;
         window.alert('갱신은 완료되었지만 서류 상태를 다시 불러오지 못했어요.');
@@ -622,9 +671,12 @@ function StudentDocumentManagementContent({
     setIsEnrollmentConfirming(true);
     setEnrollmentConfirmError(null);
     try {
+      await captureBeforeDocumentChange();
+      if (getAuthSessionVersion() !== session) return;
       const result = await confirmEnrollmentCertificate(
         enrollmentPreview.draftId,
       );
+      if (getAuthSessionVersion() !== session) return;
       if (
         !result ||
         typeof result.universityName !== 'string' ||
@@ -642,6 +694,7 @@ function StudentDocumentManagementContent({
       setConfirmedEnrollment(result);
       setView('enrollment-complete');
     } catch (error) {
+      if (!pageActive.current || getAuthSessionVersion() !== session) return;
       const status = getApiErrorStatus(error);
       const message = getApiErrorResponse(error)?.message;
       const messages: Record<number, string> = {
@@ -803,7 +856,8 @@ function StudentDocumentManagementContent({
         (documentId === 'topik-transcript' && confirmedAcademic === 'topik');
       if (
         !academicConfirmed &&
-        (documentId !== 'enrollment-certificate' || !confirmedEnrollment)
+        (documentId !== 'enrollment-certificate' || !confirmedEnrollment) &&
+        (documentId !== 'alien-registration-card' || !renewalConfirmed.current)
       ) {
         documentCompletionPending.current = false;
         window.alert('해당 서류의 실제 등록 기능은 아직 준비 중이에요.');
@@ -814,45 +868,25 @@ function StudentDocumentManagementContent({
           getDocumentCompletion(),
           getStudentBadge(),
         ]);
+        if (!pageActive.current || getAuthSessionVersion() !== session) return;
         setServerCompletion(completion);
+        const showBadge = isNewStudentBadgeActivation(beforeDocumentChange.current, { completion, active: badge.active });
+        beforeDocumentChange.current = null;
         documentCompletionPending.current = false;
-        if (initialBadgeActive.current === false && badge.active) {
+        if (showBadge) {
           setView('badge-issued');
         } else {
           handleDocumentFlowExit();
         }
       } catch (error) {
         documentCompletionPending.current = false;
+        if (getAuthSessionVersion() !== session) return;
         window.alert(
           getApiErrorResponse(error)?.message ??
             '등록은 완료되었지만 서류 상태를 확인하지 못했어요. 다시 확인해주세요.',
         );
       }
       return;
-    }
-    let enrollmentRegistered = isEnrollmentCertificateRegistered;
-    if (
-      !IS_DEMO_MODE &&
-      documentId !== 'enrollment-certificate' &&
-      enrollmentLookup.status !== 'loaded'
-    ) {
-      try {
-        const document = await getEnrollmentCertificate();
-        enrollmentRegistered = document !== null;
-        setEnrollmentLookup({ status: 'loaded', document });
-      } catch (error) {
-        if (getApiErrorStatus(error) === 404) {
-          enrollmentRegistered = false;
-          setEnrollmentLookup({ status: 'loaded', document: null });
-        } else {
-          window.alert(
-            getApiErrorResponse(error)?.message ??
-              '재학증명서 정보를 불러오지 못했어요. 다시 시도해주세요.',
-          );
-          documentCompletionPending.current = false;
-          return;
-        }
-      }
     }
     const now =
       documentId === 'enrollment-certificate' && confirmedEnrollment
@@ -885,26 +919,6 @@ function StudentDocumentManagementContent({
       [documentId]: registeredAt,
     }));
     onDocumentComplete?.(documentId, registeredAt);
-
-    const previousCompletion = {
-      'alien-registration-card': isAlienRegistrationRegistered,
-      'enrollment-certificate': enrollmentRegistered,
-      transcript: isTranscriptRegistered,
-      'topik-transcript': isTopikRegistered,
-    };
-    const nextCompletion = {
-      ...previousCompletion,
-      [documentId]: true,
-    };
-
-    if (
-      !Object.values(previousCompletion).every(Boolean) &&
-      Object.values(nextCompletion).every(Boolean)
-    ) {
-      documentCompletionPending.current = false;
-      setView('badge-issued');
-      return;
-    }
 
     documentCompletionPending.current = false;
     handleDocumentFlowExit();
@@ -1258,11 +1272,7 @@ function StudentDocumentManagementContent({
         onBack={() =>
           IS_DEMO_MODE ? setView('alien-back-info') : handleDocumentFlowExit()
         }
-        onConfirm={() =>
-          IS_DEMO_MODE
-            ? void handleDocumentComplete('alien-registration-card')
-            : handleDocumentFlowExit()
-        }
+        onConfirm={() => void handleDocumentComplete('alien-registration-card')}
         showDescription={false}
       />
     );

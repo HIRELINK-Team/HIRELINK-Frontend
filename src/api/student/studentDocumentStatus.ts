@@ -25,7 +25,15 @@ export async function getDocumentCompletion(): Promise<StudentDocumentCompletion
       data?.transcriptIncluded,
       data?.topikIncluded,
     ].every((value) => typeof value === 'boolean') ||
-    ![0, 25, 50, 75, 100].includes(data?.completionPercentage)
+    ![0, 25, 50, 75, 100].includes(data?.completionPercentage) ||
+    data.completionPercentage !==
+      25 *
+        [
+          data.registrationIncluded,
+          data.enrollmentIncluded,
+          data.transcriptIncluded,
+          data.topikIncluded,
+        ].filter(Boolean).length
   )
     throw new Error('Invalid document completion response');
   return data;
