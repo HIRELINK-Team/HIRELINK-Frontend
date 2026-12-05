@@ -120,6 +120,7 @@ import AuthProvider from './components/auth/AuthProvider';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import EmployerApplicantsProvider from './components/employer/EmployerApplicantsProvider';
 import EmployerLayout from './components/employer/EmployerLayout';
+import EmployerSmallScreenAccessNotice from './components/employer/EmployerSmallScreenAccessNotice';
 import EmployerJobsProvider from './components/employer/EmployerJobsProvider';
 import EmployerMatchesProvider from './components/employer/EmployerMatchesProvider';
 import EmployerProfileProvider from './components/employer/EmployerProfileProvider';
@@ -3555,6 +3556,7 @@ function EmployerAuthRoute() {
   return (
     <AuthProvider>
       <Outlet />
+      <EmployerSmallScreenAccessNotice />
     </AuthProvider>
   );
 }
