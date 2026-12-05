@@ -11,14 +11,11 @@ import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
-import type { EmployerApplicationDetailResponse } from '../../types/application';
 import type { WorkingConditions } from '../../types/studentWorkingConditions';
-import {
-  formatApplicationDate,
-  formatApplicationWorkTimes,
-  formatKoreanLevel,
-} from '../../utils/application';
+import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
+import analysisLockOpen from '../../assets/employer/analysis-lock-open.svg';
+import analysisLockClosed from '../../assets/employer/analysis-lock-closed.svg';
 
 type DetailTab = 'QUALIFICATION' | 'WORK_ELIGIBILITY_ANALYSIS';
 
@@ -37,7 +34,7 @@ const ANALYSIS_ERROR_CODES = [
 ];
 const DEMO_DOCUMENTS = [
   {
-    id: 'alien',
+    id: 'registration',
     name: '외국인등록증',
     submittedAt: '2026.09.02',
     expiresAt: '2027.01.09',
@@ -46,19 +43,16 @@ const DEMO_DOCUMENTS = [
     id: 'enrollment',
     name: '재학증명서',
     submittedAt: '2026.09.02',
-    expiresAt: '2027.01.09',
   },
   {
     id: 'transcript',
     name: '성적증명서',
     submittedAt: '2026.09.02',
-    expiresAt: '2027.01.09',
   },
   {
     id: 'topik',
     name: 'TOPIK 성적증명서',
     submittedAt: '2026.09.02',
-    expiresAt: '2027.01.09',
   },
 ];
 
@@ -83,100 +77,6 @@ function getApplicationErrorMessage(error: unknown) {
   if (status && status >= 500)
     return '자격 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
   return apiError?.message ?? '지원자의 자격 정보를 불러오지 못했습니다.';
-}
-
-function formatCareerSummary(
-  careers: NonNullable<
-    EmployerApplicationDetailResponse['applicant']
-  >['careers'],
-) {
-  if (careers.length === 0) return '경력 없음';
-  return careers.map((career) => career.careerName).join(', ');
-}
-
-function QualificationRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid min-h-[45px] flex-1 grid-cols-[88px_minmax(0,1fr)] items-center gap-3 border-b border-[#e1e2e4] last:border-b-0">
-      <dt className="whitespace-nowrap text-sm font-medium text-[#70737c]">
-        {label}
-      </dt>
-      <dd className="min-w-0 truncate text-base font-medium text-[#171719]">
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function QualificationCard({
-  application,
-  errorMessage,
-  isLoading,
-  onOpenAnalysis,
-  isAnalysisLoading,
-}: {
-  application: EmployerApplicationDetailResponse | undefined;
-  errorMessage: string | null;
-  isLoading: boolean;
-  onOpenAnalysis: () => void;
-  isAnalysisLoading: boolean;
-}) {
-  if (isLoading) {
-    return (
-      <div className="flex min-h-[271px] items-center justify-center rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 text-center text-sm text-[#70737c] shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-        자격 정보를 불러오는 중이에요.
-      </div>
-    );
-  }
-
-  if (!application?.applicant || application.studentDataMasked) {
-    return (
-      <div className="flex min-h-[271px] items-center justify-center rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 text-center text-sm leading-6 text-[#70737c] shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-        {errorMessage ?? '자격 정보를 확인할 수 없습니다.'}
-      </div>
-    );
-  }
-
-  const { applicant } = application;
-  const koreanLevel =
-    applicant.topikLevel === null
-      ? formatKoreanLevel(applicant.koreanLevel)
-      : `TOPIK ${applicant.topikLevel}급`;
-
-  return (
-    <div className="flex h-full min-h-[271px] flex-col rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-4 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-      <dl className="flex min-w-0 flex-1 flex-col">
-        <QualificationRow
-          label="자격 만료일"
-          value={formatApplicationDate(applicant.visaExpirationDate)}
-        />
-        <QualificationRow
-          label="비자 유형"
-          value={applicant.visaType.replace(
-            /^([A-Za-z])-?(\d+)(?:-\d+)*$/,
-            '$1$2',
-          )}
-        />
-        <QualificationRow label="한국어" value={koreanLevel} />
-        <QualificationRow
-          label="우대 경력"
-          value={formatCareerSummary(applicant.careers)}
-        />
-        <QualificationRow label="근무 가능 시간" value="확인 불가" />
-      </dl>
-      <div className="-mt-1 grid grid-cols-[88px_minmax(0,1fr)] gap-3">
-        <span aria-hidden="true" />
-        <button
-          type="button"
-          onClick={onOpenAnalysis}
-          disabled={isAnalysisLoading}
-          aria-busy={isAnalysisLoading}
-          className="justify-self-start rounded-sm text-sm font-medium text-[#007a63] underline-offset-2 transition-colors hover:text-[#006653] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894]"
-        >
-          분석 보기 &gt;
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function EmployerHiredStudentDetailPage() {
@@ -204,6 +104,16 @@ function EmployerHiredStudentDetailPage() {
   const [analysisState, setAnalysisState] = useState<AnalysisState | null>(
     null,
   );
+  // Keep the last access result independently of the result panel/error modal.
+  // Document registration alone must never imply permission to view an analysis.
+  const [analysisAccess, setAnalysisAccess] = useState<{
+    matchId: number;
+    available: boolean;
+  } | null>(null);
+  const canViewAnalysis =
+    !IS_DEMO_MODE &&
+    analysisAccess?.matchId === numericMatchId &&
+    analysisAccess.available;
   if (analysisState && analysisState.matchId !== numericMatchId) {
     // Do not retain another match's analysis when the route changes.
     setAnalysisState(null);
@@ -229,6 +139,7 @@ function EmployerHiredStudentDetailPage() {
       visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'
     )
       return;
+    setAnalysisAccess({ matchId: numericMatchId, available: false });
     if (
       !isValidMatchId ||
       !detail ||
@@ -263,6 +174,7 @@ function EmployerHiredStudentDetailPage() {
       if (!conditions.basicInformation) {
         throw new Error('Invalid working conditions response');
       }
+      setAnalysisAccess({ matchId: numericMatchId, available: true });
       setAnalysisState({
         matchId: numericMatchId,
         status: 'success',
@@ -386,20 +298,10 @@ function EmployerHiredStudentDetailPage() {
     detail.student?.profileImageUrl ?? application?.applicant?.profileImageUrl;
   const nationality =
     detail.student?.nationality ?? application?.applicant?.nationality ?? '-';
-  const visaType =
-    detail.student?.visaType ?? application?.applicant?.visaType ?? '-';
-  const topikLevel =
-    detail.student?.topikLevel ?? application?.applicant?.topikLevel ?? null;
   const jobSummary = `${detail.jobTitle} · ${formatWage(
     detail.wageType,
     detail.wageAmount,
   )} · ${formatApplicationWorkTimes(detail.workTimes)}`;
-  const isQualificationLoading = Boolean(
-    applicationId &&
-    !detail.studentDataMasked &&
-    !application &&
-    !applicationLoadError,
-  );
 
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
@@ -412,34 +314,30 @@ function EmployerHiredStudentDetailPage() {
         </p>
       </header>
 
-      <section className="mt-7 grid min-h-[146px] items-center gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-6 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)] md:grid-cols-[75px_minmax(0,1fr)] lg:grid-cols-[75px_minmax(0,1fr)_220px] lg:px-8">
+      <section className="mt-[31px] grid min-h-[146px] items-center gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-6 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)] md:grid-cols-[75px_minmax(0,1fr)] lg:grid-cols-[75px_minmax(0,1fr)_220px] lg:pl-8">
         {profileImageUrl ? (
           <img
             src={profileImageUrl}
             alt=""
-            className="size-[75px] rounded-full bg-[#f2f3f5] object-cover"
+            className="size-[75px] rounded-full bg-[#f3f4f4] object-cover"
           />
         ) : (
           <div
             aria-hidden="true"
-            className="size-[75px] rounded-full bg-[#f2f3f5]"
+            className="size-[75px] rounded-full bg-[#f3f4f4]"
           />
         )}
 
         <div className="min-w-0">
-          <h2 className="text-[26px] font-semibold text-[#171719]">
+          <h2 className="text-[22px] leading-[1.25] font-medium text-[#1d1f20]">
             {studentName}
           </h2>
-          <p className="mt-1 text-base font-medium text-[#4e5968]">
-            {nationality} ·{' '}
-            {visaType.replace(/^([A-Za-z])-?(\d+)(?:-\d+)*$/, '$1$2')}
-            {topikLevel === null ? '' : ` · TOPIK ${topikLevel}급`}
+          <p className="mt-[3px] text-base leading-5 font-medium text-[#55595b]">
+            {nationality}
           </p>
-          <div className="mt-2 flex max-w-[540px] items-center gap-2.5 rounded-lg bg-[#e8f7f3] px-3 py-1.5 text-[15px] font-medium">
-            <span className="shrink-0 text-[#2e6c5a]">지원 공고</span>
-            <span className="truncate text-base text-[#171719]">
-              {jobSummary}
-            </span>
+          <div className="mt-[7px] flex w-fit max-w-full items-center gap-2 rounded-lg bg-[#e5f8f3] px-3 py-2 text-base leading-5 font-medium">
+            <span className="shrink-0 text-[#006e59]">지원 공고</span>
+            <span className="truncate text-[#1d1f20]">{jobSummary}</span>
           </div>
         </div>
 
@@ -447,13 +345,13 @@ function EmployerHiredStudentDetailPage() {
           <p className="text-base text-[#70737c]">전화번호</p>
           <PhoneNumber
             value={detail.contact?.phoneNumber ?? '—'}
-            className="mt-1 text-[21px] font-semibold text-[#171719]"
+            className="mt-1 text-[22px] leading-[1.25] font-medium text-[#1d1f20]"
           />
         </div>
       </section>
 
       <div
-        className="mt-10 flex items-end gap-5 border-b border-[#e6e8e9]"
+        className="mt-11 flex items-end gap-5 border-b border-[#e6e8e9]"
         role="tablist"
         aria-label="채용 유학생 상세 정보"
       >
@@ -463,13 +361,13 @@ function EmployerHiredStudentDetailPage() {
           aria-selected={visibleTab === 'QUALIFICATION'}
           onClick={handleShowQualification}
           disabled={isAnalysisLoading}
-          className={`px-3 pb-2 text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
+          className={`px-3 pb-[7px] text-lg leading-[1.25] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
             visibleTab === 'QUALIFICATION'
-              ? 'border-b-2 border-[#00b894] font-semibold text-[#171719]'
+              ? 'border-b-2 border-[#00b894] font-medium text-[#171719]'
               : 'text-[#8b95a1]'
           }`}
         >
-          자격 정보
+          증빙 서류 확인
         </button>
         <button
           type="button"
@@ -478,13 +376,27 @@ function EmployerHiredStudentDetailPage() {
           aria-busy={isAnalysisLoading}
           disabled={isAnalysisLoading}
           onClick={() => void handleOpenAnalysis()}
-          className={`flex items-center gap-1 px-3 pb-2 text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
+          title={t(
+            canViewAnalysis
+              ? 'employerWorkingConditionsUi.analysisAvailable'
+              : 'employerWorkingConditionsUi.analysisUnavailable',
+          )}
+          className={`flex items-center gap-1 px-3 pb-[7px] text-lg leading-[1.25] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
             visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'
-              ? 'border-b-2 border-[#00b894] font-semibold text-[#171719]'
+              ? 'border-b-2 border-[#00b894] font-medium text-[#171719]'
               : 'text-[#8b95a1] hover:text-[#70737c]'
           }`}
         >
           <span>근로자격 확인 분석</span>
+          <span
+            className="flex size-[18px] shrink-0 items-center justify-center"
+            aria-hidden="true"
+          >
+            <img
+              src={canViewAnalysis ? analysisLockOpen : analysisLockClosed}
+              alt=""
+            />
+          </span>
         </button>
       </div>
 
@@ -495,52 +407,42 @@ function EmployerHiredStudentDetailPage() {
       )}
 
       {visibleTab === 'WORK_ELIGIBILITY_ANALYSIS' && analysisConditions && (
-        <EmployerWorkingConditionsAnalysis conditions={analysisConditions} />
+        <EmployerWorkingConditionsAnalysis
+          conditions={analysisConditions}
+          workTimes={detail.workTimes}
+        />
       )}
 
       {visibleTab === 'QUALIFICATION' && (
-        <div className="mt-6 grid items-stretch gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <section className="flex h-full min-w-0 flex-col">
-            <h3 className="text-xl font-semibold text-[#171719]">자격 정보</h3>
-            <div className="mt-2 min-w-0 flex-1">
-              <QualificationCard
-                application={application}
-                errorMessage={applicationLoadError}
-                isLoading={isQualificationLoading}
-                onOpenAnalysis={() => void handleOpenAnalysis()}
-                isAnalysisLoading={isAnalysisLoading}
-              />
-            </div>
-          </section>
-
-          <section className="flex h-full min-w-0 flex-col">
-            {IS_DEMO_MODE ? (
-              <>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xl font-semibold text-[#171719]">
-                    증빙 서류 상태
-                  </h3>
-                  <span className="text-sm text-[#70737c]">
-                    4개 중 4개 등록 · 데모
-                  </span>
+        <section className="mt-[30px] min-w-0">
+          {applicationLoadError && (
+            <p role="alert" className="mb-3 text-sm text-[#70737c]">
+              {applicationLoadError}
+            </p>
+          )}
+          {IS_DEMO_MODE ? (
+            <>
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
+                  증빙 서류 상태
+                </h3>
+                <span className="text-sm text-[#70737c]">
+                  4개 중 4개 등록 · 데모
+                </span>
+              </div>
+              <div className="mt-4 min-w-0">
+                <div className="min-h-[156px] rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-5 py-[15px] shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+                  <ApplicantDocumentList documents={DEMO_DOCUMENTS} grid />
                 </div>
-                <div className="mt-2 min-w-0 flex-1">
-                  <div className="h-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-                    <ApplicantDocumentList
-                      documents={DEMO_DOCUMENTS}
-                      spacious
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <EmployerHiredStudentDocuments
-                key={detail.matchId}
-                matchId={detail.matchId}
-              />
-            )}
-          </section>
-        </div>
+              </div>
+            </>
+          ) : (
+            <EmployerHiredStudentDocuments
+              key={detail.matchId}
+              matchId={detail.matchId}
+            />
+          )}
+        </section>
       )}
 
       {analysisError && (

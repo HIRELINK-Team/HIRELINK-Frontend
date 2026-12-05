@@ -1,4 +1,18 @@
 {
+  "employerWorkingConditionsUi": {
+    "availableHours": "Available working hours",
+    "permitNotice": "Check the part-time work permit for the actual permitted hours.",
+    "comparison": "Compare with the posting",
+    "weekdayComparison": "Posting weekday hours compared with the server weekday limit",
+    "weeklyComparison": "Posting weekly hours compared with the server criteria",
+    "postingHours": "{{hours}} hours",
+    "sourceDocuments": "Documents used for analysis",
+    "grade": "Year {{grade}}",
+    "gpa": "Latest registered GPA {{gpa}}",
+    "topik": "Level {{level}}",
+    "analysisAvailable": "The work eligibility analysis is available.",
+    "analysisUnavailable": "Access has not been verified or the analysis is unavailable. Click to check again."
+  },
   "stayExpiration": {
     "expiringTitle": "Your period of stay expires\nin {{days}} days.",
     "todayTitle": "Your period of stay\nexpires today.",

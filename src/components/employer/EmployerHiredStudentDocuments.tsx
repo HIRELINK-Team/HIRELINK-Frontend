@@ -73,7 +73,9 @@ export default function EmployerHiredStudentDocuments({
     }
     void statusRequestRef.current.promise
       .then((data) => {
-        if (active) setDocumentsState({ status: 'success', data });
+        if (active) {
+          setDocumentsState({ status: 'success', data });
+        }
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -187,7 +189,7 @@ export default function EmployerHiredStudentDocuments({
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xl font-semibold text-[#171719]">
+        <h3 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
           {t('employerStudentDocuments.title')}
         </h3>
         {documentsState.status === 'success' && (
@@ -199,7 +201,7 @@ export default function EmployerHiredStudentDocuments({
           </span>
         )}
       </div>
-      <div className="mt-2 h-full min-h-[271px] min-w-0 flex-1 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+      <div className="mt-4 min-h-[156px] min-w-0 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-5 py-[15px] shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
         {documentsState.status === 'loading' && (
           <p role="status" className="text-sm text-[#70737c]">
             {t('employerStudentDocuments.loading')}
@@ -223,7 +225,7 @@ export default function EmployerHiredStudentDocuments({
         )}
         {documentsState.status === 'success' && (
           <ApplicantDocumentList
-            spacious
+            grid
             documents={documentsState.data.documents.map((document) => ({
               id: document.kind,
               name: t(`employerStudentDocuments.kinds.${document.kind}`),
