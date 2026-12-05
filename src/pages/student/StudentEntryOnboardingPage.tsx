@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import backIcon from '../../assets/icons/student/terms-privacy-back.svg';
 import socialBackIcon from '../../assets/icons/student/entry-social-back.svg';
-import socialLoginIllustration from '../../assets/images/student/entry/figma-social-background.png';
+import socialLoginIllustration from '../../assets/images/student/entry/social-login-original.png';
 import googleIcon from '../../assets/images/student/entry/figma-social-google.png';
 import kakaoIcon from '../../assets/images/student/entry/figma-social-kakao.png';
 import socialLoginSymbol from '../../assets/images/student/entry/figma-social-symbol.png';
@@ -30,7 +30,6 @@ export default function StudentEntryOnboardingPage({
   onStart,
 }: StudentEntryOnboardingPageProps) {
   const { i18n, t } = useTranslation();
-  const isEnglish = i18n.resolvedLanguage === 'en';
   const [entryStep, setEntryStep] = useState<EntryStep>(initialStep);
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
     i18n.resolvedLanguage === 'en' ? 'en' : 'ko',
@@ -164,12 +163,18 @@ export default function StudentEntryOnboardingPage({
   }
 
   return (
-    <main className="relative mx-auto flex h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28]">
-      <img
-        alt=""
-        className="pointer-events-none absolute inset-0 h-full w-full max-w-none"
-        src={socialLoginIllustration}
-      />
+    <main className="relative mx-auto flex h-dvh w-full flex-col bg-[#F5F5F5] sm:max-w-[390px] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28]">
+      <div className="relative min-h-0 w-full flex-1 bg-[#00a6a1]">
+        <img
+          alt=""
+          className="pointer-events-none absolute top-[30px] left-0 h-full w-full object-cover object-[center_20%]"
+          src={socialLoginIllustration}
+        />
+        <img
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_20%]"
+          src={socialLoginIllustration}
+        />
 
       <button
         aria-label={t('common.back')}
@@ -180,18 +185,14 @@ export default function StudentEntryOnboardingPage({
         <img alt="" src={socialBackIcon} />
       </button>
 
-      <img
-        alt=""
-        className="pointer-events-none absolute top-[clamp(110px,19.55dvh,165px)] left-[calc(50%-103px)] z-10 size-[42px]"
-        src={socialLoginSymbol}
-      />
-      <img
-        alt="HIRELINK"
-        className="pointer-events-none absolute top-[clamp(104px,18.84dvh,159px)] left-[calc(50%-61px)] z-10 h-[55px] w-[163px]"
-        src={socialLoginWordmark}
-      />
+      <div className="pointer-events-none absolute top-[28%] left-1/2 z-10 flex w-[min(52vw,205px,calc(37dvh_-_70px))] -translate-x-1/2 items-center">
+        <img alt="" className="h-auto w-[20.5%]" src={socialLoginSymbol} />
+        <img alt="HIRELINK" className="h-auto w-[79.5%]" src={socialLoginWordmark} />
+      </div>
 
-      <section className="absolute right-0 bottom-0 left-0 z-10 h-[290px] overflow-hidden rounded-t-[30px] bg-[#F5F5F5] px-6 pt-10 shadow-[0_-6px_20px_rgba(0,0,0,0.05)]">
+      </div>
+
+      <section className="relative z-10 flex flex-col justify-evenly h-[calc(clamp(190px,100dvh_-_min(100vw,430px)*1.4,290px)+env(safe-area-inset-bottom))] shrink-0 rounded-t-[30px] bg-[#F5F5F5] px-6 pb-[env(safe-area-inset-bottom)] sm:h-[calc(290px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.05)]">
         <button
           className="mx-auto block border-0 bg-transparent p-0 text-[15px] leading-[18px] underline"
           type="button"
@@ -200,23 +201,19 @@ export default function StudentEntryOnboardingPage({
           {t('entry.employer')}
         </button>
 
-        <div className="mt-[39px] grid gap-[13px]">
+        <div className="grid gap-[clamp(8px,1.54dvh,13px)]">
           <button
-            className={`relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20] ${isEnglish ? 'flex items-center justify-center gap-2' : ''}`}
+            className={`relative h-[clamp(48px,6.76dvh,57px)] rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20] flex items-center justify-center gap-2`}
             type="button"
             onClick={() => onStart?.('google')}
           >
             <span
-              className={
-                isEnglish
-                  ? 'whitespace-nowrap'
-                  : 'absolute top-[15.3px] left-[54.33%] -translate-x-1/2 whitespace-nowrap'
-              }
+              className="whitespace-nowrap"
             >
               {t('entry.google')}
             </span>
             <span
-              className={`pointer-events-none size-[19px] overflow-hidden ${isEnglish ? 'relative order-first shrink-0' : 'absolute top-[19.3px] left-[29.91%]'}`}
+              className="pointer-events-none relative order-first size-[19px] shrink-0 overflow-hidden"
             >
               <img
                 alt=""
@@ -226,22 +223,18 @@ export default function StudentEntryOnboardingPage({
             </span>
           </button>
           <button
-            className={`relative h-[57px] overflow-hidden rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20] ${isEnglish ? 'flex items-center justify-center gap-2' : ''}`}
+            className={`relative h-[clamp(48px,6.76dvh,57px)] rounded-[15px] border-[0.7px] border-[#B3B8B9] bg-[#F5F5F5] text-[17px] leading-[1.5] font-medium text-[#1D1F20] flex items-center justify-center gap-2`}
             type="button"
             onClick={() => onStart?.('kakao')}
           >
             <span
-              className={
-                isEnglish
-                  ? 'whitespace-nowrap'
-                  : 'absolute top-[15.3px] left-[54.91%] -translate-x-1/2 whitespace-nowrap'
-              }
+              className="whitespace-nowrap"
             >
               {t('entry.kakao')}
             </span>
             <img
               alt=""
-              className={`pointer-events-none size-[21px] ${isEnglish ? 'order-first shrink-0' : 'absolute top-[18.3px] left-[27.28%]'}`}
+              className="pointer-events-none order-first size-[21px] shrink-0"
               src={kakaoIcon}
             />
           </button>
