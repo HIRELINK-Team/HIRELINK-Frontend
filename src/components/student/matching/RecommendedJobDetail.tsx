@@ -119,7 +119,7 @@ export function RecommendedJobDetail({
   return (
     <main className="relative mx-auto h-[min(844px,100dvh)] w-full max-w-[390px] overflow-hidden bg-[#F5F5F5] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#1D1F20]">
       <div
-        className={`absolute top-0 z-0 w-full overflow-hidden ${isHired ? 'h-[369px]' : 'h-[392px]'}`}
+        className={`absolute top-0 z-0 w-full overflow-hidden ${isHired ? 'h-[409px]' : 'h-[432px]'}`}
       >
         <RecommendedJobMap
           address={job.detail.locationAndDistance}
@@ -134,21 +134,21 @@ export function RecommendedJobDetail({
             ? 'applications.back'
             : 'matching.backToRecommendations',
         )}
-        className="absolute top-[45px] left-6 z-10 flex size-[44px] items-center justify-center rounded-full border-0 bg-[#F5F5F5] p-0 shadow-[0_1px_3.25px_rgba(0,0,0,0.25)]"
+        className="absolute top-[45px] left-6 z-20 flex size-[44px] items-center justify-center rounded-full border-0 bg-[#F5F5F5] p-0 shadow-[0_1px_3.25px_rgba(0,0,0,0.25)]"
         type="button"
         onClick={onBack}
       >
         <img alt="" src={detailBackIcon} />
       </button>
       {!isHired && (
-        <span className="absolute top-[46px] right-6 z-10 flex h-[42px] items-center gap-[5px] rounded-[30px] bg-[#F5F5F5] px-[15px] text-[15px] leading-[1.5] font-medium shadow-[0_1px_3.25px_rgba(0,0,0,0.25)]">
+        <span className="absolute top-[46px] right-6 z-20 flex h-[42px] items-center gap-[5px] rounded-[30px] bg-[#F5F5F5] px-[15px] text-[15px] leading-[1.5] font-medium shadow-[0_1px_3.25px_rgba(0,0,0,0.25)]">
           <img alt="" src={detailMapPinIcon} />
           {t('matching.viewMap')}
         </span>
       )}
 
       <section
-        className={`absolute right-0 bottom-0 left-0 rounded-t-[30px] bg-[#F5F5F5] px-6 pt-[26px] shadow-[0_-3px_35px_rgba(0,0,0,0.15)] ${isHired ? 'top-[369px]' : 'top-[392px]'}`}
+        className={`absolute right-0 bottom-0 left-0 z-10 rounded-t-[30px] bg-[#F5F5F5] px-6 pt-[26px] shadow-[0_-3px_35px_rgba(0,0,0,0.15)] ${isHired ? 'top-[369px]' : 'top-[392px]'}`}
       >
         <div className="h-full overflow-y-auto pb-[130px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <h1 className="m-0 truncate text-[26px] leading-[1.5] font-semibold">
