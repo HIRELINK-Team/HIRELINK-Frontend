@@ -4,7 +4,6 @@ import hirelinkSymbol from '../../assets/figma-hirelink-symbol.svg';
 import hirelinkWordmark from '../../assets/hirelink-text.svg';
 import applicantsActiveIcon from '../../assets/employer/applicants-active.svg';
 import applicantsIcon from '../../assets/employer/applicants.svg';
-import bellIcon from '../../assets/employer/bell.svg';
 import dashboardActiveIcon from '../../assets/employer/dashboard-active.svg';
 import dashboardIcon from '../../assets/employer/dashboard.svg';
 import hiredStudentsActiveIcon from '../../assets/employer/hired-students-active.svg';
@@ -69,15 +68,6 @@ function Header() {
       </NavLink>
 
       <div className="flex items-center gap-2">
-        <NavLink
-          to="/employer/notifications"
-          aria-label="알림"
-          className={({ isActive }) =>
-            `flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-[#f4f4f5] active:bg-[#e8eaed] ${isActive ? 'bg-[#f2f3f5]' : ''}`
-          }
-        >
-          <img src={bellIcon} alt="" width={24} height={24} />
-        </NavLink>
         <NavLink
           to="/employer/settings"
           aria-label="설정"
