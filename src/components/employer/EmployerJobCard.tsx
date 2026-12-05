@@ -34,7 +34,7 @@ function EmployerJobCard({
   onClose,
   onViewDetail,
 }: EmployerJobCardProps) {
-  const jobImage = getJobPostingImage(job.jobPostingId);
+  const jobImage = getJobPostingImage(job.defaultImageNumber);
   const isRecruiting = job.status === 'RECRUITING';
   const isDraft = job.status === 'DRAFT';
   const capacity = applicationList?.capacity ?? 0;

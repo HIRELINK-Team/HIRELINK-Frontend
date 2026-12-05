@@ -147,7 +147,7 @@ function JobList({
           >
             <div className="flex min-w-0 items-center gap-[22px]">
               <EmployerProfileImage
-                src={getJobPostingImage(job.jobPostingId)}
+                src={getJobPostingImage(job.defaultImageNumber)}
               />
               <div className="min-w-0">
                 <div className="flex items-start gap-2">

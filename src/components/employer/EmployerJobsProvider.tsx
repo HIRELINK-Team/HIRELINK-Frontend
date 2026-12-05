@@ -34,6 +34,7 @@ function toJobListItem(
 ): JobPostingListItem {
   return {
     jobPostingId: detail.jobPostingId,
+    defaultImageNumber: detail.defaultImageNumber,
     workplaceId: detail.workplaceId,
     workplaceName: detail.workplaceName,
     jobRole: detail.jobRole,
@@ -140,6 +141,7 @@ function EmployerJobsProvider({ children }: { children: ReactNode }) {
           Math.max(0, ...jobsRef.current.map((job) => job.jobPostingId)) + 1;
         const detail: JobPostingDetailResponse = {
           jobPostingId,
+          defaultImageNumber: null,
           title: request.jobRole ?? null,
           status: request.status,
           workplaceId: workplace.workplaceId,
