@@ -14,6 +14,7 @@ type TopikCameraProps = {
 export function TopikCamera(props: TopikCameraProps) {
   return (
     <DocumentCapturePage
+      documentKind="topik"
       captureFile={Boolean(props.onFileUpload)}
       cornersIcon={cornersIcon}
       fileIcon={fileIcon}

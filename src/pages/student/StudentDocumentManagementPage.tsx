@@ -9,6 +9,10 @@ import { AlienRegistrationCamera } from '../../components/student/documents/Alie
 import { AlienRegistrationInformation } from '../../components/student/documents/AlienRegistrationInformation';
 import { DocumentBadgeIssued } from '../../components/student/documents/DocumentBadgeIssued';
 import { DocumentManagementGuide } from '../../components/student/documents/DocumentManagementGuide';
+import {
+  DocumentRecognitionLoading,
+  type DocumentRecognitionKind,
+} from '../../components/student/documents/DocumentRecognitionLoading';
 import { DocumentRegistrationList } from '../../components/student/documents/DocumentRegistrationList';
 import { EnrollmentCertificateCamera } from '../../components/student/documents/EnrollmentCertificateCamera';
 import { EnrollmentCertificateComplete } from '../../components/student/documents/EnrollmentCertificateComplete';
@@ -159,6 +163,18 @@ function StudentDocumentManagementContent({
 }: StudentDocumentManagementPageProps & { session: number }) {
   const { t } = useTranslation();
   const [view, setView] = useState<StudentDocumentManagementView>(initialView);
+  const [demoRecognition, setDemoRecognition] = useState<{
+    documentKind: DocumentRecognitionKind;
+    nextView: StudentDocumentManagementView;
+  } | null>(null);
+  useEffect(() => {
+    if (!IS_DEMO_MODE || !demoRecognition) return;
+    const timeoutId = window.setTimeout(() => {
+      setView(demoRecognition.nextView);
+      setDemoRecognition(null);
+    }, 1000);
+    return () => window.clearTimeout(timeoutId);
+  }, [demoRecognition]);
   const [serverCompletion, setServerCompletion] =
     useState<StudentDocumentCompletion | null>(null);
   const [completionError, setCompletionError] = useState(false);
@@ -276,6 +292,7 @@ function StudentDocumentManagementContent({
   useEffect(
     () => () => {
       academicRequest.current += 1;
+      enrollmentRequestId.current += 1;
     },
     [],
   );
@@ -427,14 +444,26 @@ function StudentDocumentManagementContent({
   const [renewalBack, setRenewalBack] =
     useState<RegistrationRenewalVerification | null>(null);
   const renewalBusy = useRef(false);
+  const renewalRequestId = useRef(0);
   const [renewalLoading, setRenewalLoading] = useState(false);
-  const runRenewal = async (action: () => Promise<void>) => {
+  useEffect(
+    () => () => {
+      renewalRequestId.current += 1;
+    },
+    [],
+  );
+  const runRenewal = async (
+    action: (isCurrent: () => boolean) => Promise<void>,
+  ) => {
     if (renewalBusy.current) return;
+    const request = ++renewalRequestId.current;
+    const isCurrent = () => request === renewalRequestId.current;
     renewalBusy.current = true;
     setRenewalLoading(true);
     try {
-      await action();
+      await action(isCurrent);
     } catch (error) {
+      if (!isCurrent()) return;
       window.alert(
         getApiErrorResponse(error)?.message ??
           (error instanceof Error && !getApiErrorStatus(error)
@@ -442,8 +471,10 @@ function StudentDocumentManagementContent({
             : '등록증 정보를 처리하지 못했어요. 다시 시도해 주세요.'),
       );
     } finally {
-      renewalBusy.current = false;
-      setRenewalLoading(false);
+      if (isCurrent()) {
+        renewalBusy.current = false;
+        setRenewalLoading(false);
+      }
     }
   };
   const validateRenewalFile = (file: File, pdf = false) => {
@@ -462,11 +493,12 @@ function StudentDocumentManagementContent({
       );
   };
   const uploadFront = (file: File) =>
-    void runRenewal(async () => {
+    void runRenewal(async (isCurrent) => {
       validateRenewalFile(file);
       setRenewalFront(null);
       setRenewalBack(null);
       const result = await submitRegistrationRenewalFront(file);
+      if (!isCurrent()) return;
       if (
         !result.renewalId ||
         !result.name ||
@@ -482,7 +514,7 @@ function StudentDocumentManagementContent({
       setView('alien-front-info');
     });
   const uploadBack = (file: File) =>
-    void runRenewal(async () => {
+    void runRenewal(async (isCurrent) => {
       validateRenewalFile(file);
       if (!renewalFront?.renewalId)
         throw new Error('앞면부터 다시 촬영해 주세요.');
@@ -490,6 +522,7 @@ function StudentDocumentManagementContent({
         renewalFront.renewalId,
         file,
       );
+      if (!isCurrent()) return;
       if (
         result.renewalId !== renewalFront.renewalId ||
         result.cardVerified !== true ||
@@ -510,7 +543,7 @@ function StudentDocumentManagementContent({
       setView('alien-back-info');
     });
   const uploadPdf = (file: File) =>
-    void runRenewal(async () => {
+    void runRenewal(async (isCurrent) => {
       validateRenewalFile(file, true);
       if (!renewalFront?.renewalId)
         throw new Error('앞면부터 다시 촬영해 주세요.');
@@ -518,6 +551,7 @@ function StudentDocumentManagementContent({
         renewalFront.renewalId,
         file,
       );
+      if (!isCurrent()) return;
       if (
         result.renewalId !== renewalFront.renewalId ||
         result.documentVerified !== true ||
@@ -530,7 +564,7 @@ function StudentDocumentManagementContent({
       setView('alien-back-info');
     });
   const finishRenewal = () =>
-    void runRenewal(async () => {
+    void runRenewal(async (isCurrent) => {
       if (!renewalFront?.renewalId || !renewalBack)
         throw new Error('앞면부터 다시 촬영해 주세요.');
       if (
@@ -541,6 +575,7 @@ function StudentDocumentManagementContent({
         return;
       }
       const result = await confirmRegistrationRenewal(renewalFront.renewalId);
+      if (!isCurrent()) return;
       onDocumentComplete?.('alien-registration-card', result.registeredAt);
       setRegistrationDateError(false);
       setRegistrationDateAttempt((attempt) => attempt + 1);
@@ -555,9 +590,13 @@ function StudentDocumentManagementContent({
         );
       try {
         const completion = await getDocumentCompletion();
+        if (!isCurrent()) return;
         setServerCompletion(completion);
-        initialBadgeActive.current = (await getStudentBadge()).active;
+        const badge = await getStudentBadge();
+        if (!isCurrent()) return;
+        initialBadgeActive.current = badge.active;
       } catch {
+        if (!isCurrent()) return;
         window.alert('갱신은 완료되었지만 서류 상태를 다시 불러오지 못했어요.');
       }
       setView('alien-complete');
@@ -656,7 +695,10 @@ function StudentDocumentManagementContent({
       });
       setConfirmedEnrollment(null);
       setEnrollmentConfirmError(null);
-      setView('enrollment-review');
+      setDemoRecognition({
+        documentKind: 'enrollment',
+        nextView: 'enrollment-review',
+      });
       return;
     }
     const requestId = ++enrollmentRequestId.current;
@@ -916,6 +958,20 @@ function StudentDocumentManagementContent({
     documentCompletion?.['topik-transcript'] ??
     isTopikComplete;
 
+  if (demoRecognition) {
+    return (
+      <DocumentRecognitionLoading
+        documentKind={demoRecognition.documentKind}
+        onBack={
+          demoRecognition.documentKind === 'registration' ||
+          demoRecognition.documentKind === 'enrollment'
+            ? () => setDemoRecognition(null)
+            : undefined
+        }
+      />
+    );
+  }
+
   if (view === 'badge-issued') {
     return (
       <DocumentBadgeIssued
@@ -1072,12 +1128,14 @@ function StudentDocumentManagementContent({
 
   if (renewalLoading)
     return (
-      <main
-        aria-busy="true"
-        className="mx-auto flex min-h-dvh max-w-[390px] items-center justify-center"
-      >
-        등록증 정보를 확인하고 있어요.
-      </main>
+      <DocumentRecognitionLoading
+        documentKind="registration"
+        onBack={() => {
+          renewalRequestId.current += 1;
+          renewalBusy.current = false;
+          setRenewalLoading(false);
+        }}
+      />
     );
 
   if (view === 'alien-camera') {
@@ -1085,7 +1143,12 @@ function StudentDocumentManagementContent({
       <AlienRegistrationCamera
         onBack={() => setView('alien-information')}
         onCapture={(file) =>
-          IS_DEMO_MODE ? setView('alien-front-info') : uploadFront(file)
+          IS_DEMO_MODE
+            ? setDemoRecognition({
+                documentKind: 'registration',
+                nextView: 'alien-front-info',
+              })
+            : uploadFront(file)
         }
       />
     );
@@ -1130,7 +1193,12 @@ function StudentDocumentManagementContent({
       <AlienRegistrationBackCamera
         onBack={() => setView('alien-back-guide')}
         onCapture={(file) =>
-          IS_DEMO_MODE ? setView('alien-back-info') : uploadBack(file)
+          IS_DEMO_MODE
+            ? setDemoRecognition({
+                documentKind: 'registration',
+                nextView: 'alien-back-info',
+              })
+            : uploadBack(file)
         }
       />
     );
@@ -1260,7 +1328,12 @@ function StudentDocumentManagementContent({
     return (
       <TranscriptCamera
         onBack={() => resetAcademic('transcript-information')}
-        onCapture={() => setView('transcript-review')}
+        onCapture={() =>
+          setDemoRecognition({
+            documentKind: 'transcript',
+            nextView: 'transcript-review',
+          })
+        }
         onFileUpload={
           IS_DEMO_MODE
             ? undefined
@@ -1317,7 +1390,12 @@ function StudentDocumentManagementContent({
     return (
       <TopikCamera
         onBack={() => resetAcademic('topik-information')}
-        onCapture={() => setView('topik-review')}
+        onCapture={() =>
+          setDemoRecognition({
+            documentKind: 'topik',
+            nextView: 'topik-review',
+          })
+        }
         onFileUpload={
           IS_DEMO_MODE ? undefined : (file) => uploadAcademic('topik', file)
         }

@@ -14,6 +14,7 @@ type TranscriptCameraProps = {
 export function TranscriptCamera(props: TranscriptCameraProps) {
   return (
     <DocumentCapturePage
+      documentKind="transcript"
       captureFile={Boolean(props.onFileUpload)}
       cornersIcon={cornersIcon}
       fileIcon={fileIcon}

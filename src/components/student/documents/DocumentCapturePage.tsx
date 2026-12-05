@@ -2,8 +2,13 @@ import backIcon from '../../../assets/icons/student/documents/alien-registration
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DocumentCaptureActions } from './DocumentCaptureActions';
+import {
+  DocumentRecognitionLoading,
+  type DocumentRecognitionKind,
+} from './DocumentRecognitionLoading';
 
 type DocumentCapturePageProps = {
+  documentKind: Exclude<DocumentRecognitionKind, 'registration'>;
   cornersIcon: string;
   fileIcon: string;
   scanIcon: string;
@@ -17,6 +22,14 @@ type DocumentCapturePageProps = {
 
 export function DocumentCapturePage(props: DocumentCapturePageProps) {
   const { i18n } = useTranslation();
+  if (props.isUploading) {
+    return (
+      <DocumentRecognitionLoading
+        documentKind={props.documentKind}
+        onBack={props.documentKind === 'enrollment' ? props.onBack : undefined}
+      />
+    );
+  }
   return (
     <DocumentCaptureSession
       key={`${props.captureFile ?? false}:${i18n.resolvedLanguage}`}

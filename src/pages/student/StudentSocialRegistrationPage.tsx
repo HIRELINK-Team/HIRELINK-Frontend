@@ -10,6 +10,7 @@ import {
 } from '../../api/socialAuth';
 import { AlienRegistrationCamera } from '../../components/student/documents/AlienRegistrationCamera';
 import { AlienRegistrationInformation } from '../../components/student/documents/AlienRegistrationInformation';
+import { DocumentRecognitionLoading } from '../../components/student/documents/DocumentRecognitionLoading';
 import { AlienRegistrationBackCamera } from '../../components/student/onboarding/AlienRegistrationBackCamera';
 import { AlienRegistrationBackGuide } from '../../components/student/onboarding/AlienRegistrationBackGuide';
 import { AlienRegistrationBackInfo } from '../../components/student/onboarding/AlienRegistrationBackInfo';
@@ -69,12 +70,17 @@ export default function StudentSocialRegistrationPage({
     );
   const isActive = useRef(false);
   const isPending = useRef(false);
+  const requestId = useRef(0);
+  const [loadingSource, setLoadingSource] = useState<
+    'frontCamera' | 'backCamera' | 'pdf'
+  >('frontCamera');
   const issueDate = useRef(demoResponse?.issueDate ?? '');
 
   useEffect(() => {
     isActive.current = true;
     return () => {
       isActive.current = false;
+      requestId.current += 1;
     };
   }, []);
 
@@ -97,6 +103,10 @@ export default function StudentSocialRegistrationPage({
       return;
     }
     isPending.current = true;
+    const request = ++requestId.current;
+    setLoadingSource(
+      side === 'front' ? 'frontCamera' : side === 'back' ? 'backCamera' : 'pdf',
+    );
     if (side === 'front') {
       setFront(null);
       setBack(null);
@@ -105,7 +115,7 @@ export default function StudentSocialRegistrationPage({
     try {
       if (side === 'front') {
         const response = await verifySocialRegistrationFront(file);
-        if (!isActive.current) return;
+        if (!isActive.current || request !== requestId.current) return;
         if (
           !response?.name ||
           !response.nationalityCode ||
@@ -122,7 +132,7 @@ export default function StudentSocialRegistrationPage({
         setStep('frontInfo');
       } else if (side === 'back') {
         const response = await verifySocialRegistrationBack(file);
-        if (!isActive.current) return;
+        if (!isActive.current || request !== requestId.current) return;
         if (
           response?.cardVerified !== true ||
           response.stayDocumentVerified !== false ||
@@ -142,7 +152,7 @@ export default function StudentSocialRegistrationPage({
         setStep('backInfo');
       } else {
         const response = await verifySocialStayDocument(file);
-        if (!isActive.current) return;
+        if (!isActive.current || request !== requestId.current) return;
         if (
           !response.cardVerified ||
           !response.stayDocumentVerified ||
@@ -162,7 +172,7 @@ export default function StudentSocialRegistrationPage({
         setStep('pdfComplete');
       }
     } catch (error) {
-      if (!isActive.current) return;
+      if (!isActive.current || request !== requestId.current) return;
       const apiError = getApiErrorResponse(error);
       if (
         [
@@ -202,7 +212,7 @@ export default function StudentSocialRegistrationPage({
         );
       }
     } finally {
-      isPending.current = false;
+      if (request === requestId.current) isPending.current = false;
     }
   };
 
@@ -223,12 +233,14 @@ export default function StudentSocialRegistrationPage({
   };
   if (step === 'loading')
     return (
-      <main
-        aria-busy="true"
-        className="mx-auto flex min-h-dvh w-full max-w-[430px] items-center justify-center bg-[#F5F5F5]"
-      >
-        인증 정보를 확인하고 있어요.
-      </main>
+      <DocumentRecognitionLoading
+        documentKind="registration"
+        onBack={() => {
+          requestId.current += 1;
+          isPending.current = false;
+          setStep(loadingSource);
+        }}
+      />
     );
   if (step === 'guide')
     return (
