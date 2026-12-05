@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { getStudentNationalityLabel } from '../../adapters/studentProfile';
 import { getApiErrorResponse } from '../../api/errors';
-import type { TemporaryRegistrationDemoResponse } from '../../api/temporaryOnboardingDemo';
 import {
   verifySocialRegistrationBack,
   verifySocialRegistrationFront,
@@ -43,33 +42,20 @@ export default function StudentSocialRegistrationPage({
   onBack,
   onComplete,
   onSessionExpired,
-  demoResponse,
 }: {
   onBack: () => void;
   onComplete: () => void;
   onSessionExpired: () => void;
-  demoResponse?: TemporaryRegistrationDemoResponse;
 }) {
-  const [step, setStep] = useState<Step>(demoResponse ? 'frontInfo' : 'guide');
+  const [step, setStep] = useState<Step>('guide');
   const [front, setFront] = useState<SocialRegistrationFrontResponse | null>(
-    demoResponse
-      ? {
-          name: demoResponse.name,
-          nationalityCode: demoResponse.nationalityCode,
-          visaCode: demoResponse.visaCode,
-          registrationNumber: demoResponse.registrationNumber,
-          issueDate: demoResponse.issueDate,
-          signupExpiresAt: demoResponse.signupExpiresAt,
-        }
-      : null,
+    null,
   );
   const [back, setBack] =
-    useState<SocialRegistrationVerificationResponse | null>(
-      demoResponse ?? null,
-    );
+    useState<SocialRegistrationVerificationResponse | null>(null);
   const isActive = useRef(false);
   const isPending = useRef(false);
-  const issueDate = useRef(demoResponse?.issueDate ?? '');
+  const issueDate = useRef('');
 
   useEffect(() => {
     isActive.current = true;
@@ -79,7 +65,7 @@ export default function StudentSocialRegistrationPage({
   }, []);
 
   const handleFile = async (file: File, side: 'front' | 'back' | 'pdf') => {
-    if (demoResponse || isPending.current) return;
+    if (isPending.current) return;
     if (file.size > 5 * 1024 * 1024) {
       window.alert('파일 크기는 5MB 이하여야 해요.');
       return;
@@ -98,6 +84,7 @@ export default function StudentSocialRegistrationPage({
     }
     isPending.current = true;
     if (side === 'front') {
+      issueDate.current = '';
       setFront(null);
       setBack(null);
     }
@@ -207,17 +194,14 @@ export default function StudentSocialRegistrationPage({
   };
 
   const restartFront = () => {
-    if (demoResponse) {
-      setStep('frontInfo');
-      return;
-    }
+    issueDate.current = '';
     setFront(null);
     setBack(null);
     setStep('frontCamera');
   };
   const backValues = {
-    permissionDate: demoResponse?.permitDate?.replaceAll('-', '.') ?? '-',
-    reportDate: demoResponse?.reportDate?.replaceAll('-', '.') ?? '-',
+    permissionDate: '',
+    reportDate: '',
     expirationDate: back?.stayExpiresOn.replaceAll('-', '.') ?? '-',
     serialNumber: back?.serialNumber ?? '-',
   };
@@ -247,14 +231,11 @@ export default function StudentSocialRegistrationPage({
   if (step === 'frontInfo' && front)
     return (
       <AlienRegistrationFrontInfo
-        onBack={demoResponse ? onBack : restartFront}
+        onBack={restartFront}
         onRetry={restartFront}
         onConfirm={() => {
-          if (demoResponse) setStep('backInfo');
-          else {
-            setFront(null);
-            setStep('backGuide');
-          }
+          setFront(null);
+          setStep('backGuide');
         }}
         values={{
           name: front.name,
@@ -306,16 +287,7 @@ export default function StudentSocialRegistrationPage({
           onClose={step === 'expired' ? () => setStep('backInfo') : undefined}
           expirationDate={backValues.expirationDate}
           onRetry={restartFront}
-          onUploadPdf={() => {
-            if (demoResponse) {
-              window.alert(
-                '추가 서류 인증이 필요한 상태예요. 약관 화면에서 다시 확인해 주세요.',
-              );
-              onBack();
-              return;
-            }
-            setStep('pdf');
-          }}
+          onUploadPdf={() => setStep('pdf')}
         />
       </>
     );

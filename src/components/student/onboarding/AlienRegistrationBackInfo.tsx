@@ -85,19 +85,22 @@ export function AlienRegistrationBackInfo({
             </strong>
           </div>
           <dl className="grid gap-2 px-[33px] py-[17px]">
-            {FIELD_LABELS.map(([, field], index) => (
-              <div
-                className="grid min-h-6 grid-cols-[69px_minmax(0,1fr)] items-center gap-6"
-                key={field}
-              >
-                <dt className="text-[13px] leading-[1.5] text-[#909597]">
-                  {t(`my.alienFlow.backFields.${index}`)}
-                </dt>
-                <dd className="m-0 min-w-0 truncate text-[13px] leading-[1.5] font-medium">
-                  {values[field]}
-                </dd>
-              </div>
-            ))}
+            {FIELD_LABELS.map(([, field], index) =>
+              (field === 'permissionDate' || field === 'reportDate') &&
+              (!values[field]?.trim() || values[field] === '-') ? null : (
+                <div
+                  className="grid min-h-6 grid-cols-[69px_minmax(0,1fr)] items-center gap-6"
+                  key={field}
+                >
+                  <dt className="text-[13px] leading-[1.5] text-[#909597]">
+                    {t(`my.alienFlow.backFields.${index}`)}
+                  </dt>
+                  <dd className="m-0 min-w-0 truncate text-[13px] leading-[1.5] font-medium">
+                    {values[field]}
+                  </dd>
+                </div>
+              ),
+            )}
           </dl>
         </section>
       </section>
