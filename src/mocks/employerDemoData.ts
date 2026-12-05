@@ -315,6 +315,7 @@ const DEMO_MATCH_DETAIL: EmployerMatchDetailResponse = {
   },
   student: {
     name: '데모 유학생',
+    profileImageNumber: null,
     profileImageUrl: null,
     nationality: '우즈베키스탄',
     visaType: 'D-2-2',
