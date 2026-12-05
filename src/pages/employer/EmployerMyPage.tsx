@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import SelectField from '../../components/common/SelectField';
 import Toast from '../../components/common/Toast';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
@@ -114,18 +115,22 @@ function FieldError({ message }: { message?: string }) {
 
 function InfoCard({
   rows,
+  className = '',
 }: {
   rows: Array<{ label: string; value: React.ReactNode }>;
+  className?: string;
 }) {
   return (
-    <dl className="mt-3 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 py-6 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.10),0_1px_2px_rgba(23,23,25,0.06)]">
-      <div className="grid gap-y-3.5 sm:grid-cols-[140px_minmax(0,1fr)]">
+    <dl
+      className={`rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 py-7 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.10),0_1px_2px_rgba(23,23,25,0.06)] ${className}`}
+    >
+      <div className="grid gap-y-4 sm:grid-cols-[140px_minmax(0,1fr)]">
         {rows.map((row) => (
           <div key={row.label} className="contents">
-            <dt className="text-base font-normal text-[#55595b]">
+            <dt className="text-base leading-5 font-normal tracking-[-0.32px] text-[#55595b]">
               {row.label}
             </dt>
-            <dd className="text-base font-medium text-[#171719]">
+            <dd className="min-w-0 text-base leading-5 font-medium tracking-[-0.32px] break-words text-[#1d1f20]">
               {row.value}
             </dd>
           </div>
@@ -144,6 +149,7 @@ function WorkplaceStateCard({ children }: { children: React.ReactNode }) {
 }
 
 function EmployerMyPage() {
+  const { t } = useTranslation();
   const { profile, saveProfile } = useEmployerProfile();
   const {
     workplaces,
@@ -391,6 +397,7 @@ function EmployerMyPage() {
 
     return (
       <InfoCard
+        className="mt-2"
         rows={[
           { label: '사업장명', value: primaryWorkplaceDetail.workplaceName },
           {
@@ -399,20 +406,22 @@ function EmployerMyPage() {
           },
           {
             label: '사업장 주소',
-            value: [
-              primaryWorkplaceDetail.workplaceAddress,
-              primaryWorkplaceDetail.workplaceAddressDetail,
-            ]
-              .filter(Boolean)
-              .join(' '),
+            value: (
+              <>
+                <span className="block">
+                  {primaryWorkplaceDetail.workplaceAddress}
+                </span>
+                {primaryWorkplaceDetail.workplaceAddressDetail?.trim() && (
+                  <span className="block">
+                    {primaryWorkplaceDetail.workplaceAddressDetail}
+                  </span>
+                )}
+              </>
+            ),
           },
           {
             label: '사업자 등록 번호',
             value: primaryWorkplaceDetail.businessRegistrationNumber,
-          },
-          {
-            label: '대표자명',
-            value: '확인 불가',
           },
         ]}
       />
@@ -420,8 +429,8 @@ function EmployerMyPage() {
   };
 
   return (
-    <div className="w-full max-w-[970px] pt-10 pb-16">
-      <header className="flex items-start justify-between gap-6">
+    <div className="w-full max-w-[970px] pt-[46px] pb-16">
+      <header>
         <div>
           <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.56px] text-[#1d1f20]">
             마이페이지
@@ -430,32 +439,41 @@ function EmployerMyPage() {
             내 정보를 최신 상태로 유지해보세요
           </p>
         </div>
-        {!isEditing && (
-          <button
-            type="button"
-            onClick={handleStartEditing}
-            className="mt-3 h-8 w-24 cursor-pointer rounded-lg border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
-          >
-            수정
-          </button>
-        )}
       </header>
 
       {!isEditing ? (
-        <div className="mt-7">
+        <div className="mt-[30px]">
           <section>
             <SectionTitle>사업자</SectionTitle>
             <InfoCard
+              className="mt-[17px] min-h-[117px]"
               rows={[
                 { label: '이름', value: profile.name },
                 { label: '전화번호', value: profile.phone },
-                { label: '이메일', value: profile.email },
               ]}
             />
           </section>
 
-          <section className="mt-9">
-            <SectionTitle>등록된 사업장</SectionTitle>
+          <section className="mt-6">
+            <div className="flex min-h-8 items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <SectionTitle>등록된 사업장</SectionTitle>
+                {!isWorkplaceLoading &&
+                  !workplaceLoadError &&
+                  primaryWorkplaceDetail && (
+                    <span className="rounded-lg bg-[#e5f8f3] px-2.5 py-1 text-sm leading-[1.25] font-medium tracking-[-0.28px] text-[#006e59]">
+                      {t('employerMyPage.businessVerified')}
+                    </span>
+                  )}
+              </div>
+              <button
+                type="button"
+                onClick={handleStartEditing}
+                className="h-8 w-24 shrink-0 cursor-pointer rounded-lg border border-[rgba(112,115,124,0.32)] bg-white text-sm font-medium text-[#171719] transition-colors hover:bg-[#f4f4f5]"
+              >
+                수정
+              </button>
+            </div>
             {renderWorkplaceView()}
           </section>
         </div>
@@ -466,7 +484,7 @@ function EmployerMyPage() {
             <div className="mt-3 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-8 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.10),0_1px_2px_rgba(23,23,25,0.06)]">
               <div className="grid grid-cols-1 gap-x-6 gap-y-6 lg:grid-cols-2">
                 <label>
-                  <FieldLabel>대표자명</FieldLabel>
+                  <FieldLabel>이름</FieldLabel>
                   <input
                     type="text"
                     value={draft.name}
@@ -495,15 +513,6 @@ function EmployerMyPage() {
                     ))}
                   </div>
                 </div>
-
-                <label>
-                  <FieldLabel disabled>이메일</FieldLabel>
-                  <input
-                    disabled
-                    value={draft.email ?? ''}
-                    className={disabledInputClassName}
-                  />
-                </label>
               </div>
             </div>
           </section>
@@ -610,18 +619,9 @@ function EmployerMyPage() {
                       ))}
                     </div>
                   </div>
-
-                  <label>
-                    <FieldLabel disabled>대표자명</FieldLabel>
-                    <input
-                      disabled
-                      value="확인 불가"
-                      className={disabledInputClassName}
-                    />
-                  </label>
                 </div>
                 <p className="mt-2 text-[13px] font-medium text-[#70737c]">
-                  사업자 등록번호와 대표자명은 직접 바꿀 수 없어요
+                  사업자 등록번호는 직접 바꿀 수 없어요
                 </p>
               </div>
             )}

@@ -1,4 +1,7 @@
 {
+  "employerMyPage": {
+    "businessVerified": "사업자 확인 완료"
+  },
   "employerWorkingConditionsUi": {
     "availableHours": "근무 가능 시간",
     "permitNotice": "실제 허용 시간은 시간제취업 허가서를 확인해야 해요",

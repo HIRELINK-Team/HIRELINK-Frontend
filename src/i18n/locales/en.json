@@ -1,4 +1,7 @@
 {
+  "employerMyPage": {
+    "businessVerified": "Business verified"
+  },
   "employerWorkingConditionsUi": {
     "availableHours": "Available working hours",
     "permitNotice": "Check the part-time work permit for the actual permitted hours.",
