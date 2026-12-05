@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import SelectField from '../../components/common/SelectField';
 import EmployerAddressSearchModal from '../../components/employer/EmployerAddressSearchModal';
-import EmployerSmallScreenAccessNotice from '../../components/employer/EmployerSmallScreenAccessNotice';
 import hirelinkLogo from '../../assets/hirelink-logo.svg';
 import { requestPhoneVerification, verifyPhone } from '../../api/auth';
 import {
@@ -1217,8 +1216,6 @@ function EmployerOnboardingPage({
           </section>
         )}
       </main>}
-
-      <EmployerSmallScreenAccessNotice />
 
       {isAddressModalOpen && (
         <EmployerAddressSearchModal

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import EmployerSmallScreenAccessNotice from './EmployerSmallScreenAccessNotice';
 import hirelinkSymbol from '../../assets/figma-hirelink-symbol.svg';
 import hirelinkWordmark from '../../assets/hirelink-text.svg';
 import applicantsActiveIcon from '../../assets/employer/applicants-active.svg';
@@ -171,7 +170,6 @@ function EmployerLayout() {
           </div>
         )}
       </div>
-      <EmployerSmallScreenAccessNotice />
     </div>
   );
 }
