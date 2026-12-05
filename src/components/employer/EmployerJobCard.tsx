@@ -5,7 +5,7 @@ import {
   formatJobPostingSummary,
   getSeoulTodayIsoDate,
 } from '../../utils/jobPosting';
-import { getWorkplaceProfileImage } from '../../utils/studentProfileImage';
+import { getJobPostingImage } from '../../utils/studentProfileImage';
 
 interface EmployerJobCardProps {
   job: JobPostingListItem;
@@ -34,7 +34,7 @@ function EmployerJobCard({
   onClose,
   onViewDetail,
 }: EmployerJobCardProps) {
-  const workplaceImage = getWorkplaceProfileImage(job.workplaceId);
+  const jobImage = getJobPostingImage(job.jobPostingId);
   const isRecruiting = job.status === 'RECRUITING';
   const isDraft = job.status === 'DRAFT';
   const capacity = applicationList?.capacity ?? 0;
@@ -50,7 +50,7 @@ function EmployerJobCard({
     <article className="flex min-h-24 items-center justify-between gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-4 shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)]">
       <div className="flex min-w-0 items-center gap-5">
         <EmployerProfileImage
-          src={workplaceImage}
+          src={jobImage}
           className="size-12 shrink-0 rounded-full bg-[#e6e8e9]"
         />
         <div className="min-w-0">

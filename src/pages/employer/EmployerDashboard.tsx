@@ -22,7 +22,7 @@ import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import type { EmployerDashboardApplication } from '../../types/employerDashboard';
 import type { JobPostingListItem } from '../../types/jobPosting';
 import { formatJobPostingSummary } from '../../utils/jobPosting';
-import { getWorkplaceProfileImage } from '../../utils/studentProfileImage';
+import { getJobPostingImage } from '../../utils/studentProfileImage';
 
 type DashboardView = 'openJobs' | 'reviewing' | 'pending';
 
@@ -147,7 +147,7 @@ function JobList({
           >
             <div className="flex min-w-0 items-center gap-[22px]">
               <EmployerProfileImage
-                src={getWorkplaceProfileImage(job.workplaceId)}
+                src={getJobPostingImage(job.jobPostingId)}
               />
               <div className="min-w-0">
                 <div className="flex items-start gap-2">
