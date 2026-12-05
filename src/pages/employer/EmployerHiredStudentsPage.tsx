@@ -8,8 +8,7 @@ import EmployerHiredStudentRow from '../../components/employer/EmployerHiredStud
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
-import type { JobPostingListItem } from '../../types/jobPosting';
-import { formatJobPostingSummary } from '../../utils/jobPosting';
+import { formatJobPostingOption } from '../../utils/jobPosting';
 
 const ALL_JOBS_VALUE = 'ALL';
 const DEMO_DELETED_MATCHES_KEY = 'hirelink.demo.deletedEmployerMatchIds';
@@ -22,10 +21,6 @@ function readDemoDeletedIds(): number[] {
   } catch {
     return [];
   }
-}
-
-function formatJobOption(job: JobPostingListItem) {
-  return `${job.jobRole ?? '직무 미입력'}·${formatJobPostingSummary(job)}`;
 }
 
 function getMatchErrorMessage(error: unknown) {
@@ -73,7 +68,7 @@ function EmployerHiredStudentsPage() {
       { value: ALL_JOBS_VALUE, label: '전체 채용공고' },
       ...selectableJobs.map((job) => ({
         value: String(job.jobPostingId),
-        label: formatJobOption(job),
+        label: formatJobPostingOption(job),
       })),
     ],
     [selectableJobs],

@@ -119,6 +119,14 @@ export function formatJobPostingSummary(job: JobPostingListItem) {
   return `${formatJobPostingWage(job)} · ${scheduleLabel}`;
 }
 
+export function formatJobPostingOption(job: JobPostingListItem) {
+  const name = job.jobRole?.trim() || '직무 미입력';
+  const deadline = job.applicationDeadlineDate
+    ? `마감일 (${job.applicationDeadlineDate.slice(2).replaceAll('-', '.')})`
+    : '마감일 미입력';
+  return `${name} · ${deadline}`;
+}
+
 export function getSeoulTodayIsoDate() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Seoul',
