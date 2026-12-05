@@ -20,8 +20,7 @@ import type {
   EmployerApplicationListItem,
   EmployerApplicationListStatus,
 } from '../../types/application';
-import type { JobPostingListItem } from '../../types/jobPosting';
-import { formatJobPostingSummary } from '../../utils/jobPosting';
+import { formatJobPostingOption } from '../../utils/jobPosting';
 
 const FILTER_STATUS: Partial<
   Record<ApplicantStatusFilter, EmployerApplicationListStatus>
@@ -36,10 +35,6 @@ const APPLICATION_POLL_INTERVAL_MS = 7000;
 interface PendingAction {
   type: ApplicantAction;
   applicant: EmployerApplicationListItem;
-}
-
-function formatJobOption(job: JobPostingListItem) {
-  return `${job.jobRole ?? '직무 미입력'}·${formatJobPostingSummary(job)}`;
 }
 
 function getApplicationErrorMessage(error: unknown) {
@@ -298,7 +293,7 @@ function EmployerApplicantsPage() {
           value={selectedJobId === null ? '' : String(selectedJobId)}
           options={selectableJobs.map((job) => ({
             value: String(job.jobPostingId),
-            label: formatJobOption(job),
+            label: formatJobPostingOption(job),
           }))}
           placeholder={
             isLoadingJobs ? '공고를 불러오는 중이에요' : '공고를 선택해 주세요'
@@ -347,7 +342,7 @@ function EmployerApplicantsPage() {
         className={`w-full ${
           isReviewCapacityFull && isReviewCapacityVisible ? 'mt-3' : 'mt-4'
         }`}
-        aria-label={`${selectedJob ? formatJobOption(selectedJob) : '선택 공고'} 지원자 목록`}
+        aria-label={`${selectedJob ? formatJobPostingOption(selectedJob) : '선택 공고'} 지원자 목록`}
       >
         {selectedFilter !== 'ALL' && (
           <ApplicantTableHeader isCompleted={selectedFilter === 'HIRED'} />
