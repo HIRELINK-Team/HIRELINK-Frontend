@@ -5,7 +5,6 @@ import { DocumentRecognitionReview } from './DocumentRecognitionReview';
 
 type EnrollmentCertificateReviewProps = {
   preview: EnrollmentPreviewResponse;
-  registeredAt?: string;
   onBack: () => void;
   onRetry: () => void;
   onConfirm: () => void;
@@ -15,7 +14,6 @@ type EnrollmentCertificateReviewProps = {
 
 export function EnrollmentCertificateReview({
   preview,
-  registeredAt,
   ...props
 }: EnrollmentCertificateReviewProps) {
   const { t } = useTranslation();
@@ -24,20 +22,10 @@ export function EnrollmentCertificateReview({
       documentTitle={t('my.documents.enrollment')}
       fields={[
         { label: t('my.documentFlow.school'), value: preview.universityName },
-        { label: '캠퍼스', value: preview.campusName ?? '-' },
         {
           label: t('my.documentFlow.year'),
           value: `${preview.gradeLevel}학년`,
         },
-        { label: '확인 ID', value: preview.draftId },
-        ...(registeredAt
-          ? [
-              {
-                label: '등록일',
-                value: new Date(registeredAt).toLocaleDateString('ko-KR'),
-              },
-            ]
-          : []),
       ]}
       scanIcon={scanIcon}
       {...props}

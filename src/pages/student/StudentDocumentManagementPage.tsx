@@ -1229,7 +1229,6 @@ function StudentDocumentManagementContent({
             ? { ...enrollmentPreview, ...confirmedEnrollment }
             : enrollmentPreview
         }
-        registeredAt={confirmedEnrollment?.registeredAt}
         isConfirming={isEnrollmentConfirming}
         errorMessage={enrollmentConfirmError}
         onBack={() => setView('enrollment-camera')}
