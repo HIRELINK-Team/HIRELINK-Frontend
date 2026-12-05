@@ -66,6 +66,7 @@ const DEMO_WORKPLACE_DETAIL: WorkplaceDetailResponse = {
 const DEMO_JOB_DETAILS: Record<number, JobPostingDetailResponse> = {
   [DEMO_RECRUITING_JOB_ID]: {
     jobPostingId: DEMO_RECRUITING_JOB_ID,
+    defaultImageNumber: null,
     title: '바리스타 채용',
     status: 'RECRUITING',
     workplaceId: DEMO_WORKPLACE_ID,
@@ -93,6 +94,7 @@ const DEMO_JOB_DETAILS: Record<number, JobPostingDetailResponse> = {
   },
   [DEMO_CLOSED_JOB_ID]: {
     jobPostingId: DEMO_CLOSED_JOB_ID,
+    defaultImageNumber: null,
     title: '홀 서버 채용',
     status: 'CLOSED',
     workplaceId: DEMO_WORKPLACE_ID,
@@ -122,6 +124,7 @@ const DEMO_JOB_DETAILS: Record<number, JobPostingDetailResponse> = {
 function toJobListItem(detail: JobPostingDetailResponse): JobPostingListItem {
   return {
     jobPostingId: detail.jobPostingId,
+    defaultImageNumber: detail.defaultImageNumber,
     workplaceId: detail.workplaceId,
     workplaceName: detail.workplaceName,
     jobRole: detail.jobRole,

@@ -18,6 +18,7 @@ export interface JobPostingWorkTime {
 
 export interface JobPostingListItem {
   jobPostingId: number;
+  defaultImageNumber: number | null;
   workplaceId: number;
   workplaceName: string;
   jobRole: string | null;
@@ -40,6 +41,7 @@ export interface JobPostingListQuery {
 
 export interface JobPostingDetailResponse {
   jobPostingId: number;
+  defaultImageNumber: number | null;
   title: string | null;
   status: JobPostingStatus;
   workplaceId: number;

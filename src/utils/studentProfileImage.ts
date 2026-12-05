@@ -58,15 +58,7 @@ export function getStudentProfileImage(
 }
 
 export function getJobPostingImage(
-  jobPostingId: number | null | undefined,
+  defaultImageNumber: number | null,
 ): string | null {
-  if (
-    typeof jobPostingId !== 'number' ||
-    !Number.isSafeInteger(jobPostingId) ||
-    jobPostingId <= 0
-  ) {
-    return null;
-  }
-
-  return getStudentProfileImage(((jobPostingId - 1) % 20) + 1);
+  return getStudentProfileImage(defaultImageNumber);
 }
