@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import type { JobPostingListItem } from '../../types/jobPosting';
 import type { EmployerApplicationListResponse } from '../../types/application';
 import {
   formatJobPostingSummary,
   getSeoulTodayIsoDate,
 } from '../../utils/jobPosting';
+import { getStudentProfileImage } from '../../utils/studentProfileImage';
 
 interface EmployerJobCardProps {
   job: JobPostingListItem;
@@ -32,6 +34,14 @@ function EmployerJobCard({
   onClose,
   onViewDetail,
 }: EmployerJobCardProps) {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const imageNumber =
+    typeof job.workplaceId === 'number' &&
+    Number.isSafeInteger(job.workplaceId) &&
+    job.workplaceId > 0
+      ? ((job.workplaceId - 1) % 20) + 1
+      : null;
+  const workplaceImage = getStudentProfileImage(imageNumber);
   const isRecruiting = job.status === 'RECRUITING';
   const isDraft = job.status === 'DRAFT';
   const capacity = applicationList?.capacity ?? 0;
@@ -46,10 +56,19 @@ function EmployerJobCard({
   return (
     <article className="flex min-h-24 items-center justify-between gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-4 shadow-[0_2px_4px_rgba(23,23,25,0.1),0_1px_1px_rgba(23,23,25,0.06)]">
       <div className="flex min-w-0 items-center gap-5">
-        <div
-          aria-hidden="true"
-          className="size-12 shrink-0 rounded-full bg-[#e6e8e9]"
-        />
+        {workplaceImage && failedImage !== workplaceImage ? (
+          <img
+            src={workplaceImage}
+            alt=""
+            className="size-12 shrink-0 rounded-full bg-[#e6e8e9] object-cover"
+            onError={() => setFailedImage(workplaceImage)}
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="size-12 shrink-0 rounded-full bg-[#e6e8e9]"
+          />
+        )}
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
