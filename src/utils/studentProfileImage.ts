@@ -57,16 +57,16 @@ export function getStudentProfileImage(
   return STUDENT_PROFILE_IMAGES[profileImageNumber] ?? null;
 }
 
-export function getWorkplaceProfileImage(
-  workplaceId: number | null | undefined,
+export function getJobPostingImage(
+  jobPostingId: number | null | undefined,
 ): string | null {
   if (
-    typeof workplaceId !== 'number' ||
-    !Number.isSafeInteger(workplaceId) ||
-    workplaceId <= 0
+    typeof jobPostingId !== 'number' ||
+    !Number.isSafeInteger(jobPostingId) ||
+    jobPostingId <= 0
   ) {
     return null;
   }
 
-  return getStudentProfileImage(((workplaceId - 1) % 20) + 1);
+  return getStudentProfileImage(((jobPostingId - 1) % 20) + 1);
 }
