@@ -79,6 +79,21 @@
       "failed": "Could not load work eligibility analysis. Please try again."
     }
   },
+  "employerWithdrawal": {
+    "demoNotice": "Demo mode does not send real withdrawal requests. To withdraw, turn off demo mode and sign in with your employer account.",
+    "login": "Sign in again as an employer",
+    "recoveryConfirmation": "Withdrawal ends all login sessions. You can recover your account by signing in again with the same social account before 30 days have elapsed.",
+    "immediateConfirmation": "Without 30-day retention consent, your account cannot be recovered after withdrawal. Personal data cleanup begins and all login sessions end.",
+    "errors": {
+      "reauth": "Please sign in again with the social account you registered before withdrawing.",
+      "legacyDocuments": "Existing business documents must be cleaned up before withdrawal. Please contact the developers.",
+      "unavailable": "Employer withdrawal has not been enabled on the server yet. Please contact the developers.",
+      "invalid": "Please check your required consent and withdrawal reasons. Other reasons must contain 1–100 characters and cannot be blank.",
+      "unauthorized": "Your login could not be verified. Please sign in again with your employer account.",
+      "forbidden": "Only employer accounts can use this withdrawal flow. Please check your account type.",
+      "failed": "Could not process your withdrawal. Please try again shortly."
+    }
+  },
   "studentLogout": {"pending": "Logging out...", "error": "Could not log out. Please try again."},
   "workLocation": {
     "selectAddressResult": "Please select an address from the search results.",

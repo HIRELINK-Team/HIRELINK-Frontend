@@ -1,5 +1,12 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import faqChevronDown from '../../assets/employer/faq-chevron-down.svg';
@@ -7,7 +14,7 @@ import faqChevronUp from '../../assets/employer/faq-chevron-up.svg';
 import { invalidateAuthSession } from '../../api/accessToken';
 import { createDeveloperInquiry } from '../../api/developerInquiries';
 import { withdrawEmployer } from '../../api/employers';
-import { getApiErrorResponse } from '../../api/errors';
+import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { useEmployerProfile } from '../../hooks/useEmployerProfile';
 import { useEmployerDashboard } from '../../hooks/useEmployerDashboard';
@@ -219,6 +226,7 @@ export function EmployerFaqPage() {
 }
 
 export function EmployerWithdrawalPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { data, isLoading, loadError } = useEmployerDashboard();
   const [selected, setSelected] = useState<EmployerWithdrawalReason[]>([]);
@@ -228,18 +236,23 @@ export function EmployerWithdrawalPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const pending = useRef(false);
   const canWithdraw =
     agreed &&
     selected.length > 0 &&
-    (!selected.includes('OTHER') || other.trim().length > 0);
+    (!selected.includes('OTHER') ||
+      (other.trim().length > 0 && other.trim().length <= 100));
   const handleWithdraw = async () => {
-    if (isSubmitting || !canWithdraw) return;
+    if (pending.current || !canWithdraw) return;
     if (IS_DEMO_MODE) {
-      setSubmitError('데모 모드에서는 실제 계정을 탈퇴하지 않아요.');
+      setSubmitError(t('employerWithdrawal.demoNotice'));
       return;
     }
+    pending.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
+    setNeedsLogin(false);
     try {
       await withdrawEmployer({
         confirmed: agreed,
@@ -252,11 +265,30 @@ export function EmployerWithdrawalPage() {
       navigate('/', { replace: true });
     } catch (error: unknown) {
       // 운영 비활성화(503), 재인증/기존 서류 정리 필요(409) 등을 성공으로 처리하지 않는다.
+      const apiError = getApiErrorResponse(error);
+      const status = getApiErrorStatus(error);
+      const key =
+        apiError?.code === 'SOCIAL_REAUTH_REQUIRED'
+          ? 'reauth'
+          : apiError?.code === 'LEGACY_BUSINESS_DOCUMENT_CLEANUP_REQUIRED'
+            ? 'legacyDocuments'
+            : apiError?.code === 'WITHDRAWAL_NOT_CONFIGURED'
+              ? 'unavailable'
+              : status === 400
+                ? 'invalid'
+                : status === 401
+                  ? 'unauthorized'
+                  : status === 403
+                    ? 'forbidden'
+                    : null;
+      setNeedsLogin(key === 'reauth' || key === 'unauthorized');
       setSubmitError(
-        getApiErrorResponse(error)?.message ??
-          '탈퇴 신청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        key
+          ? t(`employerWithdrawal.errors.${key}`)
+          : (apiError?.message ?? t('employerWithdrawal.errors.failed')),
       );
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
   };
@@ -314,6 +346,7 @@ export function EmployerWithdrawalPage() {
             <div key={reason}>
               <label className="flex items-center gap-3 text-base">
                 <AgreementCheckbox
+                  disabled={isSubmitting}
                   checked={selected.includes(reason)}
                   onChange={(checked) =>
                     setSelected((current) =>
@@ -329,6 +362,7 @@ export function EmployerWithdrawalPage() {
                 <div className="ml-8 mt-3">
                   <textarea
                     className={`${input} h-24 py-3`}
+                    disabled={isSubmitting}
                     maxLength={100}
                     value={other}
                     onChange={(event) => setOther(event.target.value)}
@@ -347,28 +381,28 @@ export function EmployerWithdrawalPage() {
         <h2 className="mb-3 text-lg font-medium">탈퇴 동의</h2>
         <div className={`${card} space-y-4`}>
           <label className="flex items-center gap-3">
-            <AgreementCheckbox checked={agreed} onChange={setAgreed} />
+            <AgreementCheckbox
+              checked={agreed}
+              onChange={setAgreed}
+              disabled={isSubmitting}
+            />
             [필수] 회원 탈퇴 유의사항을 확인하였으며 동의합니다.
           </label>
           <label className="flex items-center gap-3">
-            <AgreementCheckbox checked={recovery} onChange={setRecovery} />
+            <AgreementCheckbox
+              checked={recovery}
+              onChange={setRecovery}
+              disabled={isSubmitting}
+            />
             [선택] 계정 복구를 위한 30일간의 개인정보 보관에 동의합니다.
           </label>
         </div>
       </section>
-      <div className="mt-6">
-        <Field label="비밀번호 확인">
-          <input
-            type="password"
-            disabled
-            placeholder="현재 탈퇴 API는 비밀번호 확인을 지원하지 않아요"
-            className={`${input} bg-[#f3f4f4]`}
-          />
-        </Field>
-        <p className="mt-2 text-sm text-[#707577]">
-          재인증이나 추가 확인이 필요한 경우 서버 안내를 확인해 주세요.
+      {IS_DEMO_MODE && (
+        <p role="note" className="mt-6 text-sm text-[#707577]">
+          {t('employerWithdrawal.demoNotice')}
         </p>
-      </div>
+      )}
       <div className="mt-6 flex justify-end gap-2">
         <button
           type="button"
@@ -384,6 +418,7 @@ export function EmployerWithdrawalPage() {
           disabled={!canWithdraw || isSubmitting}
           onClick={() => {
             setSubmitError(null);
+            setNeedsLogin(false);
             setShowConfirm(true);
           }}
         >
@@ -400,16 +435,29 @@ export function EmployerWithdrawalPage() {
           onCancel={() => {
             setShowConfirm(false);
             setSubmitError(null);
+            setNeedsLogin(false);
           }}
           onConfirm={() => void handleWithdraw()}
         >
           <p className="mt-3 text-sm text-[#707577]">
-            탈퇴하면 계정과 개인정보가 삭제될 수 있어요.
+            {t(
+              recovery
+                ? 'employerWithdrawal.recoveryConfirmation'
+                : 'employerWithdrawal.immediateConfirmation',
+            )}
           </p>
           {submitError && (
             <p role="alert" className="mt-3 text-sm text-red-600">
               {submitError}
             </p>
+          )}
+          {needsLogin && (
+            <Link
+              to="/employer/entry"
+              className="mt-3 inline-block text-sm text-[#007a63] underline"
+            >
+              {t('employerWithdrawal.login')}
+            </Link>
           )}
         </ConfirmModal>
       )}

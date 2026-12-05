@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { EMPLOYER_TERM_CONTENT } from '../../data/employerTerms';
 import { EMPLOYER_TERM_BOXES } from '../../data/employerTermBoxes';
 
@@ -67,9 +68,7 @@ export function EmployerTermContent({ termId }: { termId: string }) {
 export function EmployerTermsPage() {
   return (
     <div className="mx-auto w-full max-w-[640px] pt-[45px] pb-16">
-      <h1 className="text-[28px] font-semibold text-[#1d1f20]">
-        약관 및 개인정보
-      </h1>
+      <EmployerTermsHeader title="약관 및 개인정보" />
       <h2 className="mt-10 text-sm text-[#707577]">약관 및 정책</h2>
       <div className="mt-3 overflow-hidden rounded-xl border border-[#e6e8e9] bg-white">
         {EMPLOYER_TERMS.map((term) => (
@@ -92,14 +91,29 @@ export function EmployerTermsPage() {
   );
 }
 
+function EmployerTermsHeader({ title }: { title: string }) {
+  const { t } = useTranslation();
+  return (
+    <header className="flex items-center justify-between gap-6">
+      <h1 className="min-w-0 text-[28px] leading-[1.25] font-semibold text-[#1d1f20]">
+        {title}
+      </h1>
+      <Link
+        to="/employer/settings"
+        className="flex h-12 w-40 shrink-0 items-center justify-center rounded-xl bg-[#00b894] text-base leading-[1.25] font-medium tracking-[-0.32px] text-white transition-colors hover:bg-[#00a886] active:bg-[#00997a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007a63]"
+      >
+        {t('common.back')}
+      </Link>
+    </header>
+  );
+}
+
 export function EmployerTermDetailPage() {
   const { termId } = useParams();
   const term = EMPLOYER_TERMS.find((item) => item.id === termId);
   return (
     <div className="mx-auto w-full max-w-[640px] pt-[45px] pb-16">
-      <h1 className="text-[28px] font-semibold text-[#1d1f20]">
-        {term?.label ?? '약관을 찾을 수 없어요'}
-      </h1>
+      <EmployerTermsHeader title={term?.label ?? '약관을 찾을 수 없어요'} />
       <section className="mt-8 rounded-xl border border-[#e6e8e9] bg-white p-8">
         {term ? (
           <EmployerTermContent termId={term.id} />
