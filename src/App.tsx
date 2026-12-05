@@ -38,11 +38,7 @@ import {
 import {
   clearTemporaryOnboardingDemo,
   hasTemporaryOnboardingDemo,
-  isTemporaryOnboardingDemoAvailable,
-  isTemporaryRegistrationDemoResponse,
   markTemporaryOnboardingDemo,
-  prepareTemporaryOnboardingDemo,
-  type TemporaryRegistrationDemoResponse,
 } from './api/temporaryOnboardingDemo';
 import { completeStudentOnboarding } from './api/student/onboarding';
 import { getMyStudentApplications } from './api/student/applications';
@@ -1010,35 +1006,9 @@ function StudentTermsAgreementRoute() {
             if (!isActive.current) return;
             const savedTerms = mapStudentSocialTerms(saved.terms);
             if (!savedTerms) throw new Error('Unsupported social terms');
-            const requiresRegistration = savedTerms.some(
-              (term) =>
-                term.agreementId === 'uniqueIdentification' && term.isRequired,
-            );
-            let demoRegistration: TemporaryRegistrationDemoResponse | undefined;
-            try {
-              const isDemoAvailable = await isTemporaryOnboardingDemoAvailable();
-              if (!isActive.current) return;
-              if (isDemoAvailable) {
-                demoRegistration = await prepareTemporaryOnboardingDemo();
-              }
-              if (!isActive.current) return;
-              clearTemporaryOnboardingDemo();
-            } catch (error) {
-              if (!isActive.current) return;
-              if (getApiErrorResponse(error)?.code === 'DEMO_NOT_ALLOWED') {
-                clearTemporaryOnboardingDemo();
-              } else {
-                throw error;
-              }
-            }
+            clearTemporaryOnboardingDemo();
             navigate('/student/onboarding', {
-              state: {
-                initialStep:
-                  demoRegistration ? 'demoRegistration' : requiresRegistration
-                    ? 'socialRegistration'
-                    : 'phone',
-                demoRegistration,
-              },
+              state: { initialStep: 'socialRegistration' },
             });
             return;
           } catch (error) {
@@ -1132,17 +1102,8 @@ function StudentOnboardingRoute({
     typeof location.state === 'object' &&
     location.state !== null &&
     location.state.initialStep === 'demoRegistration';
-  const demoRegistration =
-    isDemoRegistrationStep &&
-    isTemporaryRegistrationDemoResponse(location.state.demoRegistration)
-      ? location.state.demoRegistration
-      : undefined;
-
   if (isDemoRegistrationStep && !hasStudentSocialSignup()) {
     return <Navigate replace to="/student/entry" />;
-  }
-  if (isDemoRegistrationStep && !demoRegistration) {
-    return <Navigate replace to="/student/onboarding/terms" />;
   }
   if (
     hasStudentSocialSignup() &&
@@ -1156,7 +1117,6 @@ function StudentOnboardingRoute({
     return (
       <StudentSocialRegistrationPage
         key={isDemoRegistrationStep ? 'demoRegistration' : 'socialRegistration'}
-        demoResponse={demoRegistration}
         onBack={() => navigate('/student/onboarding/terms')}
         onComplete={() =>
           navigate('/student/onboarding', {
