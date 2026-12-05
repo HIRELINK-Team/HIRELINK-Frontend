@@ -1,7 +1,9 @@
 import type { EmployerMatchDetailResponse, EmployerMatchListItem } from '../../types/match';
 import PhoneNumber from './PhoneNumber';
+import EmployerProfileImage from './EmployerProfileImage';
 import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
+import { getStudentProfileImage } from '../../utils/studentProfileImage';
 
 interface EmployerHiredStudentRowProps {
   match: EmployerMatchListItem;
@@ -13,15 +15,14 @@ interface EmployerHiredStudentRowProps {
 }
 
 function ProfileImage({ match }: { match: EmployerMatchListItem }) {
-  const profileImageUrl = match.student?.profileImageUrl;
-  return profileImageUrl ? (
-    <img
-      src={profileImageUrl}
-      alt=""
-      className="size-12 rounded-full bg-[#e1e2e4] object-cover"
+  return (
+    <EmployerProfileImage
+      src={
+        match.studentDataMasked
+          ? null
+          : getStudentProfileImage(match.student?.profileImageNumber ?? null)
+      }
     />
-  ) : (
-    <div aria-hidden="true" className="size-12 rounded-full bg-[#e1e2e4]" />
   );
 }
 

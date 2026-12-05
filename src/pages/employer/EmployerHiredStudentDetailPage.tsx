@@ -6,6 +6,7 @@ import EmployerWorkingConditionsAnalysis from '../../components/employer/Employe
 import PhoneNumber from '../../components/employer/PhoneNumber';
 import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
 import EmployerHiredStudentDocuments from '../../components/employer/EmployerHiredStudentDocuments';
+import EmployerProfileImage from '../../components/employer/EmployerProfileImage';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
@@ -14,6 +15,7 @@ import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import type { WorkingConditions } from '../../types/studentWorkingConditions';
 import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
+import { getStudentProfileImage } from '../../utils/studentProfileImage';
 import analysisLockOpen from '../../assets/employer/analysis-lock-open.svg';
 import analysisLockClosed from '../../assets/employer/analysis-lock-closed.svg';
 
@@ -294,8 +296,9 @@ function EmployerHiredStudentDetailPage() {
 
   const studentName =
     detail.student?.name ?? detail.contact?.name ?? '유학생 정보 없음';
-  const profileImageUrl =
-    detail.student?.profileImageUrl ?? application?.applicant?.profileImageUrl;
+  const profileImage = detail.studentDataMasked
+    ? null
+    : getStudentProfileImage(detail.student?.profileImageNumber ?? null);
   const nationality =
     detail.student?.nationality ?? application?.applicant?.nationality ?? '-';
   const jobSummary = `${detail.jobTitle} · ${formatWage(
@@ -315,18 +318,10 @@ function EmployerHiredStudentDetailPage() {
       </header>
 
       <section className="mt-[31px] grid min-h-[146px] items-center gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-6 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)] md:grid-cols-[75px_minmax(0,1fr)] lg:grid-cols-[75px_minmax(0,1fr)_220px] lg:pl-8">
-        {profileImageUrl ? (
-          <img
-            src={profileImageUrl}
-            alt=""
-            className="size-[75px] rounded-full bg-[#f3f4f4] object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="size-[75px] rounded-full bg-[#f3f4f4]"
-          />
-        )}
+        <EmployerProfileImage
+          src={profileImage}
+          className="size-[75px] rounded-full bg-[#f3f4f4]"
+        />
 
         <div className="min-w-0">
           <h2 className="text-[22px] leading-[1.25] font-medium text-[#1d1f20]">

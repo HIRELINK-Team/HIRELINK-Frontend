@@ -11,6 +11,7 @@ import ConfirmModal from '../../components/common/ConfirmModal';
 import CountdownTimer from '../../components/common/CountdownTimer';
 import AgreementCheckbox from '../../components/common/AgreementCheckbox';
 import Toast from '../../components/common/Toast';
+import EmployerProfileImage from '../../components/employer/EmployerProfileImage';
 import ApplicantActionModal, {
   type ApplicantAction,
 } from '../../components/employer/ApplicantActionModal';
@@ -21,6 +22,7 @@ import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import type { EmployerDashboardApplication } from '../../types/employerDashboard';
 import type { JobPostingListItem } from '../../types/jobPosting';
 import { formatJobPostingSummary } from '../../utils/jobPosting';
+import { getWorkplaceProfileImage } from '../../utils/studentProfileImage';
 
 type DashboardView = 'openJobs' | 'reviewing' | 'pending';
 
@@ -144,9 +146,8 @@ function JobList({
             className="flex h-24 items-center justify-between gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 shadow-[0_2px_4px_rgba(23,23,25,0.1)]"
           >
             <div className="flex min-w-0 items-center gap-[22px]">
-              <div
-                aria-hidden="true"
-                className="size-12 rounded-full bg-[#e1e2e4]"
+              <EmployerProfileImage
+                src={getWorkplaceProfileImage(job.workplaceId)}
               />
               <div className="min-w-0">
                 <div className="flex items-start gap-2">
