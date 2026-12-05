@@ -10,6 +10,7 @@ export interface EmployerApplicationListItem {
   status: EmployerApplicationStatus;
   studentDataMasked?: boolean;
   applicantName: string | null;
+  profileImageNumber: number | null;
   profileImageUrl: string | null;
   nationality: string | null;
   visaType: string | null;
