@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import EmployerWorkingConditionsAnalysis from '../../components/employer/EmployerWorkingConditionsAnalysis';
 import PhoneNumber from '../../components/employer/PhoneNumber';
 import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
+import EmployerHiredStudentDocuments from '../../components/employer/EmployerHiredStudentDocuments';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
-import {
-  getEmployerStudentDocument,
-  type EmployerStudentDocumentKind,
-} from '../../api/employerStudentDocuments';
+import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import type { EmployerApplicationDetailResponse } from '../../types/application';
+import type { WorkingConditions } from '../../types/studentWorkingConditions';
 import {
   formatApplicationDate,
   formatApplicationWorkTimes,
@@ -21,14 +22,18 @@ import { formatWage } from '../../utils/jobPosting';
 
 type DetailTab = 'QUALIFICATION' | 'WORK_ELIGIBILITY_ANALYSIS';
 
-const CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS = false;
-const ORIGINAL_DOCUMENTS: {
-  kind: EmployerStudentDocumentKind;
-  name: string;
-}[] = [
-  { kind: 'enrollment', name: '재학증명서' },
-  { kind: 'transcript', name: '성적증명서' },
-  { kind: 'topik', name: 'TOPIK 성적증명서' },
+type AnalysisState =
+  | { matchId: number; status: 'loading' }
+  | { matchId: number; status: 'success'; conditions: WorkingConditions }
+  | { matchId: number; status: 'error'; message: string; canRetry: boolean };
+
+const ANALYSIS_ERROR_CODES = [
+  'ACTIVE_BADGE_REQUIRED',
+  'FORBIDDEN',
+  'WITHDRAWN_ACCOUNT',
+  'EMPLOYMENT_MATCH_NOT_FOUND',
+  'WORKING_CONDITIONS_DATA_INCOMPLETE',
+  'ACCREDITED_UNIVERSITY_LIST_UNAVAILABLE',
 ];
 const DEMO_DOCUMENTS = [
   {
@@ -107,11 +112,13 @@ function QualificationCard({
   errorMessage,
   isLoading,
   onOpenAnalysis,
+  isAnalysisLoading,
 }: {
   application: EmployerApplicationDetailResponse | undefined;
   errorMessage: string | null;
   isLoading: boolean;
   onOpenAnalysis: () => void;
+  isAnalysisLoading: boolean;
 }) {
   if (isLoading) {
     return (
@@ -161,6 +168,8 @@ function QualificationCard({
         <button
           type="button"
           onClick={onOpenAnalysis}
+          disabled={isAnalysisLoading}
+          aria-busy={isAnalysisLoading}
           className="justify-self-start rounded-sm text-sm font-medium text-[#007a63] underline-offset-2 transition-colors hover:text-[#006653] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894]"
         >
           분석 보기 &gt;
@@ -170,43 +179,8 @@ function QualificationCard({
   );
 }
 
-function DocumentsEmptyCard({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className="flex h-full min-h-[271px] flex-col items-center justify-center gap-4 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-8 text-center shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-      <p className="text-sm leading-6 text-[#70737c]">
-        등록된 증빙 서류 정보를 확인할 수 없습니다.
-      </p>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="rounded-lg border border-[rgba(112,115,124,0.32)] px-4 py-2 text-sm font-medium text-[#171719] hover:bg-[#f4f4f5]"
-      >
-        서류 확인
-      </button>
-    </div>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 18 18"
-      className="size-[18px] shrink-0"
-      fill="none"
-    >
-      <path
-        d="M5.25 8.25V5.625a3.75 3.75 0 0 1 7.5 0V6.75M4.5 8.25h9a1.5 1.5 0 0 1 1.5 1.5v5.25H3V9.75a1.5 1.5 0 0 1 1.5-1.5Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function EmployerHiredStudentDetailPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { matchId } = useParams();
   const { matchDetails, loadMatchDetail } = useEmployerMatches();
@@ -227,98 +201,114 @@ function EmployerHiredStudentDetailPage() {
     message: string;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('QUALIFICATION');
-  const [isAnalysisUnavailableModalOpen, setIsAnalysisUnavailableModalOpen] =
-    useState(false);
-  const [isDocumentsUnavailableModalOpen, setIsDocumentsUnavailableModalOpen] =
-    useState(false);
-  const [documentFiles, setDocumentFiles] = useState<
-    {
-      kind: EmployerStudentDocumentKind;
-      name: string;
-      url: string;
-      mimeType: string;
-    }[]
-  >([]);
-  const [documentErrors, setDocumentErrors] = useState<string[]>([]);
-  const [isDocumentsLoading, setIsDocumentsLoading] = useState(false);
-  const documentRequestRef = useRef(0);
-  const documentUrlsRef = useRef<string[]>([]);
+  const [analysisState, setAnalysisState] = useState<AnalysisState | null>(
+    null,
+  );
+  if (analysisState && analysisState.matchId !== numericMatchId) {
+    // Do not retain another match's analysis when the route changes.
+    setAnalysisState(null);
+  }
+  const analysisRequestRef = useRef({ id: 0, inFlight: false });
+  const currentAnalysis =
+    analysisState?.matchId === numericMatchId ? analysisState : null;
+  const isAnalysisLoading = currentAnalysis?.status === 'loading';
+  const analysisConditions =
+    currentAnalysis?.status === 'success' ? currentAnalysis.conditions : null;
+  const analysisError =
+    currentAnalysis?.status === 'error' ? currentAnalysis : null;
+  const visibleTab = analysisConditions ? activeTab : 'QUALIFICATION';
   const applicationLoadError =
     applicationLoadFailure &&
     applicationLoadFailure.applicationId === applicationId
       ? applicationLoadFailure.message
       : null;
 
-  const handleOpenAnalysis = () => {
-    if (CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS) {
-      setActiveTab('WORK_ELIGIBILITY_ANALYSIS');
-      return;
-    }
-
-    setIsAnalysisUnavailableModalOpen(true);
-  };
-
-  const handleCloseDocuments = () => {
-    documentRequestRef.current += 1;
-    documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    documentUrlsRef.current = [];
-    setDocumentFiles([]);
-    setIsDocumentsLoading(false);
-    setIsDocumentsUnavailableModalOpen(false);
-  };
-
-  const handleOpenDocuments = async () => {
-    if (isDocumentsLoading) return;
-    setIsDocumentsUnavailableModalOpen(true);
-    setDocumentErrors([]);
+  const handleOpenAnalysis = async () => {
     if (
-      IS_DEMO_MODE ||
+      analysisRequestRef.current.inFlight ||
+      visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'
+    )
+      return;
+    if (
+      !isValidMatchId ||
       !detail ||
-      detail.studentDataMasked ||
-      !isValidMatchId
+      !Number.isSafeInteger(detail.matchId) ||
+      detail.matchId <= 0 ||
+      detail.matchId !== numericMatchId
     ) {
-      setDocumentErrors(['현재 확인할 수 있는 서류 파일 정보가 없습니다.']);
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'error',
+        message: '올바른 채용 완료 번호가 아니에요.',
+        canRetry: false,
+      });
       return;
     }
-    const request = ++documentRequestRef.current;
-    setIsDocumentsLoading(true);
-    const results = await Promise.allSettled(
-      ORIGINAL_DOCUMENTS.map(({ kind }) =>
-        getEmployerStudentDocument(detail.matchId, kind),
-      ),
-    );
-    if (documentRequestRef.current !== request) return;
+    if (IS_DEMO_MODE) {
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'error',
+        message: t('employerWorkingConditions.demoUnavailable'),
+        canRetry: false,
+      });
+      return;
+    }
 
-    const files: typeof documentFiles = [];
-    const errors: string[] = [];
-    results.forEach((result, index) => {
-      const document = ORIGINAL_DOCUMENTS[index];
-      if (result.status === 'fulfilled') {
-        const url = URL.createObjectURL(result.value);
-        documentUrlsRef.current.push(url);
-        files.push({ ...document, url, mimeType: result.value.type });
-      } else {
-        const message =
-          getApiErrorResponse(result.reason)?.message ??
-          (result.reason instanceof Error
-            ? result.reason.message
-            : '서류를 불러오지 못했어요.');
-        errors.push(`${document.name}: ${message}`);
+    const request = ++analysisRequestRef.current.id;
+    analysisRequestRef.current.inFlight = true;
+    setAnalysisState({ matchId: numericMatchId, status: 'loading' });
+    try {
+      const conditions = await getEmployerWorkingConditions(detail.matchId);
+      if (analysisRequestRef.current.id !== request) return;
+      if (!conditions.basicInformation) {
+        throw new Error('Invalid working conditions response');
       }
-    });
-    setDocumentFiles(files);
-    setDocumentErrors(errors);
-    setIsDocumentsLoading(false);
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'success',
+        conditions,
+      });
+      setActiveTab('WORK_ELIGIBILITY_ANALYSIS');
+    } catch (error: unknown) {
+      if (analysisRequestRef.current.id !== request) return;
+      const status = getApiErrorStatus(error);
+      const apiError = getApiErrorResponse(error);
+      const isKnownCode = ANALYSIS_ERROR_CODES.includes(apiError?.code ?? '');
+      setAnalysisState({
+        matchId: numericMatchId,
+        status: 'error',
+        message:
+          status === 400 || status === 401
+            ? getMatchErrorMessage(error)
+            : isKnownCode
+              ? t(`employerWorkingConditions.errors.${apiError?.code}`)
+              : (apiError?.message ??
+                t('employerWorkingConditions.errors.failed')),
+        canRetry:
+          status === 400 || status === 401
+            ? false
+            : isKnownCode
+              ? apiError?.code === 'ACCREDITED_UNIVERSITY_LIST_UNAVAILABLE'
+              : !status || status === 429 || status >= 500,
+      });
+    } finally {
+      if (analysisRequestRef.current.id === request) {
+        analysisRequestRef.current.inFlight = false;
+      }
+    }
+  };
+
+  const handleShowQualification = () => {
+    if (analysisRequestRef.current.inFlight) return;
+    setAnalysisState(null);
+    setActiveTab('QUALIFICATION');
   };
 
   useEffect(() => {
-    setIsDocumentsUnavailableModalOpen(false);
-    setDocumentFiles([]);
-    setIsDocumentsLoading(false);
+    const requestState = analysisRequestRef.current;
     return () => {
-      documentRequestRef.current += 1;
-      documentUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      documentUrlsRef.current = [];
+      requestState.id += 1;
+      requestState.inFlight = false;
     };
   }, [numericMatchId]);
 
@@ -470,10 +460,11 @@ function EmployerHiredStudentDetailPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'QUALIFICATION'}
-          onClick={() => setActiveTab('QUALIFICATION')}
+          aria-selected={visibleTab === 'QUALIFICATION'}
+          onClick={handleShowQualification}
+          disabled={isAnalysisLoading}
           className={`px-3 pb-2 text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
-            activeTab === 'QUALIFICATION'
+            visibleTab === 'QUALIFICATION'
               ? 'border-b-2 border-[#00b894] font-semibold text-[#171719]'
               : 'text-[#8b95a1]'
           }`}
@@ -483,21 +474,31 @@ function EmployerHiredStudentDetailPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'WORK_ELIGIBILITY_ANALYSIS'}
-          aria-haspopup="dialog"
-          onClick={handleOpenAnalysis}
+          aria-selected={visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'}
+          aria-busy={isAnalysisLoading}
+          disabled={isAnalysisLoading}
+          onClick={() => void handleOpenAnalysis()}
           className={`flex items-center gap-1 px-3 pb-2 text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
-            activeTab === 'WORK_ELIGIBILITY_ANALYSIS'
+            visibleTab === 'WORK_ELIGIBILITY_ANALYSIS'
               ? 'border-b-2 border-[#00b894] font-semibold text-[#171719]'
-              : 'text-[#b0b5bd] hover:text-[#8b95a1]'
+              : 'text-[#8b95a1] hover:text-[#70737c]'
           }`}
         >
           <span>근로자격 확인 분석</span>
-          {!CAN_OPEN_WORK_ELIGIBILITY_ANALYSIS && <LockIcon />}
         </button>
       </div>
 
-      {activeTab === 'QUALIFICATION' && (
+      {isAnalysisLoading && (
+        <p role="status" className="mt-4 text-sm text-[#70737c]">
+          {t('employerWorkingConditions.loading')}
+        </p>
+      )}
+
+      {visibleTab === 'WORK_ELIGIBILITY_ANALYSIS' && analysisConditions && (
+        <EmployerWorkingConditionsAnalysis conditions={analysisConditions} />
+      )}
+
+      {visibleTab === 'QUALIFICATION' && (
         <div className="mt-6 grid items-stretch gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
           <section className="flex h-full min-w-0 flex-col">
             <h3 className="text-xl font-semibold text-[#171719]">자격 정보</h3>
@@ -506,88 +507,64 @@ function EmployerHiredStudentDetailPage() {
                 application={application}
                 errorMessage={applicationLoadError}
                 isLoading={isQualificationLoading}
-                onOpenAnalysis={handleOpenAnalysis}
+                onOpenAnalysis={() => void handleOpenAnalysis()}
+                isAnalysisLoading={isAnalysisLoading}
               />
             </div>
           </section>
 
           <section className="flex h-full min-w-0 flex-col">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-semibold text-[#171719]">
-                증빙 서류 상태
-              </h3>
-              {IS_DEMO_MODE && (
-                <span className="text-sm text-[#70737c]">
-                  4개 중 4개 등록 · 데모
-                </span>
-              )}
-            </div>
-            <div className="mt-2 min-w-0 flex-1">
-              {IS_DEMO_MODE ? (
-                <div className="h-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
-                  <ApplicantDocumentList documents={DEMO_DOCUMENTS} spacious />
+            {IS_DEMO_MODE ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xl font-semibold text-[#171719]">
+                    증빙 서류 상태
+                  </h3>
+                  <span className="text-sm text-[#70737c]">
+                    4개 중 4개 등록 · 데모
+                  </span>
                 </div>
-              ) : (
-                <DocumentsEmptyCard onOpen={() => void handleOpenDocuments()} />
-              )}
-            </div>
+                <div className="mt-2 min-w-0 flex-1">
+                  <div className="h-full rounded-xl border border-[rgba(112,115,124,0.16)] bg-white p-5 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)]">
+                    <ApplicantDocumentList
+                      documents={DEMO_DOCUMENTS}
+                      spacious
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <EmployerHiredStudentDocuments
+                key={detail.matchId}
+                matchId={detail.matchId}
+              />
+            )}
           </section>
         </div>
       )}
 
-      {isAnalysisUnavailableModalOpen && (
+      {analysisError && (
         <ConfirmModal
-          title="근로자격 분석을 확인할 수 없어요"
-          confirmLabel="확인"
-          onCancel={() => setIsAnalysisUnavailableModalOpen(false)}
-          onConfirm={() => setIsAnalysisUnavailableModalOpen(false)}
-        >
-          <p className="mt-3 text-base leading-6 text-[#70737c]">
-            근로자격 분석 결과가 제공되지 않아 현재 확인할 수 없습니다.
-          </p>
-        </ConfirmModal>
-      )}
-      {isDocumentsUnavailableModalOpen && (
-        <ConfirmModal
-          title={
-            isDocumentsLoading || documentFiles.length
-              ? '증빙 서류 확인'
-              : '서류를 확인할 수 없어요'
+          title={t('employerWorkingConditions.errorTitle')}
+          cancelLabel={
+            analysisError.canRetry
+              ? t('employerWorkingConditions.close')
+              : undefined
           }
-          confirmLabel="확인"
-          onCancel={handleCloseDocuments}
-          onConfirm={handleCloseDocuments}
+          confirmLabel={
+            analysisError.canRetry
+              ? t('employerWorkingConditions.retry')
+              : t('common.confirm')
+          }
+          onCancel={() => setAnalysisState(null)}
+          onConfirm={() => {
+            if (analysisError.canRetry) void handleOpenAnalysis();
+            else setAnalysisState(null);
+          }}
         >
-          <div className="mt-3 max-h-[60vh] space-y-4 overflow-y-auto">
-            {isDocumentsLoading && (
-              <p className="text-base text-[#70737c]">
-                서류를 불러오는 중이에요.
-              </p>
-            )}
-            {documentFiles.map((file) => (
-              <section key={file.kind}>
-                <h3 className="mb-2 text-base font-medium">{file.name}</h3>
-                {file.mimeType === 'application/pdf' ? (
-                  <iframe
-                    title={file.name}
-                    src={file.url}
-                    className="h-[400px] w-full border-0"
-                  />
-                ) : (
-                  <img
-                    alt={file.name}
-                    src={file.url}
-                    className="h-auto w-full"
-                  />
-                )}
-              </section>
-            ))}
-            {documentErrors.map((message) => (
-              <p key={message} role="alert" className="text-sm text-[#70737c]">
-                {message}
-              </p>
-            ))}
-          </div>
+          <p role="alert" className="mt-3 text-base leading-6 text-[#70737c]">
+            {analysisError.message}
+          </p>
         </ConfirmModal>
       )}
     </div>

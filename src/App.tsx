@@ -106,6 +106,11 @@ import {
   rememberRecommendationRefresh,
 } from './utils/studentRecommendationRefresh';
 import { getStudentMatchScore } from './utils/studentMatchScores';
+import {
+  getStayExpirationNoticeState,
+  hasResidenceExpired,
+} from './utils/studentResidence';
+import StudentStayExpirationNoticePage from './pages/student/StudentStayExpirationNoticePage';
 import { IS_DEMO_MODE } from './config/demoMode';
 import { STUDENT_BASIC_DOCUMENTS } from './mocks/studentDocuments';
 import { EmploymentPopups } from './components/student/notifications/EmploymentPopups';
@@ -147,7 +152,8 @@ import StudentDocumentManagementPage from './pages/student/StudentDocumentManage
 import type { StudentDocumentManagementView } from './pages/student/StudentDocumentManagementPage';
 import StudentHomePage from './pages/student/StudentHomePage';
 import StudentMatchingPage from './pages/student/StudentMatchingPage';
-import { hasResidenceExpired } from './utils/studentResidence';
+import i18n from './i18n';
+import { getStudentHiringRestriction, type StudentHiringRestriction } from './utils/studentHiringRestriction';
 import StudentMatchingConditionManagementPage from './pages/student/StudentMatchingConditionManagementPage';
 import StudentMyPage from './pages/student/StudentMyPage';
 import { useStudentMyDocumentStatus } from './hooks/useStudentMyDocumentStatus';
@@ -473,6 +479,8 @@ function isStudentProfileUpdateResponse(
 type StudentMatchingRouteContext = {
   isRecommendationsLoading: boolean;
   recommendationsError: boolean;
+  hiringRestriction: StudentHiringRestriction | null;
+  setHiringRestriction: (value: StudentHiringRestriction) => void;
   historyError: boolean;
   recommendations: RecommendedJob[];
   refreshRecommendations: (completedJobPostingId?: number) => Promise<boolean>;
@@ -1259,6 +1267,7 @@ function StudentOnboardingRoute({
 
 let stayNoticeRequest: {
   session: number;
+  generation: number;
   promise: Promise<StayExpirationNotice>;
 } | null = null;
 let pendingStayNotice: {
@@ -1266,8 +1275,10 @@ let pendingStayNotice: {
   notice: StayExpirationNotice;
 } | null = null;
 let completedNoticeSession: number | undefined;
+let stayNoticeGeneration = 0;
 function getStayNoticeOnce() {
   const session = getAuthSessionVersion();
+  const generation = stayNoticeGeneration;
   if (pendingStayNotice?.session === session)
     return Promise.resolve(pendingStayNotice.notice);
   pendingStayNotice = null;
@@ -1276,16 +1287,28 @@ function getStayNoticeOnce() {
   if (stayNoticeRequest?.session !== session)
     stayNoticeRequest = {
       session,
+      generation,
       promise: claimStayExpirationNotice()
         .then((notice) => {
-          if (getAuthSessionVersion() === session)
+          if (
+            getAuthSessionVersion() === session &&
+            stayNoticeGeneration === generation
+          )
             completedNoticeSession = session;
-          if (notice.show === true && getAuthSessionVersion() === session)
+          if (
+            notice.show === true &&
+            getAuthSessionVersion() === session &&
+            stayNoticeGeneration === generation
+          )
             pendingStayNotice = { session, notice };
           return notice;
         })
         .finally(() => {
-          if (stayNoticeRequest?.session === session) stayNoticeRequest = null;
+          if (
+            stayNoticeRequest?.session === session &&
+            stayNoticeRequest.generation === generation
+          )
+            stayNoticeRequest = null;
         }),
     };
   return stayNoticeRequest.promise;
@@ -1350,7 +1373,6 @@ function StudentHomeContent({ session }: { session: number }) {
     recommendations: recommendations.data,
     applications: applications.data?.applications ?? null,
   });
-  const stayExpirationDate = profile.data?.stayExpirationDate ?? null;
   const resources: Record<HomeResourceName, { status: HomeResourceStatus; retry: () => void }> = {
     profile, preferences, recommendations, applications,
   };
@@ -1360,7 +1382,7 @@ function StudentHomeContent({ session }: { session: number }) {
   const [noticeSession, setNoticeSession] = useState(getAuthSessionVersion);
 
   useEffect(() => {
-    if (IS_DEMO_MODE) return;
+    if (IS_DEMO_MODE || profile.status !== 'success' || !profile.data) return;
     let active = true;
     const session = getAuthSessionVersion();
     const unsubscribe = subscribeToAccessTokenChange(() => {
@@ -1386,7 +1408,34 @@ function StudentHomeContent({ session }: { session: number }) {
       active = false;
       unsubscribe();
     };
-  }, [noticeSession]);
+  }, [noticeSession, profile.status, profile.data]);
+
+  const handleDismissStayNotice = () => {
+    pendingStayNotice = null;
+    setStayNotice(null);
+  };
+  const noticeState = getStayExpirationNoticeState(stayNotice);
+  if (
+    noticeState &&
+    profile.status === 'success' &&
+    profile.data?.stayExpirationDate === noticeState.stayExpirationDate
+  ) {
+    return (
+      <StudentStayExpirationNoticePage
+        notice={noticeState}
+        visaCode={profile.data.visaCode}
+        onBack={handleDismissStayNotice}
+        onUpdate={() => {
+          handleDismissStayNotice();
+          navigate('/student/my/documents/alien-registration');
+        }}
+        onInquiry={() => {
+          handleDismissStayNotice();
+          navigate('/student/my/customer-center/inquiry');
+        }}
+      />
+    );
+  }
 
   const handleTabChange = (tab: StudentNavigationTab) => {
     navigate(STUDENT_TAB_ROUTES[tab]);
@@ -1399,44 +1448,11 @@ function StudentHomeContent({ session }: { session: number }) {
         homeResources={resources}
         hasApplications={applications.data !== null}
         hasProfile={profile.data !== null}
-        isResidenceExpired={hasResidenceExpired(stayExpirationDate)}
+        isResidenceExpired={hasResidenceExpired(profile.data?.stayExpirationDate)}
         onMatchingClick={() => navigate('/student/matching')}
         onResidenceUpdate={() => navigate('/student/my/documents/alien-registration')}
         onTabChange={handleTabChange}
       />
-      {stayNotice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="체류기간 만료 안내"
-            className="w-full max-w-[340px] rounded-[20px] bg-[#F5F5F5] p-6 text-center"
-          >
-            <p>{stayNotice.message || '체류기간 정보를 확인해 주세요.'}</p>
-            <button
-              type="button"
-              className="mt-4 h-12 w-full rounded-xl bg-[#00B894] text-white"
-              onClick={() => {
-                pendingStayNotice = null;
-                setStayNotice(null);
-                navigate('/student/my/documents/alien-registration');
-              }}
-            >
-              등록증 갱신
-            </button>
-            <button
-              type="button"
-              className="mt-2 h-12 w-full rounded-xl bg-[#B8EBDD]"
-              onClick={() => {
-                pendingStayNotice = null;
-                setStayNotice(null);
-              }}
-            >
-              닫기
-            </button>
-          </section>
-        </div>
-      )}
     </>
   );
 }
@@ -1458,6 +1474,7 @@ function StudentMatchingLayout() {
   const [isRecommendationsLoading, setIsRecommendationsLoading] =
     useState(true);
   const [recommendationsError, setRecommendationsError] = useState(false);
+  const [hiringRestriction, setHiringRestriction] = useState<StudentHiringRestriction | null>(null);
   const [historyError, setHistoryError] = useState(false);
   const initialRecommendationRequestRef = useRef<Promise<unknown> | null>(null);
   const recommendationRequestRef = useRef<Promise<void> | null>(null);
@@ -1627,7 +1644,12 @@ function StudentMatchingLayout() {
             jobs.some((job) => job.applicationStatus === undefined),
         );
         setRecommendationsError(false);
-      })().finally(() => {
+        setHiringRestriction(null);
+      })().catch((error: unknown) => {
+        const restriction = getStudentHiringRestriction(error);
+        if (restriction && activeRef.current && getAuthSessionVersion() === session) setHiringRestriction(restriction);
+        throw error;
+      }).finally(() => {
         if (recommendationRequestRef.current === request)
           recommendationRequestRef.current = null;
       });
@@ -1641,8 +1663,8 @@ function StudentMatchingLayout() {
     async (applications: StudentApplication[]) => {
       try {
         await loadRecommendations(undefined, applications);
-      } catch {
-        if (activeRef.current) setRecommendationsError(true);
+      } catch (error) {
+        if (activeRef.current && !getStudentHiringRestriction(error)) setRecommendationsError(true);
       }
     },
     [loadRecommendations],
@@ -1672,10 +1694,13 @@ function StudentMatchingLayout() {
               try {
                 await loadRecommendations();
                 return;
-              } catch {
+              } catch (retryError) {
+                if (getStudentHiringRestriction(retryError)) return;
                 // A 409 can also mean required matching data is incomplete.
               }
             }
+            const restriction = getStudentHiringRestriction(creationError);
+            if (restriction && isActive) { setHiringRestriction(restriction); return; }
             if (isActive) {
               setRecommendationsError(true);
               window.alert(
@@ -1687,6 +1712,7 @@ function StudentMatchingLayout() {
           return;
         }
 
+        if (getStudentHiringRestriction(error)) return;
         if (isActive) {
           setRecommendationsError(true);
           window.alert(
@@ -1721,6 +1747,8 @@ function StudentMatchingLayout() {
       await loadRecommendations(completedJobPostingId);
       return true;
     } catch (error) {
+      const restriction = getStudentHiringRestriction(error);
+      if (restriction && activeRef.current && getAuthSessionVersion() === session) { setHiringRestriction(restriction); return false; }
       window.alert(
         getApiErrorResponse(error)?.message ??
           '추천 공고를 갱신하지 못했어요. 다시 시도해 주세요.',
@@ -1749,8 +1777,10 @@ function StudentMatchingLayout() {
         await loadRecommendations();
       }
       return true;
-    } catch {
-      setRecommendationsError(true);
+    } catch (error) {
+      const restriction = getStudentHiringRestriction(error);
+      if (restriction) setHiringRestriction(restriction);
+      else setRecommendationsError(true);
       return false;
     } finally {
       setIsRecommendationsLoading(false);
@@ -1763,6 +1793,8 @@ function StudentMatchingLayout() {
         {
           isRecommendationsLoading,
           recommendationsError,
+          hiringRestriction,
+          setHiringRestriction,
           historyError,
           recommendations,
           refreshRecommendations,
@@ -1786,6 +1818,8 @@ function StudentMatchingRoute() {
   const {
     isRecommendationsLoading,
     recommendationsError,
+    hiringRestriction,
+    setHiringRestriction,
     historyError,
     recommendations,
     refreshRecommendations,
@@ -1820,6 +1854,7 @@ function StudentMatchingRoute() {
     <StudentMatchingPage
       isRecommendationsLoading={isRecommendationsLoading}
       recommendationsError={recommendationsError}
+      hiringRestriction={hiringRestriction}
       historyError={historyError}
       onRetryRecommendations={reloadRecommendations}
       isRefreshNoticeOpen={isRefreshNoticeOpen}
@@ -1860,6 +1895,8 @@ function StudentMatchingRoute() {
             recommendationId: latestRecommendationId,
           });
         } catch (error) {
+          const restriction = getStudentHiringRestriction(error);
+          if (restriction) { setHiringRestriction(restriction); return null; }
           if (axios.isAxiosError(error) && error.response?.status === 409) {
             const apiError = getApiErrorResponse(error);
             if (apiError?.code === 'APPLICATION_CAPACITY_EXCEEDED') {
@@ -1890,6 +1927,8 @@ function StudentMatchingRoute() {
             return await studentDataSource.rejectEmploymentOffer(offerId);
           }
         } catch (error) {
+          const restriction = getStudentHiringRestriction(error);
+          if (restriction && action === 'accept') { setHiringRestriction(restriction); return null; }
           window.alert(
             getApiErrorResponse(error)?.message ??
               `채용 제안 ${action === 'accept' ? '수락' : '거절'}에 실패했어요. 다시 시도해 주세요.`,
@@ -1916,6 +1955,8 @@ function StudentMatchingRoute() {
             response,
           );
         } catch (error) {
+          const restriction = getStudentHiringRestriction(error);
+          if (restriction) { setHiringRestriction(restriction); return null; }
           if (axios.isAxiosError(error) && error.response?.status === 409) {
             await refreshRecommendations();
             navigate('/student/matching');
@@ -2070,6 +2111,8 @@ function StudentApplicationsLayout() {
       return response;
     } catch (error) {
       await refreshApplications().catch(() => null);
+      const restriction = getStudentHiringRestriction(error);
+      if (restriction) { window.alert(i18n.t(`studentHiringRestriction.${restriction}`)); return null; }
       window.alert(
         getApiErrorResponse(error)?.message ??
           '채용 제안 수락에 실패했어요. 다시 시도해 주세요.',
@@ -2697,6 +2740,13 @@ function StudentDocumentFlowRoute({
       initialView={initialView}
       onDocumentComplete={(_, registeredAt) => {
         completeDocument(documentId, registeredAt);
+        if (documentId === 'alien-registration-card') {
+          homeResourceCache.delete(`${getAuthSessionVersion()}:profile`);
+          stayNoticeGeneration += 1;
+          pendingStayNotice = null;
+          stayNoticeRequest = null;
+          completedNoticeSession = undefined;
+        }
       }}
       onBadgeConfirm={() => {
         registrationView();
@@ -3241,7 +3291,8 @@ function StudentMatchingConditionRoute() {
           markMatchingConditionsRefreshed(session);
           navigate('/student/matching');
           return true;
-        } catch {
+        } catch (error) {
+          if (getStudentHiringRestriction(error)) navigate('/student/matching');
           return false;
         }
       }}
