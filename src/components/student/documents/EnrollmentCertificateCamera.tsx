@@ -16,6 +16,7 @@ export function EnrollmentCertificateCamera(
 ) {
   return (
     <DocumentCapturePage
+      documentKind="enrollment"
       captureFile
       cornersIcon={cornersIcon}
       fileIcon={fileIcon}

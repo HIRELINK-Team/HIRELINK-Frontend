@@ -1,4 +1,11 @@
 {
+  "documentRecognition": {
+    "registration": "Reading your\nResidence Card...",
+    "enrollment": "Reading your\nenrollment certificate...",
+    "transcript": "Reading your\ntranscript...",
+    "topik": "Reading your\nTOPIK certificate...",
+    "wait": "Please wait a moment"
+  },
   "employerMyPage": {
     "businessVerified": "Business verified"
   },

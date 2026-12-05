@@ -1,4 +1,11 @@
 {
+  "documentRecognition": {
+    "registration": "외국인등록증을\n읽고 있어요...",
+    "enrollment": "재학증명서를\n읽고 있어요...",
+    "transcript": "성적증명서를\n읽고 있어요...",
+    "topik": "TOPIK 성적증명서를\n읽고 있어요...",
+    "wait": "잠시만 기다려주세요"
+  },
   "employerMyPage": {
     "businessVerified": "사업자 확인 완료"
   },
