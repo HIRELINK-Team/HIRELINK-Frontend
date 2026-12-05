@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import CountdownTimer from '../common/CountdownTimer';
 import type { EmployerApplicationListItem } from '../../types/application';
 import type { EmployerMatchDetailResponse } from '../../types/match';
 import PhoneNumber from './PhoneNumber';
 import { formatApplicationDate } from '../../utils/application';
+import { getStudentProfileImage } from '../../utils/studentProfileImage';
 
 interface EmployerApplicantRowProps {
   applicant: EmployerApplicationListItem;
@@ -54,11 +56,17 @@ function ProfileImage({
 }: {
   applicant: EmployerApplicationListItem;
 }) {
-  return applicant.profileImageUrl ? (
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const profileImage = applicant.studentDataMasked
+    ? null
+    : getStudentProfileImage(applicant.profileImageNumber);
+
+  return profileImage && failedImage !== profileImage ? (
     <img
-      src={applicant.profileImageUrl}
+      src={profileImage}
       alt=""
       className="size-12 rounded-full bg-[#e1e2e4] object-cover"
+      onError={() => setFailedImage(profileImage)}
     />
   ) : (
     <div aria-hidden="true" className="size-12 rounded-full bg-[#e1e2e4]" />
