@@ -60,7 +60,7 @@ export default function StudentSocialRegistrationPage({
   const [loadingSource, setLoadingSource] = useState<
     'frontCamera' | 'backCamera' | 'pdf'
   >('frontCamera');
-  const issueDate = useRef(demoResponse?.issueDate ?? '');
+const issueDate = useRef('');
 
   useEffect(() => {
     isActive.current = true;
