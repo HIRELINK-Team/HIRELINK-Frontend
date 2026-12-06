@@ -7,6 +7,7 @@ import PhoneNumber from '../../components/employer/PhoneNumber';
 import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
 import EmployerHiredStudentDocuments from '../../components/employer/EmployerHiredStudentDocuments';
 import EmployerProfileImage from '../../components/employer/EmployerProfileImage';
+import EmployerAppliedJobSummary from '../../components/employer/EmployerAppliedJobSummary';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
@@ -330,10 +331,7 @@ function EmployerHiredStudentDetailPage() {
           <p className="mt-[3px] text-base leading-5 font-medium text-[#55595b]">
             {nationality}
           </p>
-          <div className="mt-[7px] flex w-fit max-w-full items-center gap-2 rounded-lg bg-[#e5f8f3] px-3 py-2 text-base leading-5 font-medium">
-            <span className="shrink-0 text-[#006e59]">지원 공고</span>
-            <span className="truncate text-[#1d1f20]">{jobSummary}</span>
-          </div>
+          <EmployerAppliedJobSummary summary={jobSummary} />
         </div>
 
         <div className="md:col-start-2 lg:col-start-auto lg:justify-self-end">
