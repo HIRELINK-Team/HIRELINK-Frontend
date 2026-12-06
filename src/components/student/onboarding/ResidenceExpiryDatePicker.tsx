@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { CalendarYearSelect } from './CalendarYearSelect';
 import nextIcon from '../../../assets/icons/student/calendar-next.svg';
 import previousIcon from '../../../assets/icons/student/calendar-previous.svg';
 
@@ -9,6 +10,7 @@ type ResidenceExpiryDatePickerProps = {
   emptyInitialDate?: string;
   initialDate: string;
   locale?: 'ko' | 'en';
+  maxSelectableYear?: number;
   nextLabel?: string;
   onDateChange?: (date: string) => void;
   onClose: () => void;
@@ -27,7 +29,15 @@ const WEEKDAY_LABELS = [
   '\uAE08',
   '\uD1A0',
 ];
-const ENGLISH_WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const ENGLISH_WEEKDAY_LABELS = [
+  'Sun',
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+];
 
 function getMonthStart(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -84,6 +94,7 @@ export function ResidenceExpiryDatePicker({
   emptyInitialDate = '2027-03-01',
   initialDate,
   locale = 'ko',
+  maxSelectableYear,
   nextLabel = '\uB2E4\uC74C \uB2EC',
   onDateChange,
   onClose,
@@ -136,18 +147,43 @@ export function ResidenceExpiryDatePicker({
       >
         <h2 className="m-0 text-[20px] leading-[1.5] font-semibold">{title}</h2>
         <div className="relative mt-[13px] h-[26px]">
-          <p className="m-0 text-[17px] leading-[1.5] font-medium">
-            {locale === 'en'
-              ? precision === 'day'
-                ? new Intl.DateTimeFormat('en', {
-                    month: 'long',
-                    year: 'numeric',
-                  }).format(displayMonth)
-                : String(displayMonth.getFullYear())
-              : `${displayMonth.getFullYear()}\uB144${precision === 'day' ? ` ${displayMonth.getMonth() + 1}\uC6D4` : ''}`}
-          </p>
+          {maxSelectableYear !== undefined ? (
+            <div className="flex items-center gap-1 text-[17px] leading-[1.5] font-medium">
+              {locale === 'en' && precision === 'day' ? (
+                <span>
+                  {new Intl.DateTimeFormat('en', { month: 'long' }).format(
+                    displayMonth,
+                  )}
+                </span>
+              ) : null}
+              <CalendarYearSelect
+                locale={locale}
+                maxYear={maxSelectableYear}
+                onYearChange={(year) =>
+                  setDisplayMonth(new Date(year, displayMonth.getMonth(), 1))
+                }
+                year={displayMonth.getFullYear()}
+              />
+              {locale === 'ko' && precision === 'day' ? (
+                <span>{displayMonth.getMonth() + 1}월</span>
+              ) : null}
+            </div>
+          ) : (
+            <p className="m-0 text-[17px] leading-[1.5] font-medium">
+              {locale === 'en'
+                ? precision === 'day'
+                  ? new Intl.DateTimeFormat('en', {
+                      month: 'long',
+                      year: 'numeric',
+                    }).format(displayMonth)
+                  : String(displayMonth.getFullYear())
+                : `${displayMonth.getFullYear()}\uB144${precision === 'day' ? ` ${displayMonth.getMonth() + 1}\uC6D4` : ''}`}
+            </p>
+          )}
           <div
-            aria-label={locale === 'en' ? 'Change month' : '\uC6D4 \uC774\uB3D9'}
+            aria-label={
+              locale === 'en' ? 'Change month' : '\uC6D4 \uC774\uB3D9'
+            }
             className="absolute top-[2px] right-0 flex items-center gap-[22px]"
             role="group"
           >
@@ -215,41 +251,44 @@ export function ResidenceExpiryDatePicker({
             })}
           </div>
         ) : (
-        <div className="mt-[17px] grid grid-cols-7 gap-x-[10px] gap-y-[4px]">
-          {(locale === 'en' ? ENGLISH_WEEKDAY_LABELS : WEEKDAY_LABELS).map((label) => (
-            <span
-              className="flex h-[22px] items-center justify-center text-[13px] leading-[1.5] text-[#B0B8C1]"
-              key={label}
-            >
-              {label}
-            </span>
-          ))}
-          {calendarDays.map((date) => {
-            const dateValue = toIsoDate(date);
-            const isCurrentMonth = date.getMonth() === displayMonth.getMonth();
-            const isSelected = dateValue === selectedDate;
+          <div className="mt-[17px] grid grid-cols-7 gap-x-[10px] gap-y-[4px]">
+            {(locale === 'en' ? ENGLISH_WEEKDAY_LABELS : WEEKDAY_LABELS).map(
+              (label) => (
+                <span
+                  className="flex h-[22px] items-center justify-center text-[13px] leading-[1.5] text-[#B0B8C1]"
+                  key={label}
+                >
+                  {label}
+                </span>
+              ),
+            )}
+            {calendarDays.map((date) => {
+              const dateValue = toIsoDate(date);
+              const isCurrentMonth =
+                date.getMonth() === displayMonth.getMonth();
+              const isSelected = dateValue === selectedDate;
 
-            return (
-              <button
-                aria-pressed={isSelected}
-                className={`flex size-[37.625px] items-center justify-center rounded-[10px] text-[17px] leading-[1.5] ${
-                  isSelected
-                    ? 'bg-[#00B894] text-[#F5F5F5]'
-                    : isCurrentMonth
-                      ? 'text-[#6B7684]'
-                      : 'text-[#D1D6DB]'
-                }`}
-                key={dateValue}
-                type="button"
-                onClick={() => {
-                  selectValue(dateValue);
-                }}
-              >
-                {date.getDate()}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={`flex size-[37.625px] items-center justify-center rounded-[10px] text-[17px] leading-[1.5] ${
+                    isSelected
+                      ? 'bg-[#00B894] text-[#F5F5F5]'
+                      : isCurrentMonth
+                        ? 'text-[#6B7684]'
+                        : 'text-[#D1D6DB]'
+                  }`}
+                  key={dateValue}
+                  type="button"
+                  onClick={() => {
+                    selectValue(dateValue);
+                  }}
+                >
+                  {date.getDate()}
+                </button>
+              );
+            })}
+          </div>
         )}
         <button
           className="absolute right-6 bottom-[37px] left-6 h-[57px] rounded-[15px] border-0 bg-[#00B894] text-[20px] leading-[1.5] font-medium text-[#F5F5F5] active:bg-[#009376] disabled:bg-[#B0B8C1] disabled:active:bg-[#B0B8C1]"

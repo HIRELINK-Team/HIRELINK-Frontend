@@ -81,6 +81,8 @@ export function mapStudentJobPostingToRecommendedJob(
     },
     isCountdownActive:
       jobPosting.applicationDeadlineDate !== null && deadlineLabel !== '마감',
-    role: jobPosting.title ? `직무 | ${jobPosting.title}` : recommendation.role,
+    role: jobPosting.jobRole
+      ? `직무 | ${jobPosting.jobRole}`
+      : recommendation.role,
   };
 }

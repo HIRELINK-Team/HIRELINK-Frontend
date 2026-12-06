@@ -23,6 +23,16 @@ export type KakaoCircle = {
   setRadius: (radius: number) => void;
 };
 
+export type KakaoMarker = {
+  setMap: (map: KakaoMap | null) => void;
+  setPosition: (position: KakaoLatLng) => void;
+};
+
+type KakaoSize = { width: number; height: number };
+type KakaoPoint = { x: number; y: number };
+// MarkerImage exposes no public methods; pass its SDK instance through unchanged.
+type KakaoMarkerImage = object;
+
 type KakaoMaps = {
   load: (callback: () => void) => void;
   LatLng: new (latitude: number, longitude: number) => KakaoLatLng;
@@ -30,6 +40,17 @@ type KakaoMaps = {
     container: HTMLElement,
     options: { center: KakaoLatLng; level: number },
   ) => KakaoMap;
+  Size: new (width: number, height: number) => KakaoSize;
+  Point: new (x: number, y: number) => KakaoPoint;
+  MarkerImage: new (
+    src: string,
+    size: KakaoSize,
+    options?: { offset: KakaoPoint },
+  ) => KakaoMarkerImage;
+  Marker: new (options: {
+    position: KakaoLatLng;
+    image?: KakaoMarkerImage;
+  }) => KakaoMarker;
   Circle: new (options: {
     map: KakaoMap;
     center: KakaoLatLng;

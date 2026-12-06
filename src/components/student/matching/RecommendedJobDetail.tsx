@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import calendarIcon from '../../../assets/icons/student/matching/job-calendar.svg';
@@ -8,6 +9,7 @@ import detailBackIcon from '../../../assets/icons/student/matching/detail-back.s
 import detailMapPinIcon from '../../../assets/icons/student/matching/detail-map-pin.svg';
 import detailContactPhoneIcon from '../../../assets/icons/student/matching/detail-contact-phone.svg';
 import detailCallPhoneIcon from '../../../assets/icons/student/matching/detail-call-phone.svg';
+import storeInfoChevronIcon from '../../../assets/icons/student/profile/dropdown-chevron.svg';
 import type { RecommendedJob } from '../../../types/studentMatching';
 import {
   formatDistrictAndWalkingTime,
@@ -51,13 +53,23 @@ function getWorkTimeSummary(
   };
 }
 
-function JobInformationRow({ icon, value }: { icon: string; value: string }) {
+function JobInformationRow({
+  icon,
+  value,
+  expanded,
+}: {
+  icon: string;
+  value: string;
+  expanded: boolean;
+}) {
   return (
     <div className="flex min-w-0 items-center gap-[22px]">
       <span className="flex size-4 shrink-0 items-center justify-center">
         <img alt="" className="block max-h-4 max-w-4" src={icon} />
       </span>
-      <span className="min-w-0 truncate text-[15px] leading-[1.5]">
+      <span
+        className={`min-w-0 text-[15px] leading-[1.5] ${expanded ? 'break-words whitespace-normal' : 'truncate'}`}
+      >
         {value}
       </span>
     </div>
@@ -76,6 +88,8 @@ export function RecommendedJobDetail({
   onDeclineOffer,
 }: RecommendedJobDetailProps) {
   const { i18n, t } = useTranslation();
+  const [isStoreInfoExpanded, setIsStoreInfoExpanded] = useState(false);
+  const storeInfoId = useId();
   const isEnglish = i18n.resolvedLanguage === 'en';
   const isApplication = context === 'application';
   const isHired = job.applicationStatus === 'COMPLETED';
@@ -181,10 +195,30 @@ export function RecommendedJobDetail({
 
           <div className="mt-[19px] border-t-[0.7px] border-[#D3D6D7]" />
 
-          <h2 className="mt-[22px] mb-0 text-[17px] leading-[1.5] font-semibold">
-            {t('matching.storeInformation')}
-          </h2>
-          <div className="mt-[13px] flex flex-col gap-1">
+          <div className="relative mt-[22px]">
+            <h2 className="m-0 pr-[44px] text-[17px] leading-[1.5] font-semibold">
+              {t('matching.storeInformation')}
+            </h2>
+            <button
+              aria-controls={storeInfoId}
+              aria-expanded={isStoreInfoExpanded}
+              aria-label={t(
+                isStoreInfoExpanded
+                  ? 'matching.collapseStoreInformation'
+                  : 'matching.expandStoreInformation',
+              )}
+              className="absolute top-1/2 right-0 flex size-[44px] -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-[#009376]"
+              type="button"
+              onClick={() => setIsStoreInfoExpanded((expanded) => !expanded)}
+            >
+              <img
+                alt=""
+                className={`h-4 w-[9px] ${isStoreInfoExpanded ? 'rotate-90' : '-rotate-90'}`}
+                src={storeInfoChevronIcon}
+              />
+            </button>
+          </div>
+          <div className="mt-[13px] flex flex-col gap-1" id={storeInfoId}>
             {phone && (
               <a
                 className="flex items-center gap-[22px] text-[15px] leading-[1.5] font-medium text-[#009376] underline"
@@ -201,12 +235,25 @@ export function RecommendedJobDetail({
               </a>
             )}
             <JobInformationRow
+              expanded={isStoreInfoExpanded}
               icon={roleIcon}
               value={getRoleLabel(job.role, t('matching.roleFallback'))}
             />
-            <JobInformationRow icon={wageIcon} value={wageLabel} />
-            <JobInformationRow icon={calendarIcon} value={dayLabel} />
-            <JobInformationRow icon={timeIcon} value={timeLabel} />
+            <JobInformationRow
+              expanded={isStoreInfoExpanded}
+              icon={wageIcon}
+              value={wageLabel}
+            />
+            <JobInformationRow
+              expanded={isStoreInfoExpanded}
+              icon={calendarIcon}
+              value={dayLabel}
+            />
+            <JobInformationRow
+              expanded={isStoreInfoExpanded}
+              icon={timeIcon}
+              value={timeLabel}
+            />
           </div>
         </div>
 

@@ -904,6 +904,7 @@ export default function StudentOnboardingPage({
   if (step === 'alienRegistrationFrontComplete') {
     return (
       <AlienRegistrationFrontComplete
+        showDescription={false}
         onBack={() => setStep('alienRegistrationBackInfo')}
         onConfirm={() => {
           setPhoneBackStep('alienRegistrationFrontComplete');
@@ -1941,6 +1942,7 @@ export default function StudentOnboardingPage({
             <ResidenceExpiryDatePicker
               emptyInitialDate="2000-01-01"
               initialDate={info.birthDate}
+              maxSelectableYear={new Date().getUTCFullYear()}
               title="생년월일 선택"
               onClose={() => setIsBirthDatePickerOpen(false)}
               onConfirm={(birthDate) => {

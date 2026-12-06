@@ -186,6 +186,8 @@
     "wageFallback": "급여 정보 없음",
     "matchFit": "적합",
     "storeInformation": "가게 정보",
+    "expandStoreInformation": "가게 정보 펼치기",
+    "collapseStoreInformation": "가게 정보 접기",
     "jobPosting": "공고",
     "noAnnouncement": "사업주가 등록한 상세 공고 내용이 없습니다.",
     "applicationCompleteStatus": "지원 완료",

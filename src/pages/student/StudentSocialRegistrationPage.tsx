@@ -327,6 +327,7 @@ const issueDate = useRef('');
   if (step === 'complete')
     return (
       <AlienRegistrationFrontComplete
+        showDescription={false}
         onBack={restartFront}
         onConfirm={onComplete}
       />
