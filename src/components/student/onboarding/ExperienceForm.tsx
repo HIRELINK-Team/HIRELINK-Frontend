@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import backIcon from '../../../assets/icons/student/back.svg';
+import { hasReversedExperiencePeriod } from '../../../adapters/studentExperience';
 import type { ExperienceDraft } from '../../../types/experience';
 import { ResidenceExpiryDatePicker } from './ResidenceExpiryDatePicker';
 
@@ -49,8 +50,12 @@ export function ExperienceForm({
   const [openDateField, setOpenDateField] = useState<
     'startMonth' | 'endMonth' | null
   >(null);
-  const formTitle = t(isEditing ? 'my.experience.editTitle' : 'my.experience.addTitle');
+  const formTitle = t(
+    isEditing ? 'my.experience.editTitle' : 'my.experience.addTitle',
+  );
   const submitLabel = t(isEditing ? 'my.profile.edit' : 'my.experience.add');
+  const isPeriodReversed = hasReversedExperiencePeriod(draft);
+  const periodErrorId = useId();
 
   return (
     <main className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col overflow-y-auto overscroll-contain bg-[#F5F5F5] px-6 pt-[calc(129px+env(safe-area-inset-top))] pb-[calc(37px+env(safe-area-inset-bottom))] font-['Pretendard','Apple_SD_Gothic_Neo','Noto_Sans_KR',sans-serif] tracking-[-0.02em] text-[#191F28] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -96,6 +101,8 @@ export function ExperienceForm({
             </span>
             <input
               aria-label={t('my.experience.startMonth')}
+              aria-invalid={isPeriodReversed}
+              aria-describedby={isPeriodReversed ? periodErrorId : undefined}
               className="w-[71px] min-w-0 -translate-x-2 bg-transparent pl-2 text-[17px] leading-[1.5] text-[#191F28] outline-none placeholder:text-[#8B95A1]"
               placeholder="2023.03"
               readOnly
@@ -116,6 +123,8 @@ export function ExperienceForm({
             </span>
             <input
               aria-label={t('my.experience.endMonth')}
+              aria-invalid={isPeriodReversed}
+              aria-describedby={isPeriodReversed ? periodErrorId : undefined}
               className="w-[71px] min-w-0 -translate-x-2 bg-transparent pl-2 text-[17px] leading-[1.5] text-[#191F28] outline-none placeholder:text-[#8B95A1]"
               placeholder="2023.09"
               readOnly
@@ -124,6 +133,15 @@ export function ExperienceForm({
             />
           </label>
         </div>
+        {isPeriodReversed ? (
+          <p
+            className="mt-2 mb-0 text-[13px] leading-[1.5] text-[#E05260]"
+            id={periodErrorId}
+            role="alert"
+          >
+            {t('my.experience.periodOrderError')}
+          </p>
+        ) : null}
       </fieldset>
 
       <label className="mt-[10px] block">
@@ -154,9 +172,11 @@ export function ExperienceForm({
           emptyInitialDate="2023-01"
           initialDate={draft[openDateField].replace('.', '-')}
           precision="month"
-          title={
-            t(openDateField === 'startMonth' ? 'my.experience.startPicker' : 'my.experience.endPicker')
-          }
+          title={t(
+            openDateField === 'startMonth'
+              ? 'my.experience.startPicker'
+              : 'my.experience.endPicker',
+          )}
           locale={i18n.resolvedLanguage === 'en' ? 'en' : 'ko'}
           confirmLabel={t('common.confirm')}
           onClose={() => setOpenDateField(null)}

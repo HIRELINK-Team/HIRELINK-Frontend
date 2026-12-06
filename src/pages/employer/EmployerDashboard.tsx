@@ -22,7 +22,10 @@ import { useEmployerJobs } from '../../hooks/useEmployerJobs';
 import type { EmployerDashboardApplication } from '../../types/employerDashboard';
 import type { JobPostingListItem } from '../../types/jobPosting';
 import { formatJobPostingSummary } from '../../utils/jobPosting';
-import { getJobPostingImage } from '../../utils/studentProfileImage';
+import {
+  getJobPostingImage,
+  getStudentProfileImage,
+} from '../../utils/studentProfileImage';
 
 type DashboardView = 'openJobs' | 'reviewing' | 'pending';
 
@@ -228,18 +231,13 @@ function ApplicantList({
             key={applicant.applicationId}
             className="mt-[15px] grid h-24 grid-cols-[56px_repeat(5,minmax(64px,104px))_minmax(322px,1fr)] items-center rounded-xl border border-[rgba(112,115,124,0.08)] bg-white px-2 text-center shadow-[0_1px_2px_-1px_rgba(23,23,23,0.1)] xl:grid-cols-[80px_repeat(5,104px)_1fr] xl:px-6"
           >
-            {applicant.profileImageUrl ? (
-              <img
-                src={applicant.profileImageUrl}
-                alt=""
-                className="size-12 rounded-full bg-[#e1e2e4] object-cover"
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                className="size-12 rounded-full bg-[#e1e2e4]"
-              />
-            )}
+            <EmployerProfileImage
+              src={
+                applicant.studentDataMasked
+                  ? null
+                  : getStudentProfileImage(applicant.profileImageNumber)
+              }
+            />
             <strong className="text-base font-medium text-[#171719]">
               {applicant.applicantName ?? '유학생 정보 없음'}
             </strong>

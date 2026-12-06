@@ -11,6 +11,8 @@ export type StudentCareerUpdateMappingResult =
   | { status: 'unchanged' }
   | { status: 'invalid' };
 
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 function normalizeMonth(value: string) {
   const digits = value.replace(/\D/g, '');
 
@@ -28,15 +30,27 @@ function getCurrentMonth() {
 }
 
 function isValidMonthRange(startMonth: string, endMonth: string) {
-  const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
   const currentMonth = getCurrentMonth();
 
   return (
-    monthPattern.test(startMonth) &&
-    monthPattern.test(endMonth) &&
+    MONTH_PATTERN.test(startMonth) &&
+    MONTH_PATTERN.test(endMonth) &&
     startMonth <= endMonth &&
     startMonth <= currentMonth &&
     endMonth <= currentMonth
+  );
+}
+
+export function hasReversedExperiencePeriod(
+  draft: Pick<ExperienceDraft, 'startMonth' | 'endMonth'>,
+) {
+  const startMonth = normalizeMonth(draft.startMonth);
+  const endMonth = normalizeMonth(draft.endMonth);
+
+  return (
+    MONTH_PATTERN.test(startMonth) &&
+    MONTH_PATTERN.test(endMonth) &&
+    startMonth > endMonth
   );
 }
 
