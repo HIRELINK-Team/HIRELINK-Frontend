@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { getStudentNationalityLabel } from '../../adapters/studentProfile';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import EmployerWorkingConditionsAnalysis from '../../components/employer/EmployerWorkingConditionsAnalysis';
 import PhoneNumber from '../../components/employer/PhoneNumber';
@@ -9,6 +10,7 @@ import EmployerHiredStudentDocuments from '../../components/employer/EmployerHir
 import EmployerProfileImage from '../../components/employer/EmployerProfileImage';
 import EmployerAppliedJobSummary from '../../components/employer/EmployerAppliedJobSummary';
 import { IS_DEMO_MODE } from '../../config/demoMode';
+import { DEMO_EMPLOYER_WORKING_CONDITIONS } from '../../mocks/employerWorkingConditions';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
@@ -114,7 +116,6 @@ function EmployerHiredStudentDetailPage() {
     available: boolean;
   } | null>(null);
   const canViewAnalysis =
-    !IS_DEMO_MODE &&
     analysisAccess?.matchId === numericMatchId &&
     analysisAccess.available;
   if (analysisState && analysisState.matchId !== numericMatchId) {
@@ -159,12 +160,13 @@ function EmployerHiredStudentDetailPage() {
       return;
     }
     if (IS_DEMO_MODE) {
+      setAnalysisAccess({ matchId: numericMatchId, available: true });
       setAnalysisState({
         matchId: numericMatchId,
-        status: 'error',
-        message: t('employerWorkingConditions.demoUnavailable'),
-        canRetry: false,
+        status: 'success',
+        conditions: DEMO_EMPLOYER_WORKING_CONDITIONS,
       });
+      setActiveTab('WORK_ELIGIBILITY_ANALYSIS');
       return;
     }
 
@@ -300,8 +302,17 @@ function EmployerHiredStudentDetailPage() {
   const profileImage = detail.studentDataMasked
     ? null
     : getStudentProfileImage(detail.student?.profileImageNumber ?? null);
-  const nationality =
-    detail.student?.nationality ?? application?.applicant?.nationality ?? '-';
+  const nationality = detail.studentDataMasked
+    ? ''
+    : getStudentNationalityLabel(
+        detail.student?.nationality ?? application?.applicant?.nationality ?? '',
+      );
+  const visa = detail.studentDataMasked
+    ? ''
+    : (detail.student?.visaType ?? application?.applicant?.visaType ?? '')
+        .trim()
+        .replace(/^D-/, 'D');
+  const studentSummary = [nationality, visa].filter(Boolean).join(' · ') || '-';
   const jobSummary = `${detail.jobTitle} · ${formatWage(
     detail.wageType,
     detail.wageAmount,
@@ -329,7 +340,7 @@ function EmployerHiredStudentDetailPage() {
             {studentName}
           </h2>
           <p className="mt-[3px] text-base leading-5 font-medium text-[#55595b]">
-            {nationality}
+            {studentSummary}
           </p>
           <EmployerAppliedJobSummary summary={jobSummary} />
         </div>

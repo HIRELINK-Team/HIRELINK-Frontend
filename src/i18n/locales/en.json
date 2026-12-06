@@ -9,6 +9,9 @@
   "employerMyPage": {
     "businessVerified": "Business verified"
   },
+  "employerApplicant": {
+    "birthDateWithAge": "{{date}} (age {{age}})"
+  },
   "employerWorkingConditionsUi": {
     "availableHours": "Available working hours",
     "permitNotice": "Check the part-time work permit for the actual permitted hours.",
@@ -18,8 +21,10 @@
     "postingHours": "{{hours}} hours",
     "sourceDocuments": "Documents used for analysis",
     "grade": "Year {{grade}}",
-    "gpa": "Latest registered GPA {{gpa}}",
+    "gpa": "Previous semester {{gpa}}",
     "topik": "Level {{level}}",
+    "sourceReference": "Source: Hi Korea guidance",
+    "lastCheckedOn": "Last checked: {{date}}",
     "analysisAvailable": "The work eligibility analysis is available.",
     "analysisUnavailable": "Access has not been verified or the analysis is unavailable. Click to check again."
   },

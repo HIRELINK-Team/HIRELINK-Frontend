@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import matchCheckIcon from '../../assets/employer/match-check.svg';
 import matchNegotiableIcon from '../../assets/employer/match-negotiable.svg';
@@ -18,6 +19,10 @@ import {
   formatApplicationWorkTimes,
 } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
+import { getFullAge } from '../../utils/birthDate';
+
+// Temporary UI preview fallback only; this is not an API-provided applicant value.
+const TEMP_PREVIEW_SAMPLE_BIRTH_DATE = '2001-12-12';
 
 const DEMO_DOCUMENTS = [
   { id: 'alien', name: '외국인등록증', submittedAt: '2026.09.02', expiresAt: '2027.01.09' },
@@ -70,6 +75,7 @@ function getApplicationErrorMessage(error: unknown) {
 }
 
 function EmployerApplicantDetailPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { applicationId } = useParams();
   const numericApplicationId = Number(applicationId);
@@ -232,6 +238,16 @@ function EmployerApplicantDetailPage() {
   }
 
   const isWaitingResponse = applicant.status === 'WAITING_RESPONSE';
+  // Replace this source with applicant.applicant.birthDate only after the API contract adds it.
+  const birthDate = TEMP_PREVIEW_SAMPLE_BIRTH_DATE;
+  const age = getFullAge(birthDate);
+  const birthDateLabel =
+    age === null
+      ? '-'
+      : t('employerApplicant.birthDateWithAge', {
+          date: formatApplicationDate(birthDate),
+          age,
+        });
 
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
@@ -307,7 +323,7 @@ function EmployerApplicantDetailPage() {
             </div>
             <div>
               <dt className="text-[#55595b]">생년월일</dt>
-              <dd className="mt-0.5 text-[#171719]">-</dd>
+              <dd className="mt-0.5 text-[#171719]">{birthDateLabel}</dd>
             </div>
             <div>
               <dt className="text-[#55595b]">근무 시작 가능 날짜</dt>
