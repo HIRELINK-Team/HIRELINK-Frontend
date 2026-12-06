@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import pinIcon from '../../../assets/icons/student/matching/pin.svg';
 import {
   loadKakaoMapsSdk,
   type KakaoMap,
@@ -98,7 +99,13 @@ export function RecommendedJobMap({
         const map = mapRef.current;
         map.relayout();
         map.setCenter(center);
-        marker = new maps.Marker({ position: center });
+        // Display the SVG at half size, anchoring its tip rather than the padded canvas bottom.
+        const markerImage = new maps.MarkerImage(
+          pinIcon,
+          new maps.Size(45.5, 59.5),
+          { offset: new maps.Point(22.75, 50.5) },
+        );
+        marker = new maps.Marker({ position: center, image: markerImage });
         marker.setMap(map);
         if (typeof ResizeObserver !== 'undefined') {
           observer = new ResizeObserver(() => {
