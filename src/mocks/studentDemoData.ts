@@ -144,6 +144,7 @@ let demoRecommendations: DemoStudentRecommendation[] = [
 let demoApplications: StudentApplication[] = [
   {
     applicationId: 2001,
+    matchScore: null,
     appliedAt: now(),
     desiredStartDate: '2026-12-01',
     employerResponseDeadline: future(18),
@@ -162,6 +163,7 @@ let demoApplications: StudentApplication[] = [
   },
   {
     applicationId: 2002,
+    matchScore: null,
     appliedAt: now(),
     desiredStartDate: '2026-12-10',
     employerResponseDeadline: future(12),
@@ -180,6 +182,7 @@ let demoApplications: StudentApplication[] = [
   },
   {
     applicationId: 2003,
+    matchScore: null,
     appliedAt: now(),
     desiredStartDate: '2026-11-20',
     employerResponseDeadline: future(1),
@@ -205,6 +208,7 @@ let demoMatches: Array<
     applicationId: 2003,
     desiredStartDate: '2026-11-20',
     employerPhoneNumber: '010-1111-2222',
+    matchScore: null,
     jobPostingId: 105,
     jobTitle: '카페 스태프',
     matchId: 4003,
@@ -409,6 +413,7 @@ export async function createDemoStudentApplication(
       employerResponseDeadline,
       jobPostingId: recommendation.jobPostingId,
       jobTitle: recommendation.jobTitle,
+      matchScore: recommendation.matchScore,
       matchId: null,
       offerId: null,
       offerStatus: null,
@@ -474,6 +479,7 @@ export async function acceptDemoStudentEmploymentOffer(
       desiredStartDate: application.desiredStartDate,
       jobPostingId: application.jobPostingId,
       jobTitle: application.jobTitle,
+      matchScore: application.matchScore,
       matchId,
       matchedAt: respondedAt,
       offerId: numericOfferId,

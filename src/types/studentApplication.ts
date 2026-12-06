@@ -18,6 +18,7 @@ export type StudentApplicationWorkTime = {
 
 export type StudentApplicationDetail = {
   applicationId: number;
+  matchScore: number | null;
   status: StudentApplicationDetailStatus;
   jobPostingId: number;
   jobTitle: string;
@@ -41,6 +42,7 @@ export type StudentApplicationDetail = {
 
 export type StudentApplication = {
   applicationId: number;
+  matchScore: number | null;
   status: StudentApplicationApiStatus;
   jobPostingId: number;
   jobTitle: string;

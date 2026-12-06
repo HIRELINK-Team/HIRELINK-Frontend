@@ -101,7 +101,6 @@ import {
   markMatchingConditionsRefreshed,
   rememberRecommendationRefresh,
 } from './utils/studentRecommendationRefresh';
-import { getStudentMatchScore } from './utils/studentMatchScores';
 import {
   getStayExpirationNoticeState,
   hasResidenceExpired,
@@ -1954,10 +1953,9 @@ function StudentApplicationsLayout() {
     const [applicationsResponse, matchesResponse] = await Promise.all([
       studentDataSource.getApplications(),
       studentDataSource.getMatches(),
-      studentDataSource.getRecommendations().catch(() => null),
     ]);
     const nonHiredApplications = applicationsResponse.applications
-      .map((application) => mapStudentApplicationToCardModel(application, getStudentMatchScore(application.jobPostingId)))
+      .map((application) => mapStudentApplicationToCardModel(application))
       .filter(
         (application) =>
           application.status !== 'HIRED' ||
@@ -1969,13 +1967,13 @@ function StudentApplicationsLayout() {
     return [
       ...nonHiredApplications,
       ...matchesResponse.matches.map((match) => {
-        const card = mapStudentEmploymentMatchToCardModel(match, getStudentMatchScore(match.jobPostingId));
+        const card = mapStudentEmploymentMatchToCardModel(match);
         const application = applicationsResponse.applications.find(
           (item) => item.applicationId === match.applicationId,
         );
 
         return {
-          ...(application ? mapStudentApplicationToCardModel(application, getStudentMatchScore(application.jobPostingId)) : {}),
+          ...(application ? mapStudentApplicationToCardModel(application) : {}),
           ...card,
           job: {
             ...card.job,
@@ -2217,7 +2215,7 @@ function StudentApplicationDetailRoute() {
         if (!isActive) return;
 
         let mappedApplication =
-          mapStudentApplicationDetailToCardModel(response, getStudentMatchScore(response.jobPostingId));
+          mapStudentApplicationDetailToCardModel(response);
         mappedApplication.job.detail.metrics.push(
           ...mappedApplication.job.detail.tags.map((value, index) => ({ label: `근무${index + 1}`, value })),
         );
@@ -2225,10 +2223,8 @@ function StudentApplicationDetailRoute() {
           ...mappedApplication,
           job: {
             ...mappedApplication.job,
-            matchRate: sourceApplication.job.matchRate,
             detail: {
               ...mappedApplication.job.detail,
-              matchRate: sourceApplication.job.detail.matchRate,
               comparisonTags: sourceApplication.job.detail.comparisonTags,
             },
           },
@@ -2246,7 +2242,7 @@ function StudentApplicationDetailRoute() {
           job: mapStudentJobPostingToRecommendedJob(mappedApplication.job, jobPosting),
         };
         if (match) {
-          const matchedApplication = mapStudentEmploymentMatchToCardModel(match, getStudentMatchScore(match.jobPostingId));
+          const matchedApplication = mapStudentEmploymentMatchToCardModel(match);
           mappedApplication = {
             ...mappedApplication,
             ...matchedApplication,
@@ -2450,7 +2446,7 @@ function StudentHiringCompleteRoute() {
   const match = loadedMatch?.matchId === matchId ? loadedMatch : null;
   const application =
     cachedApplication ??
-    (match ? mapStudentEmploymentMatchToCardModel(match, getStudentMatchScore(match.jobPostingId)) : null);
+    (match ? mapStudentEmploymentMatchToCardModel(match) : null);
 
   if ((isApplicationsLoading || isMatchDetailLoading) && !application) {
     return (
