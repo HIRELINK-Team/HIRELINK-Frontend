@@ -904,6 +904,7 @@ export default function StudentOnboardingPage({
   if (step === 'alienRegistrationFrontComplete') {
     return (
       <AlienRegistrationFrontComplete
+        showDescription={false}
         onBack={() => setStep('alienRegistrationBackInfo')}
         onConfirm={() => {
           setPhoneBackStep('alienRegistrationFrontComplete');
