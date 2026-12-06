@@ -11,6 +11,7 @@ export type StudentEmploymentMatchStudent = {
 
 export type StudentEmploymentMatchListItem = {
   applicationId: number;
+  matchScore: number | null;
   desiredStartDate: string | null;
   jobPostingId: number;
   jobTitle: string;

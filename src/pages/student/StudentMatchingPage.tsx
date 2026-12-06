@@ -12,7 +12,6 @@ import { RecommendedJobCard } from '../../components/student/matching/Recommende
 import { ApplicationConfirmationStep } from '../../components/student/matching/ApplicationConfirmationStep';
 import { ApplicationCompleteStep } from '../../components/student/matching/ApplicationCompleteStep';
 import { RecommendationRefreshModal } from '../../components/student/matching/RecommendationRefreshModal';
-import { getStudentMatchScore } from '../../utils/studentMatchScores';
 import { WorkStartDateStep } from '../../components/student/matching/WorkStartDateStep';
 import { StudentBottomNavigation } from '../../components/student/navigation/StudentBottomNavigation';
 import type { StudentNavigationTab } from '../../types/studentHome';
@@ -46,7 +45,11 @@ type ApplicationSubmissionResult =
 
 type RecommendationApplication = Pick<
   StudentApplication,
-  'applicationId' | 'employerResponseDeadline' | 'jobPostingId' | 'status'
+  | 'applicationId'
+  | 'employerResponseDeadline'
+  | 'jobPostingId'
+  | 'matchScore'
+  | 'status'
 > &
   Partial<
     Pick<
@@ -159,13 +162,15 @@ function mapActiveApplicationToRecommendedJob(
     countdownLabel: '',
     commuteAndWage: wageLabel,
     companyName: application.workplaceName,
-    detail: recommendation?.detail ?? {
-      announcement: null,
-      comparisonTags: application.recommendationReasons,
-      locationAndDistance: '',
-      matchRate: getStudentMatchScore(application.jobPostingId),
-      metrics: [{ label: '급여', value: wageLabel }],
-      tags: [],
+    detail: {
+      ...(recommendation?.detail ?? {
+        announcement: null,
+        comparisonTags: application.recommendationReasons,
+        locationAndDistance: '',
+        metrics: [{ label: '급여', value: wageLabel }],
+        tags: [],
+      }),
+      matchRate: application.matchScore,
     },
     id: recommendation?.id ?? `application:${application.applicationId}`,
     isCountdownActive: false,
@@ -174,9 +179,7 @@ function mapActiveApplicationToRecommendedJob(
       application.recommendationReasons,
       application.recommendationReasons.join(' · '),
     ),
-    matchRate:
-      recommendation?.matchRate ??
-      getStudentMatchScore(application.jobPostingId),
+    matchRate: application.matchScore,
     recommendationId: recommendation?.recommendationId,
     role: `직무 | ${application.jobTitle}`,
     showsApplyButton: false,
@@ -304,6 +307,8 @@ export default function StudentMatchingPage({
             ...job,
             applicationId: application.applicationId,
             applicationStatus: application.status,
+            matchRate: application.matchScore,
+            detail: { ...job.detail, matchRate: application.matchScore },
             showsApplyButton: false,
           }
         : job;
@@ -592,7 +597,8 @@ export default function StudentMatchingPage({
           showsApplyButton: false,
         });
         setApplications((currentApplications) => [
-          createdApplication,
+          // The create response has no score; the next applications fetch supplies it.
+          { ...createdApplication, matchScore: null },
           ...currentApplications.filter(
             (application) =>
               getJobPostingIdKey(application.jobPostingId) !==
@@ -733,6 +739,8 @@ export default function StudentMatchingPage({
           ...selectedJob,
           applicationId: application.applicationId,
           applicationStatus: application.status,
+          matchRate: application.matchScore,
+          detail: { ...selectedJob.detail, matchRate: application.matchScore },
           showsApplyButton: false,
         }
       : selectedJob;
