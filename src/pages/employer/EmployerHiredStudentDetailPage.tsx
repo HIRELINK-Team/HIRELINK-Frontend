@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { getStudentNationalityLabel } from '../../adapters/studentProfile';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import EmployerWorkingConditionsAnalysis from '../../components/employer/EmployerWorkingConditionsAnalysis';
 import PhoneNumber from '../../components/employer/PhoneNumber';
 import ApplicantDocumentList from '../../components/employer/ApplicantDocumentList';
 import EmployerHiredStudentDocuments from '../../components/employer/EmployerHiredStudentDocuments';
 import EmployerProfileImage from '../../components/employer/EmployerProfileImage';
+import EmployerAppliedJobSummary from '../../components/employer/EmployerAppliedJobSummary';
 import { IS_DEMO_MODE } from '../../config/demoMode';
+import { DEMO_EMPLOYER_WORKING_CONDITIONS } from '../../mocks/employerWorkingConditions';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
@@ -113,7 +116,6 @@ function EmployerHiredStudentDetailPage() {
     available: boolean;
   } | null>(null);
   const canViewAnalysis =
-    !IS_DEMO_MODE &&
     analysisAccess?.matchId === numericMatchId &&
     analysisAccess.available;
   if (analysisState && analysisState.matchId !== numericMatchId) {
@@ -158,12 +160,13 @@ function EmployerHiredStudentDetailPage() {
       return;
     }
     if (IS_DEMO_MODE) {
+      setAnalysisAccess({ matchId: numericMatchId, available: true });
       setAnalysisState({
         matchId: numericMatchId,
-        status: 'error',
-        message: t('employerWorkingConditions.demoUnavailable'),
-        canRetry: false,
+        status: 'success',
+        conditions: DEMO_EMPLOYER_WORKING_CONDITIONS,
       });
+      setActiveTab('WORK_ELIGIBILITY_ANALYSIS');
       return;
     }
 
@@ -299,8 +302,17 @@ function EmployerHiredStudentDetailPage() {
   const profileImage = detail.studentDataMasked
     ? null
     : getStudentProfileImage(detail.student?.profileImageNumber ?? null);
-  const nationality =
-    detail.student?.nationality ?? application?.applicant?.nationality ?? '-';
+  const nationality = detail.studentDataMasked
+    ? ''
+    : getStudentNationalityLabel(
+        detail.student?.nationality ?? application?.applicant?.nationality ?? '',
+      );
+  const visa = detail.studentDataMasked
+    ? ''
+    : (detail.student?.visaType ?? application?.applicant?.visaType ?? '')
+        .trim()
+        .replace(/^D-/, 'D');
+  const studentSummary = [nationality, visa].filter(Boolean).join(' · ') || '-';
   const jobSummary = `${detail.jobTitle} · ${formatWage(
     detail.wageType,
     detail.wageAmount,
@@ -328,12 +340,9 @@ function EmployerHiredStudentDetailPage() {
             {studentName}
           </h2>
           <p className="mt-[3px] text-base leading-5 font-medium text-[#55595b]">
-            {nationality}
+            {studentSummary}
           </p>
-          <div className="mt-[7px] flex w-fit max-w-full items-center gap-2 rounded-lg bg-[#e5f8f3] px-3 py-2 text-base leading-5 font-medium">
-            <span className="shrink-0 text-[#006e59]">지원 공고</span>
-            <span className="truncate text-[#1d1f20]">{jobSummary}</span>
-          </div>
+          <EmployerAppliedJobSummary summary={jobSummary} />
         </div>
 
         <div className="md:col-start-2 lg:col-start-auto lg:justify-self-end">

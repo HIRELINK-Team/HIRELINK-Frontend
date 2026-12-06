@@ -1,6 +1,7 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import documentCheck from '../../assets/employer/analysis-document-check.svg';
-import { formatApplicationWorkTimes } from '../../utils/application';
+import { formatApplicationDate } from '../../utils/application';
 import { jobPostingWorkTimesToSchedule } from '../../utils/jobPosting';
 import { getWeeklyTotalHours } from '../../utils/workSchedule';
 import type { JobPostingWorkTime } from '../../types/jobPosting';
@@ -8,6 +9,89 @@ import type {
   WorkingConditions,
   WorkingPeriodLimit,
 } from '../../types/studentWorkingConditions';
+
+const COMPARISON_LABEL_GAP_PX = 8;
+
+function ComparisonHoursLabels({
+  progress,
+  postingLabel,
+  limitLabel,
+}: {
+  progress: number;
+  postingLabel: string;
+  limitLabel: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const postingRef = useRef<HTMLSpanElement>(null);
+  const limitRef = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const posting = postingRef.current;
+    const limit = limitRef.current;
+    if (!container || !posting || !limit) return;
+    let isActive = true;
+
+    const measure = () => {
+      if (!isActive || container.clientWidth <= 0) return;
+      const width = container.clientWidth;
+      const postingSize = posting.getBoundingClientRect();
+      const limitSize = limit.getBoundingClientRect();
+      const desiredLeft = (progress / 100) * width - postingSize.width / 2;
+      const lastLeftBeforeLimit =
+        width - limitSize.width - COMPARISON_LABEL_GAP_PX - postingSize.width;
+      // A narrower card may not fit both labels on one line at all.
+      const needsSecondRow = lastLeftBeforeLimit < 0;
+      const maxLeft = needsSecondRow
+        ? Math.max(0, width - postingSize.width)
+        : lastLeftBeforeLimit;
+      const top = needsSecondRow
+        ? limitSize.height + COMPARISON_LABEL_GAP_PX
+        : 0;
+
+      posting.style.left = `${Math.max(0, Math.min(desiredLeft, maxLeft))}px`;
+      posting.style.top = `${top}px`;
+      container.style.height = `${Math.max(limitSize.height, top + postingSize.height)}px`;
+    };
+
+    measure();
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(measure);
+    observer?.observe(container);
+    observer?.observe(posting);
+    observer?.observe(limit);
+    if (!observer) window.addEventListener('resize', measure);
+    void document.fonts?.ready.then(measure);
+
+    return () => {
+      isActive = false;
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', measure);
+    };
+  }, [progress, postingLabel, limitLabel]);
+
+  return (
+    <div
+      className="relative mt-2 min-h-[18px] text-sm leading-[1.25]"
+      ref={containerRef}
+    >
+      <span
+        className="absolute top-0 left-0 w-max max-w-full break-words font-medium text-[#1d1f20]"
+        ref={postingRef}
+      >
+        {postingLabel}
+      </span>
+      <span
+        className="absolute top-0 right-0 w-max max-w-full text-right break-words text-[#55595b]"
+        ref={limitRef}
+      >
+        {limitLabel}
+      </span>
+    </div>
+  );
+}
 
 export default function EmployerWorkingConditionsAnalysis({
   conditions,
@@ -35,9 +119,6 @@ export default function EmployerWorkingConditionsAnalysis({
         return t('employerWorkingConditions.noTimeCap');
     }
   };
-  const university = basic.campusName?.trim()
-    ? `${basic.universityName} (${basic.campusName})`
-    : basic.universityName;
   const weekdaysOnly = estimate.termWeekdays.type === 'WEEKDAY_LIMIT';
   const comparisonWorkTimes = weekdaysOnly
     ? workTimes.filter(
@@ -69,12 +150,12 @@ export default function EmployerWorkingConditionsAnalysis({
   const documents = [
     {
       kind: 'registration',
-      value: basic.visaCode,
+      value: basic.visaCode.replace(/^([A-Za-z])-?(\d+)(?:-\d+)*$/, '$1-$2'),
       available: Boolean(basic.visaCode),
     },
     {
       kind: 'enrollment',
-      value: `${university} · ${t('employerWorkingConditionsUi.grade', { grade: basic.gradeLevel })} · ${basic.studyProgram}`,
+      value: `${basic.universityName} ${t('employerWorkingConditionsUi.grade', { grade: basic.gradeLevel })}`,
       available: Boolean(basic.universityName),
     },
     {
@@ -101,8 +182,8 @@ export default function EmployerWorkingConditionsAnalysis({
 
   return (
     <section role="tabpanel" className="mt-6 space-y-4">
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.21fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.21fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
           <section>
             <div className="flex flex-wrap items-end justify-between gap-2">
               <h3 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
@@ -130,50 +211,41 @@ export default function EmployerWorkingConditionsAnalysis({
               ))}
             </dl>
           </section>
-          <section>
+          <section className="flex flex-1 flex-col">
             <h3 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
               {t('employerWorkingConditionsUi.comparison')}
             </h3>
-            <div className={`${cardClass} mt-[14px] px-[22px] py-5`}>
-              <p className="mb-2 text-xs text-[#707577]">
-                {t(
-                  weekdaysOnly
-                    ? 'employerWorkingConditionsUi.weekdayComparison'
-                    : 'employerWorkingConditionsUi.weeklyComparison',
-                )}
-              </p>
+            <div
+              className={`${cardClass} mt-[14px] flex flex-1 flex-col justify-center px-[22px] py-5`}
+            >
               <div
                 className="h-5 overflow-hidden rounded-md bg-[#e6e8e9]"
                 aria-hidden="true"
               >
                 <div
-                  className={`h-full rounded-md ${canCompare && jobHours > comparisonLimit ? 'bg-[#e05260]' : 'bg-[#52b596]'}`}
+                  className="h-full rounded-md bg-[#52b596]"
                   style={{ width: `${progress}%` }}
                 />
               </div>
-              <div className="mt-2 flex flex-wrap items-start justify-between gap-2 text-sm leading-[1.25]">
-                <span className="min-w-0 break-words text-[#1d1f20]">
-                  {formatApplicationWorkTimes(workTimes)}
-                </span>
-                <span className="font-medium text-[#1d1f20]">
-                  {jobHours === null
+              <ComparisonHoursLabels
+                progress={progress}
+                postingLabel={
+                  jobHours === null
                     ? unavailable
                     : t('employerWorkingConditionsUi.postingHours', {
                         hours: jobHours,
-                      })}
-                </span>
-                <span className="text-[#55595b]">
-                  {formatLimit(estimate.termWeekdays)}
-                </span>
-              </div>
+                      })
+                }
+                limitLabel={formatLimit(estimate.termWeekdays)}
+              />
             </div>
           </section>
         </div>
-        <section className="min-w-0">
+        <section className="flex min-w-0 flex-col">
           <h3 className="text-lg leading-[1.25] font-medium text-[#1d1f20]">
             {t('employerWorkingConditionsUi.sourceDocuments')}
           </h3>
-          <div className={`${cardClass} mt-[14px] p-5`}>
+          <div className={`${cardClass} mt-[14px] flex-1 p-5`}>
             <ul className="space-y-2">
               {documents.map((document) => (
                 <li
@@ -199,24 +271,17 @@ export default function EmployerWorkingConditionsAnalysis({
                 </li>
               ))}
             </ul>
-            <dl className="mt-4 space-y-2 text-xs leading-[1.25] text-[#55595b]">
-              <div className="flex flex-wrap justify-between gap-2">
-                <dt>{t('employerWorkingConditions.calculatedOn')}</dt>
-                <dd>{conditions.calculatedOn}</dd>
-              </div>
-              <div className="flex flex-wrap justify-between gap-2">
-                <dt>
-                  {t('employerWorkingConditions.accreditationEffectiveFrom')}
-                </dt>
-                <dd>{conditions.accreditationEffectiveFrom}</dd>
-              </div>
-            </dl>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs leading-[1.25] text-[#55595b]">
+              <p>{t('employerWorkingConditionsUi.sourceReference')}</p>
+              <p className="ml-auto text-right">
+                {t('employerWorkingConditionsUi.lastCheckedOn', {
+                  date: formatApplicationDate(conditions.calculatedOn),
+                })}
+              </p>
+            </div>
           </div>
         </section>
       </div>
-      <p className="rounded-xl bg-[#e8f7f3] px-6 py-4 text-sm leading-6 whitespace-pre-wrap text-[#2e6c5a]">
-        {conditions.notice}
-      </p>
     </section>
   );
 }
