@@ -186,6 +186,8 @@
     "wageFallback": "Pay unavailable",
     "matchFit": "fit",
     "storeInformation": "Workplace details",
+    "expandStoreInformation": "Expand workplace details",
+    "collapseStoreInformation": "Collapse workplace details",
     "jobPosting": "Job posting",
     "noAnnouncement": "The employer has not added a job description.",
     "applicationCompleteStatus": "Applied",

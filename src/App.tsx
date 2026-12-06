@@ -2250,7 +2250,9 @@ function StudentApplicationDetailRoute() {
               ...mappedApplication.job,
               companyName: matchedApplication.job.companyName,
               commuteAndWage: matchedApplication.job.commuteAndWage,
-              role: matchedApplication.job.role,
+              role: jobPosting?.jobRole
+                ? mappedApplication.job.role
+                : matchedApplication.job.role,
               detail: {
                 ...mappedApplication.job.detail,
                 locationAndDistance:

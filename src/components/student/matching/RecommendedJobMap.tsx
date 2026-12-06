@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { loadKakaoMapsSdk, type KakaoMap } from '../../../utils/kakaoMaps';
+import {
+  loadKakaoMapsSdk,
+  type KakaoMap,
+  type KakaoMarker,
+} from '../../../utils/kakaoMaps';
 
 type RecommendedJobMapProps = {
   address: string;
@@ -46,6 +50,7 @@ export function RecommendedJobMap({
     let isActive = true;
     let observer: ResizeObserver | undefined;
     let geocodingTimeout: number | undefined;
+    let marker: KakaoMarker | undefined;
 
     async function renderMap() {
       try {
@@ -93,6 +98,8 @@ export function RecommendedJobMap({
         const map = mapRef.current;
         map.relayout();
         map.setCenter(center);
+        marker = new maps.Marker({ position: center });
+        marker.setMap(map);
         if (typeof ResizeObserver !== 'undefined') {
           observer = new ResizeObserver(() => {
             if (!isActive) return;
@@ -112,6 +119,7 @@ export function RecommendedJobMap({
     return () => {
       isActive = false;
       observer?.disconnect();
+      marker?.setMap(null);
       window.clearTimeout(geocodingTimeout);
     };
   }, [address, latitude, longitude, locationKey]);
