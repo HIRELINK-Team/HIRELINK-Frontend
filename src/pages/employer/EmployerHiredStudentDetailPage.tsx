@@ -313,10 +313,15 @@ function EmployerHiredStudentDetailPage() {
         .trim()
         .replace(/^D-/, 'D');
   const studentSummary = [nationality, visa].filter(Boolean).join(' · ') || '-';
-  const jobSummary = `${detail.jobTitle} · ${formatWage(
+  const wageSummary = formatWage(
     detail.wageType,
     detail.wageAmount,
-  )} · ${formatApplicationWorkTimes(detail.workTimes)}`;
+  ).replace(/^시급\s+/, '');
+  const workTimeSummary = formatApplicationWorkTimes(detail.workTimes).replaceAll(
+    '·',
+    '',
+  );
+  const jobSummary = `${detail.jobTitle} · ${wageSummary} · ${workTimeSummary}`;
 
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
