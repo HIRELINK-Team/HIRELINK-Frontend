@@ -9,12 +9,14 @@ import ApplicantDocumentList from '../../components/employer/ApplicantDocumentLi
 import EmployerHiredStudentDocuments from '../../components/employer/EmployerHiredStudentDocuments';
 import EmployerProfileImage from '../../components/employer/EmployerProfileImage';
 import EmployerAppliedJobSummary from '../../components/employer/EmployerAppliedJobSummary';
+import EmployerStudentName from '../../components/employer/EmployerStudentName';
 import { IS_DEMO_MODE } from '../../config/demoMode';
 import { DEMO_EMPLOYER_WORKING_CONDITIONS } from '../../mocks/employerWorkingConditions';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
+import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 import type { WorkingConditions } from '../../types/studentWorkingConditions';
 import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
@@ -93,6 +95,9 @@ function EmployerHiredStudentDetailPage() {
   const numericMatchId = Number(matchId);
   const isValidMatchId = Number.isInteger(numericMatchId) && numericMatchId > 0;
   const detail = isValidMatchId ? matchDetails[numericMatchId] : undefined;
+  const { hasTemporaryHirelinkBadge } = useEmployerStudentDocumentsStatus(
+    detail && !detail.studentDataMasked ? detail.matchId : null,
+  );
   const applicationId = detail?.applicationId;
   const application =
     applicationId && !detail?.studentDataMasked
@@ -337,13 +342,18 @@ function EmployerHiredStudentDetailPage() {
       <section className="mt-[31px] grid min-h-[146px] items-center gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-6 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)] md:grid-cols-[75px_minmax(0,1fr)] lg:grid-cols-[75px_minmax(0,1fr)_220px] lg:pl-8">
         <EmployerProfileImage
           src={profileImage}
+          hasTemporaryBadge={hasTemporaryHirelinkBadge}
           className="size-[75px] rounded-full bg-[#f3f4f4]"
         />
 
         <div className="min-w-0">
-          <h2 className="text-[22px] leading-[1.25] font-medium text-[#1d1f20]">
-            {studentName}
-          </h2>
+          <EmployerStudentName
+            as="h2"
+            name={studentName}
+            hasTemporaryBadge={hasTemporaryHirelinkBadge}
+            size="detail"
+            className="text-[22px] leading-[1.25] font-medium text-[#1d1f20]"
+          />
           <p className="mt-[3px] text-base leading-5 font-medium text-[#55595b]">
             {studentSummary}
           </p>
