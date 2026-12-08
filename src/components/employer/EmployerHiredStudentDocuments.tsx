@@ -4,17 +4,11 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../common/ConfirmModal';
 import ApplicantDocumentList from './ApplicantDocumentList';
 import {
-  getEmployerStudentDocuments,
   getEmployerStudentDocument,
   type EmployerStudentDocumentKind,
 } from '../../api/employerStudentDocuments';
 import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
-import type { EmployerStudentDocumentsResponse } from '../../types/employerStudentDocuments';
-
-type DocumentsState =
-  | { status: 'loading' }
-  | { status: 'success'; data: EmployerStudentDocumentsResponse }
-  | { status: 'error'; message: string };
+import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 
 type OriginalState = {
   kind: EmployerStudentDocumentKind;
@@ -45,14 +39,9 @@ export default function EmployerHiredStudentDocuments({
   matchId: number;
 }) {
   const { t } = useTranslation();
-  const [documentsState, setDocumentsState] = useState<DocumentsState>({
-    status: 'loading',
-  });
-  const [attempt, setAttempt] = useState(0);
-  const statusRequestRef = useRef<{
-    matchId: number;
-    promise: Promise<EmployerStudentDocumentsResponse>;
-  } | null>(null);
+  // Reuse the same status snapshot/request as the header and list badge indicators.
+  const { state: documentsState, reload } =
+    useEmployerStudentDocumentsStatus(matchId);
   const [original, setOriginal] = useState<OriginalState | null>(null);
   const originalRequestRef = useRef({
     id: 0,
@@ -60,49 +49,24 @@ export default function EmployerHiredStudentDocuments({
     url: null as string | null,
   });
 
-  useEffect(() => {
-    let active = true;
-    if (
-      !statusRequestRef.current ||
-      statusRequestRef.current.matchId !== matchId
-    ) {
-      statusRequestRef.current = {
-        matchId,
-        promise: getEmployerStudentDocuments(matchId),
-      };
-    }
-    void statusRequestRef.current.promise
-      .then((data) => {
-        if (active) {
-          setDocumentsState({ status: 'success', data });
-        }
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        const status = getApiErrorStatus(error);
-        const apiError = getApiErrorResponse(error);
-        const key =
-          status === 400
-            ? 'invalidMatch'
-            : status === 401
-              ? 'unauthorized'
-              : status === 403
-                ? 'forbidden'
-                : status === 404
-                  ? 'matchNotFound'
-                  : null;
-        setDocumentsState({
-          status: 'error',
-          message: key
-            ? t(`employerStudentDocuments.errors.${key}`)
-            : (apiError?.message ??
-              t('employerStudentDocuments.errors.statusFailed')),
-        });
-      });
-    return () => {
-      active = false;
-    };
-  }, [matchId, attempt, t]);
+  let statusErrorMessage = '';
+  if (documentsState.status === 'error') {
+    const status = getApiErrorStatus(documentsState.error);
+    const apiError = getApiErrorResponse(documentsState.error);
+    const key =
+      status === 400
+        ? 'invalidMatch'
+        : status === 401
+          ? 'unauthorized'
+          : status === 403
+            ? 'forbidden'
+            : status === 404
+              ? 'matchNotFound'
+              : null;
+    statusErrorMessage = key
+      ? t(`employerStudentDocuments.errors.${key}`)
+      : (apiError?.message ?? t('employerStudentDocuments.errors.statusFailed'));
+  }
 
   useEffect(() => {
     const request = originalRequestRef.current;
@@ -209,15 +173,11 @@ export default function EmployerHiredStudentDocuments({
         )}
         {documentsState.status === 'error' && (
           <div className="space-y-3 text-sm text-[#70737c]">
-            <p role="alert">{documentsState.message}</p>
+            <p role="alert">{statusErrorMessage}</p>
             <button
               type="button"
               className="text-[#007a63] underline"
-              onClick={() => {
-                statusRequestRef.current = null;
-                setDocumentsState({ status: 'loading' });
-                setAttempt((current) => current + 1);
-              }}
+              onClick={reload}
             >
               {t('employerStudentDocuments.retry')}
             </button>

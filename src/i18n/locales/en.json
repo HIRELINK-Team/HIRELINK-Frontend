@@ -1,4 +1,7 @@
 {
+  "employerTemporaryBadge": {
+    "documentsRegistered": "All four documents registered (temporary indicator)"
+  },
   "documentRecognition": {
     "registration": "Reading your\nResidence Card...",
     "enrollment": "Reading your\nenrollment certificate...",
