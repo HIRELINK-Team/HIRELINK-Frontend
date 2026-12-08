@@ -19,7 +19,10 @@ import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 import type { WorkingConditions } from '../../types/studentWorkingConditions';
 import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
-import { formatApplicationWorkTimes } from '../../utils/application';
+import {
+  formatApplicationDate,
+  formatApplicationWorkTimes,
+} from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
 import { getStudentProfileImage } from '../../utils/studentProfileImage';
 import analysisLockOpen from '../../assets/employer/analysis-lock-open.svg';
@@ -324,12 +327,17 @@ function EmployerHiredStudentDetailPage() {
     : getStudentNationalityLabel(
         detail.student?.nationality ?? application?.applicant?.nationality ?? '',
       );
-  const visa = detail.studentDataMasked
-    ? ''
-    : (detail.student?.visaType ?? application?.applicant?.visaType ?? '')
-        .trim()
-        .replace(/^D-/, 'D');
-  const studentSummary = [nationality, visa].filter(Boolean).join(' · ') || '-';
+  const joinedDate = detail.studentDataMasked ? null : detail.student?.joinedDate;
+  const age = detail.studentDataMasked ? null : detail.student?.age;
+  // This is the service registration date, not a birth date. Use the API's age.
+  const joinedDateLabel = joinedDate ? formatApplicationDate(joinedDate) : '';
+  const joinedDateSummary =
+    joinedDateLabel && age != null
+      ? t('employerHiredStudent.joinedDateWithAge', {
+          date: joinedDateLabel,
+          age,
+        })
+      : joinedDateLabel;
   const wageSummary = formatWage(
     detail.wageType,
     detail.wageAmount,
@@ -343,11 +351,12 @@ function EmployerHiredStudentDetailPage() {
     ),
   )
     .replaceAll('·', '')
-    .replace(/:00\b/g, '');
+    .replace(/:00\b/g, '')
+    .replace(/(\d)(?= \/ |$)/g, '$1시');
   // Use structured fields instead of a title that may already contain pay/schedules.
   const jobSummary = [detail.workplaceName.trim(), wageSummary, workTimeSummary]
     .filter(Boolean)
-    .join(' ');
+    .join(' · ');
 
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
@@ -375,9 +384,14 @@ function EmployerHiredStudentDetailPage() {
             size="detail"
             className="text-[22px] leading-[1.25] font-medium text-[#1d1f20]"
           />
-          <p className="mt-[3px] text-base leading-5 font-medium text-[#55595b]">
-            {studentSummary}
-          </p>
+          <div className="mt-[3px] flex flex-wrap items-center gap-x-4 gap-y-1 text-base leading-5 font-medium text-[#55595b]">
+            {nationality && <span>{nationality}</span>}
+            {nationality && joinedDateSummary && (
+              <span aria-hidden="true" className="h-3.5 w-px bg-[#d3d6d7]" />
+            )}
+            {joinedDateSummary && <span>{joinedDateSummary}</span>}
+            {!nationality && !joinedDateSummary && '-'}
+          </div>
           <EmployerAppliedJobSummary summary={jobSummary} />
         </div>
 

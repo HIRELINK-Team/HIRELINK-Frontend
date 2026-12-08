@@ -318,6 +318,8 @@ const DEMO_MATCH_DETAIL: EmployerMatchDetailResponse = {
   },
   student: {
     name: '데모 유학생',
+    joinedDate: '2026-09-02',
+    age: 24,
     profileImageNumber: null,
     profileImageUrl: null,
     nationality: '우즈베키스탄',

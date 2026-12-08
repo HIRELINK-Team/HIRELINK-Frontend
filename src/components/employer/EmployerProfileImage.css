@@ -1,0 +1,7 @@
+.employer-badged-profile {
+  /* Reuse the Figma gradient asset without inline/data-URL quoting issues. */
+  background-image: url('../../assets/employer/student-document-ring.svg');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
