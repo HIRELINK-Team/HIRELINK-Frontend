@@ -131,6 +131,17 @@ function EmployerHiredStudentDetailPage() {
   const currentAnalysis =
     analysisState?.matchId === numericMatchId ? analysisState : null;
   const isAnalysisLoading = currentAnalysis?.status === 'loading';
+  // UI-only preview while server access is unknown; never bypass the analysis API.
+  // A completed access check (including denial) takes precedence over the 4/4 hint.
+  const isAnalysisLockOpen = Boolean(
+    detail &&
+      !detail.studentDataMasked &&
+      (isAnalysisLoading
+        ? hasTemporaryHirelinkBadge || canViewAnalysis
+        : analysisAccess?.matchId === numericMatchId
+          ? analysisAccess.available
+          : hasTemporaryHirelinkBadge),
+  );
   const analysisConditions =
     currentAnalysis?.status === 'success' ? currentAnalysis.conditions : null;
   const analysisError =
@@ -326,7 +337,20 @@ function EmployerHiredStudentDetailPage() {
     '·',
     '',
   );
-  const jobSummary = `${detail.jobTitle} · ${wageSummary} · ${workTimeSummary}`;
+  const jobTitleSummary = detail.jobTitle
+    .replace(/시급\s*(?=[\d,]+\s*원)/g, '')
+    .trim();
+  // Some posting titles already include the wage; do not append it a second time.
+  const titleHasWage = [...jobTitleSummary.matchAll(/(\d[\d,]*)\s*원/g)].some(
+    ([, amount]) => Number(amount.replaceAll(',', '')) === detail.wageAmount,
+  );
+  const jobSummary = [
+    jobTitleSummary,
+    titleHasWage ? '' : wageSummary,
+    workTimeSummary,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
@@ -396,8 +420,10 @@ function EmployerHiredStudentDetailPage() {
           disabled={isAnalysisLoading}
           onClick={() => void handleOpenAnalysis()}
           title={t(
-            canViewAnalysis
-              ? 'employerWorkingConditionsUi.analysisAvailable'
+            isAnalysisLockOpen
+              ? canViewAnalysis
+                ? 'employerWorkingConditionsUi.analysisAvailable'
+                : 'employerWorkingConditionsUi.analysisDocumentsReady'
               : 'employerWorkingConditionsUi.analysisUnavailable',
           )}
           className={`flex items-center gap-1 px-3 pb-[7px] text-lg leading-[1.25] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
@@ -412,7 +438,7 @@ function EmployerHiredStudentDetailPage() {
             aria-hidden="true"
           >
             <img
-              src={canViewAnalysis ? analysisLockOpen : analysisLockClosed}
+              src={isAnalysisLockOpen ? analysisLockOpen : analysisLockClosed}
               alt=""
             />
           </span>
