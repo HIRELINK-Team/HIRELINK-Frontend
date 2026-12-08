@@ -9,6 +9,11 @@ export interface EmployerMatchStudent {
   topikLevel: number | null;
 }
 
+export interface EmployerMatchDetailStudent extends EmployerMatchStudent {
+  joinedDate: string;
+  age: number | null;
+}
+
 export interface EmployerMatchListItem {
   matchId: number;
   applicationId: number;
@@ -50,7 +55,7 @@ export interface EmployerMatchDetailResponse {
     name: string;
     phoneNumber: string;
   } | null;
-  student: EmployerMatchStudent | null;
+  student: EmployerMatchDetailStudent | null;
 }
 
 export interface DeleteEmployerMatchesRequest {

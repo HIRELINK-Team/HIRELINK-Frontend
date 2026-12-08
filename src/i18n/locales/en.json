@@ -15,6 +15,9 @@
   "employerApplicant": {
     "birthDateWithAge": "{{date}} (age {{age}})"
   },
+  "employerHiredStudent": {
+    "joinedDateWithAge": "{{date}} (age {{age}})"
+  },
   "employerWorkingConditionsUi": {
     "availableHours": "Available working hours",
     "permitNotice": "Check the part-time work permit for the actual permitted hours.",
@@ -184,7 +187,7 @@
     "wage": "Pay",
     "recommendationFallback": "Check how this job matches your preferences.",
     "timeMatch": "Hours match",
-    "distanceMatch": "Preferred distance",
+    "distanceMatch": "Distance match",
     "backToRecommendations": "Back to recommendations",
     "nearbyMap": "Map near the workplace",
     "viewMap": "View map",

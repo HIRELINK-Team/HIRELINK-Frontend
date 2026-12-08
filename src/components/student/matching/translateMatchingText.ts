@@ -5,10 +5,10 @@ export function translateMatchingText(value: string, t: TFunction) {
   if (value === '시간·거리 모두 일치') {
     return t('common.timeAndDistanceMatch');
   }
-  if (value === '근무 시간 일치') {
+  if (value === '시간 일치' || value === '근무 시간 일치') {
     return t('matching.timeMatch');
   }
-  if (value === '희망 거리') {
+  if (value === '거리 일치' || value === '희망 거리') {
     return t('matching.distanceMatch');
   }
   if (value === '근무 시간 일치 · 희망 거리') {

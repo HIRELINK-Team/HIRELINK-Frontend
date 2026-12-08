@@ -22,7 +22,10 @@ export function formatMatchingSummary(reasons: string[], fallback = '') {
     return '시간·거리 모두 일치';
   }
 
-  return tags.join(' · ') || fallback;
+  if (tags.includes('근무 시간 일치')) return '시간 일치';
+  if (tags.includes('희망 거리')) return '거리 일치';
+
+  return fallback;
 }
 
 export function formatDistrictAndWalkingTime(

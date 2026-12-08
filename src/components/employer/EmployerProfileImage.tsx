@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import './EmployerProfileImage.css';
 
 type EmployerProfileImageProps = {
   src: string | null;
@@ -14,7 +15,7 @@ function EmployerProfileImage({
   const [failedImage, setFailedImage] = useState<string | null>(null);
 
   const imageClassName = hasTemporaryBadge
-    ? 'size-full rounded-full bg-[#e1e2e4]'
+    ? 'block size-full rounded-full bg-[#e1e2e4] object-center'
     : className;
   const image =
     src && failedImage !== src ? (
@@ -29,9 +30,11 @@ function EmployerProfileImage({
     );
 
   return hasTemporaryBadge ? (
-    <div className={`${className} relative bg-[#00b894]!`}>
+    <div
+      className={`${className} employer-badged-profile grid shrink-0 place-items-center bg-[#00e7ba]! shadow-[0_0_12px_rgba(0,231,186,0.24)]`}
+    >
       {/* Figma's profile fills 87.5% of the outer circle's diameter. */}
-      <div className="absolute inset-[6.25%]">{image}</div>
+      <div className="size-[87.5%] overflow-hidden rounded-full">{image}</div>
     </div>
   ) : (
     image
