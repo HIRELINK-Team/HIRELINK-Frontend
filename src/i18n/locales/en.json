@@ -29,6 +29,7 @@
     "sourceReference": "Source: Hi Korea guidance",
     "lastCheckedOn": "Last checked: {{date}}",
     "analysisAvailable": "The work eligibility analysis is available.",
+    "analysisDocumentsReady": "All four documents are registered. Click to check analysis access with the server.",
     "analysisUnavailable": "Access has not been verified or the analysis is unavailable. Click to check again."
   },
   "stayExpiration": {
