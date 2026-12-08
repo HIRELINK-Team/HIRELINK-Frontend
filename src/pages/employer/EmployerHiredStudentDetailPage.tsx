@@ -18,6 +18,7 @@ import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
 import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 import type { WorkingConditions } from '../../types/studentWorkingConditions';
+import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
 import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
 import { getStudentProfileImage } from '../../utils/studentProfileImage';
@@ -333,24 +334,20 @@ function EmployerHiredStudentDetailPage() {
     detail.wageType,
     detail.wageAmount,
   ).replace(/^시급\s+/, '');
-  const workTimeSummary = formatApplicationWorkTimes(detail.workTimes).replaceAll(
-    '·',
-    '',
-  );
-  const jobTitleSummary = detail.jobTitle
-    .replace(/시급\s*(?=[\d,]+\s*원)/g, '')
-    .trim();
-  // Some posting titles already include the wage; do not append it a second time.
-  const titleHasWage = [...jobTitleSummary.matchAll(/(\d[\d,]*)\s*원/g)].some(
-    ([, amount]) => Number(amount.replaceAll(',', '')) === detail.wageAmount,
-  );
-  const jobSummary = [
-    jobTitleSummary,
-    titleHasWage ? '' : wageSummary,
-    workTimeSummary,
-  ]
+  const workTimeSummary = formatApplicationWorkTimes(
+    [...detail.workTimes].sort(
+      (left, right) =>
+        DAY_OF_WEEK_VALUES.indexOf(left.dayOfWeek) -
+          DAY_OF_WEEK_VALUES.indexOf(right.dayOfWeek) ||
+        left.startTime.localeCompare(right.startTime),
+    ),
+  )
+    .replaceAll('·', '')
+    .replace(/:00\b/g, '');
+  // Use structured fields instead of a title that may already contain pay/schedules.
+  const jobSummary = [detail.workplaceName.trim(), wageSummary, workTimeSummary]
     .filter(Boolean)
-    .join(' · ');
+    .join(' ');
 
   return (
     <div className="w-full max-w-[970px] pt-[46px] pb-16">
