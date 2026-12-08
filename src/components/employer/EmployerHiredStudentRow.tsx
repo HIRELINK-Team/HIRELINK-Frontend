@@ -6,6 +6,7 @@ import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStuden
 import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
 import { getStudentProfileImage } from '../../utils/studentProfileImage';
+import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
 
 interface EmployerHiredStudentRowProps {
   match: EmployerMatchListItem;
@@ -49,7 +50,14 @@ function EmployerHiredStudentRow({
   const contact = match.studentDataMasked ? null : detail?.contact;
   const studentName = match.student?.name ?? contact?.name ?? '유학생 정보 없음';
   const schedule = detail?.workTimes.length
-    ? formatApplicationWorkTimes(detail.workTimes).replace(/:00\b/g, '')
+    ? formatApplicationWorkTimes(
+        [...detail.workTimes].sort(
+          (left, right) =>
+            DAY_OF_WEEK_VALUES.indexOf(left.dayOfWeek) -
+              DAY_OF_WEEK_VALUES.indexOf(right.dayOfWeek) ||
+            left.startTime.localeCompare(right.startTime),
+        ),
+      ).replace(/:00\b/g, '')
     : null;
   const handleCardAction = () => selecting ? onSelect?.(match.matchId) : onViewDetails(match.matchId);
 

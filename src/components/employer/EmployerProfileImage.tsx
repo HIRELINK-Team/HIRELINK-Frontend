@@ -33,8 +33,8 @@ function EmployerProfileImage({
     <div
       className={`${className} employer-badged-profile grid shrink-0 place-items-center bg-[#00e7ba]! shadow-[0_0_12px_rgba(0,231,186,0.24)]`}
     >
-      {/* Figma's profile fills 87.5% of the outer circle's diameter. */}
-      <div className="size-[87.5%] overflow-hidden rounded-full">{image}</div>
+      {/* Inset the photo a little further to make the existing badge ring clearer. */}
+      <div className="size-5/6 overflow-hidden rounded-full">{image}</div>
     </div>
   ) : (
     image

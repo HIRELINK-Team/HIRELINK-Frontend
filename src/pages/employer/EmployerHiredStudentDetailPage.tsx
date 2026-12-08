@@ -373,7 +373,7 @@ function EmployerHiredStudentDetailPage() {
         <EmployerProfileImage
           src={profileImage}
           hasTemporaryBadge={hasTemporaryHirelinkBadge}
-          className="size-[75px] rounded-full bg-[#f3f4f4]"
+          className={`size-[75px] rounded-full bg-[#f3f4f4] ${hasTemporaryHirelinkBadge ? 'scale-[1.04]' : ''}`}
         />
 
         <div className="min-w-0">
