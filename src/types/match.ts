@@ -10,7 +10,7 @@ export interface EmployerMatchStudent {
 }
 
 export interface EmployerMatchDetailStudent extends EmployerMatchStudent {
-  joinedDate: string;
+  joinedDate: string | null;
   age: number | null;
 }
 
