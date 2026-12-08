@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import documentRing from '../../assets/employer/student-document-ring.svg';
 
 type EmployerProfileImageProps = {
   src: string | null;
@@ -30,10 +29,7 @@ function EmployerProfileImage({
     );
 
   return hasTemporaryBadge ? (
-    <div
-      className={`${className} relative bg-cover bg-center`}
-      style={{ backgroundImage: `url(${documentRing})` }}
-    >
+    <div className={`${className} relative bg-[#00b894]!`}>
       {/* Figma's profile fills 87.5% of the outer circle's diameter. */}
       <div className="absolute inset-[6.25%]">{image}</div>
     </div>
