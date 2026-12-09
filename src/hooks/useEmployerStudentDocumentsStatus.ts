@@ -5,9 +5,8 @@ import {
   loadEmployerDocumentStatus,
   subscribeToEmployerDocumentStatus,
 } from '../utils/employerStudentDocumentsStatus';
-import { hasTemporaryHirelinkBadge } from '../utils/temporaryEmployerStudentBadge';
 
-/** Null means masked, not yet matched, or otherwise not eligible for this lookup. */
+/** Document-panel status only; badge display must not trigger this lookup. */
 export function useEmployerStudentDocumentsStatus(matchId: number | null) {
   const activeMatchId =
     !IS_DEMO_MODE &&
@@ -38,7 +37,5 @@ export function useEmployerStudentDocumentsStatus(matchId: number | null) {
   return {
     state,
     reload,
-    hasTemporaryHirelinkBadge:
-      state.status === 'success' && hasTemporaryHirelinkBadge(state.data),
   };
 }

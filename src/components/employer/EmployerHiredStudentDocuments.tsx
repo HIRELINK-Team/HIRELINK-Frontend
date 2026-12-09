@@ -39,7 +39,7 @@ export default function EmployerHiredStudentDocuments({
   matchId: number;
 }) {
   const { t } = useTranslation();
-  // Reuse the same status snapshot/request as the header and list badge indicators.
+  // Status is used only for the document panel, never to determine badge validity.
   const { state: documentsState, reload } =
     useEmployerStudentDocumentsStatus(matchId);
   const [original, setOriginal] = useState<OriginalState | null>(null);

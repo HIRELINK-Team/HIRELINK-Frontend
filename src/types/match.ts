@@ -2,6 +2,7 @@ import type { JobPostingWageType, JobPostingWorkTime } from './jobPosting';
 
 export interface EmployerMatchStudent {
   name: string;
+  hirelinkBadgeActive: boolean;
   profileImageNumber: number | null;
   profileImageUrl: string | null;
   nationality: string;
