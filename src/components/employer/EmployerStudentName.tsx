@@ -4,7 +4,7 @@ import detailBadge from '../../assets/employer/student-document-badge-detail.svg
 
 type EmployerStudentNameProps = {
   name: string;
-  hasTemporaryBadge: boolean;
+  hasHirelinkBadge: boolean;
   as?: 'span' | 'strong' | 'h2';
   size?: 'list' | 'detail';
   centered?: boolean;
@@ -13,7 +13,7 @@ type EmployerStudentNameProps = {
 
 export default function EmployerStudentName({
   name,
-  hasTemporaryBadge,
+  hasHirelinkBadge,
   as: Tag = 'span',
   size = 'list',
   centered = false,
@@ -28,10 +28,10 @@ export default function EmployerStudentName({
       <span className="truncate" title={name}>
         {name}
       </span>
-      {hasTemporaryBadge && (
+      {hasHirelinkBadge && (
         <span
           role="img"
-          aria-label={t('employerTemporaryBadge.documentsRegistered')}
+          aria-label={t('employerBadge.active')}
           className={`relative shrink-0 ${size === 'detail' ? 'h-7 w-[29.398px]' : 'h-[22.858px] w-6'}`}
         >
           <img

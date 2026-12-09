@@ -2,7 +2,6 @@ import type { EmployerMatchDetailResponse, EmployerMatchListItem } from '../../t
 import PhoneNumber from './PhoneNumber';
 import EmployerProfileImage from './EmployerProfileImage';
 import EmployerStudentName from './EmployerStudentName';
-import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 import { formatApplicationWorkTimes } from '../../utils/application';
 import { formatWage } from '../../utils/jobPosting';
 import { getStudentProfileImage } from '../../utils/studentProfileImage';
@@ -19,14 +18,14 @@ interface EmployerHiredStudentRowProps {
 
 function ProfileImage({
   match,
-  hasTemporaryBadge,
+  hasHirelinkBadge,
 }: {
   match: EmployerMatchListItem;
-  hasTemporaryBadge: boolean;
+  hasHirelinkBadge: boolean;
 }) {
   return (
     <EmployerProfileImage
-      hasTemporaryBadge={hasTemporaryBadge}
+      hasHirelinkBadge={hasHirelinkBadge}
       src={
         match.studentDataMasked
           ? null
@@ -44,9 +43,7 @@ function EmployerHiredStudentRow({
   onSelect,
   onViewDetails,
 }: EmployerHiredStudentRowProps) {
-  const { hasTemporaryHirelinkBadge } = useEmployerStudentDocumentsStatus(
-    !match.studentDataMasked && !detail?.studentDataMasked ? match.matchId : null,
-  );
+  const hasHirelinkBadge = match.student?.hirelinkBadgeActive === true;
   const contact = match.studentDataMasked ? null : detail?.contact;
   const studentName = match.student?.name ?? contact?.name ?? '유학생 정보 없음';
   const schedule = detail?.workTimes.length
@@ -67,14 +64,14 @@ function EmployerHiredStudentRow({
       <div className="grid min-w-0 flex-1 grid-cols-[48px_minmax(180px,1fr)_minmax(180px,1.5fr)] items-center gap-5">
         <ProfileImage
           match={match}
-          hasTemporaryBadge={hasTemporaryHirelinkBadge}
+          hasHirelinkBadge={hasHirelinkBadge}
         />
 
         <div className="min-w-0">
           <EmployerStudentName
             as="h2"
             name={studentName}
-            hasTemporaryBadge={hasTemporaryHirelinkBadge}
+            hasHirelinkBadge={hasHirelinkBadge}
             className="text-base font-medium text-[#171719]"
           />
           <p className="mt-1 truncate text-sm font-medium text-[#70737c]">

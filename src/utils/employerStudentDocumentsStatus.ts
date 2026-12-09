@@ -39,9 +39,8 @@ export function getEmployerDocumentStatusSnapshot(matchId: number | null) {
 }
 
 /**
- * TEMP: Lists perform one extra status request per distinct eligible matchId (N+1).
- * Share requests/results with the detail document panel; remove list lookups when
- * the server supplies hirelinkBadgeActive. Failures are cached too to avoid storms.
+ * Cache document-panel requests, including failures, for viewing and retrying.
+ * Lists and profile headers use hirelinkBadgeActive and never load this status.
  */
 export function loadEmployerDocumentStatus(matchId: number, force = false) {
   if (!Number.isSafeInteger(matchId) || matchId <= 0) return Promise.resolve();

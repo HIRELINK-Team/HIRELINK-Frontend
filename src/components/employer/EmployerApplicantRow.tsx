@@ -1,7 +1,6 @@
 import CountdownTimer from '../common/CountdownTimer';
 import EmployerProfileImage from './EmployerProfileImage';
 import EmployerStudentName from './EmployerStudentName';
-import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 import type { EmployerApplicationListItem } from '../../types/application';
 import type { EmployerMatchDetailResponse } from '../../types/match';
 import PhoneNumber from './PhoneNumber';
@@ -55,10 +54,10 @@ function ActionButton({
 
 function ProfileImage({
   applicant,
-  hasTemporaryBadge,
+  hasHirelinkBadge,
 }: {
   applicant: EmployerApplicationListItem;
-  hasTemporaryBadge: boolean;
+  hasHirelinkBadge: boolean;
 }) {
   const profileImage = applicant.studentDataMasked
     ? null
@@ -67,7 +66,7 @@ function ProfileImage({
   return (
     <EmployerProfileImage
       src={profileImage}
-      hasTemporaryBadge={hasTemporaryBadge}
+      hasHirelinkBadge={hasHirelinkBadge}
     />
   );
 }
@@ -81,11 +80,7 @@ function EmployerApplicantRow({
   onOffer,
 }: EmployerApplicantRowProps) {
   const isCompleted = applicant.status === 'COMPLETED';
-  const { hasTemporaryHirelinkBadge } = useEmployerStudentDocumentsStatus(
-    isCompleted && !applicant.studentDataMasked && !matchDetail?.studentDataMasked
-      ? applicant.matchId
-      : null,
-  );
+  const hasHirelinkBadge = applicant.hirelinkBadgeActive === true;
   const isWaitingResponse = applicant.status === 'WAITING_RESPONSE';
   const deadline = isWaitingResponse
     ? applicant.employerResponseDeadline
@@ -115,12 +110,12 @@ function EmployerApplicantRow({
         >
           <ProfileImage
             applicant={applicant}
-            hasTemporaryBadge={hasTemporaryHirelinkBadge}
+            hasHirelinkBadge={hasHirelinkBadge}
           />
           <EmployerStudentName
             as="strong"
             name={applicant.applicantName ?? '유학생 정보 없음'}
-            hasTemporaryBadge={hasTemporaryHirelinkBadge}
+            hasHirelinkBadge={hasHirelinkBadge}
             centered
             className="text-base font-medium text-[#171719]"
           />
@@ -144,10 +139,17 @@ function EmployerApplicantRow({
       <div
         className={`grid w-[593px] shrink-0 items-center ${APPLICANT_INFO_GRID}`}
       >
-        <ProfileImage applicant={applicant} hasTemporaryBadge={false} />
-        <strong className="truncate text-base font-medium text-[#171719]">
-          {applicant.applicantName ?? '유학생 정보 없음'}
-        </strong>
+        <ProfileImage
+          applicant={applicant}
+          hasHirelinkBadge={hasHirelinkBadge}
+        />
+        <EmployerStudentName
+          as="strong"
+          name={applicant.applicantName ?? '유학생 정보 없음'}
+          hasHirelinkBadge={hasHirelinkBadge}
+          centered
+          className="text-base font-medium text-[#171719]"
+        />
         <span className="truncate text-base font-medium text-[#70737c]">
           {applicant.nationality}
         </span>

@@ -16,7 +16,6 @@ import { getApiErrorResponse, getApiErrorStatus } from '../../api/errors';
 import { getEmployerWorkingConditions } from '../../api/employerWorkingConditions';
 import { useEmployerApplicants } from '../../hooks/useEmployerApplicants';
 import { useEmployerMatches } from '../../hooks/useEmployerMatches';
-import { useEmployerStudentDocumentsStatus } from '../../hooks/useEmployerStudentDocumentsStatus';
 import type { WorkingConditions } from '../../types/studentWorkingConditions';
 import { DAY_OF_WEEK_VALUES } from '../../types/workSchedule';
 import {
@@ -99,9 +98,7 @@ function EmployerHiredStudentDetailPage() {
   const numericMatchId = Number(matchId);
   const isValidMatchId = Number.isInteger(numericMatchId) && numericMatchId > 0;
   const detail = isValidMatchId ? matchDetails[numericMatchId] : undefined;
-  const { hasTemporaryHirelinkBadge } = useEmployerStudentDocumentsStatus(
-    detail && !detail.studentDataMasked ? detail.matchId : null,
-  );
+  const hasHirelinkBadge = detail?.student?.hirelinkBadgeActive === true;
   const applicationId = detail?.applicationId;
   const application =
     applicationId && !detail?.studentDataMasked
@@ -136,15 +133,15 @@ function EmployerHiredStudentDetailPage() {
     analysisState?.matchId === numericMatchId ? analysisState : null;
   const isAnalysisLoading = currentAnalysis?.status === 'loading';
   // UI-only preview while server access is unknown; never bypass the analysis API.
-  // A completed access check (including denial) takes precedence over the 4/4 hint.
+  // A completed access check (including denial) takes precedence over the badge hint.
   const isAnalysisLockOpen = Boolean(
     detail &&
       !detail.studentDataMasked &&
       (isAnalysisLoading
-        ? hasTemporaryHirelinkBadge || canViewAnalysis
+        ? hasHirelinkBadge || canViewAnalysis
         : analysisAccess?.matchId === numericMatchId
           ? analysisAccess.available
-          : hasTemporaryHirelinkBadge),
+          : hasHirelinkBadge),
   );
   const analysisConditions =
     currentAnalysis?.status === 'success' ? currentAnalysis.conditions : null;
@@ -372,15 +369,15 @@ function EmployerHiredStudentDetailPage() {
       <section className="mt-[31px] grid min-h-[146px] items-center gap-6 rounded-xl border border-[rgba(112,115,124,0.16)] bg-white px-6 py-6 shadow-[0_2px_8px_-2px_rgba(23,23,25,0.1),0_1px_2px_rgba(23,23,25,0.06)] md:grid-cols-[75px_minmax(0,1fr)] lg:grid-cols-[75px_minmax(0,1fr)_220px] lg:pl-8">
         <EmployerProfileImage
           src={profileImage}
-          hasTemporaryBadge={hasTemporaryHirelinkBadge}
-          className={`size-[75px] rounded-full bg-[#f3f4f4] ${hasTemporaryHirelinkBadge ? 'scale-[1.04]' : ''}`}
+          hasHirelinkBadge={hasHirelinkBadge}
+          className={`size-[75px] rounded-full bg-[#f3f4f4] ${hasHirelinkBadge ? 'scale-[1.04]' : ''}`}
         />
 
         <div className="min-w-0">
           <EmployerStudentName
             as="h2"
             name={studentName}
-            hasTemporaryBadge={hasTemporaryHirelinkBadge}
+            hasHirelinkBadge={hasHirelinkBadge}
             size="detail"
             className="text-[22px] leading-[1.25] font-medium text-[#1d1f20]"
           />
@@ -434,7 +431,7 @@ function EmployerHiredStudentDetailPage() {
             isAnalysisLockOpen
               ? canViewAnalysis
                 ? 'employerWorkingConditionsUi.analysisAvailable'
-                : 'employerWorkingConditionsUi.analysisDocumentsReady'
+                : 'employerWorkingConditionsUi.analysisBadgeActive'
               : 'employerWorkingConditionsUi.analysisUnavailable',
           )}
           className={`flex items-center gap-1 px-3 pb-[7px] text-lg leading-[1.25] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b894] ${
